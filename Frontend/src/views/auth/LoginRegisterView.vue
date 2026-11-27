@@ -1,17 +1,16 @@
 <template>
   <div class="page-container" ref="pageEl">
-    <!-- INTRO: the typed wordmark, pinned while the page scrolls -->
+    <!-- INTRO: the wordmark gathers itself, pinned while the page scrolls -->
     <section class="intro-stage">
       <div class="intro-pin">
-        <h1 class="typed-title" aria-label="SCVMUN Homepage">
+        <h1 class="wordmark" aria-label="SCVMUN Homepage">
           <span
-            v-for="(glyph, index) in typedGlyphs"
+            v-for="(glyph, index) in glyphs"
             :key="index"
             class="glyph"
             :style="glyph.style"
             aria-hidden="true"
-          >{{ glyph.char }}</span>
-          <span class="caret" aria-hidden="true"></span>
+          ><span class="glyph-ink">{{ glyph.char }}</span></span>
         </h1>
 
         <div class="scroll-hint" aria-hidden="true">
@@ -276,28 +275,45 @@ onBeforeUnmount(() => {
 })
 
 // ---------- Intro animation (presentation only) ----------
-// The wordmark types itself in, then breaks apart as the page scrolls. Scroll progress is
-// written straight to a CSS custom property (`--p`) so the animation never re-renders Vue.
+// The wordmark condenses out of the dark when the page loads, then breaks apart again as
+// it scrolls. Scroll progress is written straight to a CSS custom property (`--p`) so the
+// animation never re-renders Vue.
 const TITLE = 'SCVMUN MUNSTer'
 const pageEl = ref(null)
-const typedCount = ref(0)
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
   !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// Each glyph gets its own drift, so the word shatters into uneven pieces rather than
-// sliding away as one block.
-const glyphs = TITLE.split('').map((char) => ({
-  char: char === ' ' ? '\u00A0' : char,
-  style: {
-    '--dx': `${((Math.random() - 0.5) * 280).toFixed(1)}px`,
-    '--dy': `${((Math.random() - 0.15) * 240).toFixed(1)}px`,
-    '--rot': `${((Math.random() - 0.5) * 110).toFixed(1)}deg`,
-    '--lag': (0.6 + Math.random() * 0.7).toFixed(2),
-    '--blur': (1 + Math.random() * 3).toFixed(2)
+// Each glyph gets its own entry offset and its own drift, so the word gathers from loose
+// pieces rather than appearing as one block - and later shatters the same way.
+const glyphs = TITLE.split('').map((char, index) => {
+  const center = (TITLE.length - 1) / 2
+  // Letters begin further out from the middle and a little low, so the word condenses
+  // inward instead of appearing letter by letter.
+  const spread = (index - center) * (10 + Math.random() * 10)
+  const lift = 22 + Math.random() * 50
+
+  return {
+    char: char === ' ' ? '\u00A0' : char,
+    style: {
+      // Where the glyph starts before it settles into the word.
+      '--ix': `${spread.toFixed(1)}px`,
+      '--iy': `${lift.toFixed(1)}px`,
+      '--irot': `${((Math.random() - 0.5) * 14).toFixed(1)}deg`,
+      '--iblur': `${(6 + Math.random() * 6).toFixed(1)}px`,
+      // The whole word arrives at once, with only a breath of jitter between glyphs.
+      '--idelay': `${(Math.random() * 0.14).toFixed(2)}s`,
+
+      // Drift used by the scroll breakup.
+      '--dx': `${((Math.random() - 0.5) * 280).toFixed(1)}px`,
+      '--dy': `${((Math.random() - 0.15) * 240).toFixed(1)}px`,
+      '--rot': `${((Math.random() - 0.5) * 110).toFixed(1)}deg`,
+      '--lag': (0.6 + Math.random() * 0.7).toFixed(2),
+      '--blur': (1 + Math.random() * 3).toFixed(2)
+    }
   }
-}))
+})
 
 // 56 specks in two loose bands: the inner ring reads as grit breaking off the title,
 // the outer one widens the burst across the screen. Radii are in `vmin` so the ring
@@ -318,9 +334,6 @@ const specks = Array.from({ length: SPECK_COUNT }, (_, index) => {
   }
 })
 
-const typedGlyphs = computed(() => glyphs.slice(0, typedCount.value))
-
-let typeTimer = null
 let scrollFrame = 0
 
 const paintProgress = () => {
@@ -338,19 +351,7 @@ const onScroll = () => {
 }
 
 onMounted(() => {
-  if (prefersReducedMotion()) {
-    typedCount.value = glyphs.length
-    return
-  }
-
-  // Uneven keystroke rhythm, the way a real typewriter sounds.
-  const type = () => {
-    typedCount.value += 1
-    if (typedCount.value < glyphs.length) {
-      typeTimer = setTimeout(type, 70 + Math.random() * 90)
-    }
-  }
-  typeTimer = setTimeout(type, 320)
+  if (prefersReducedMotion()) return
 
   paintProgress()
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -358,7 +359,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(typeTimer)
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   window.removeEventListener('scroll', onScroll)
   window.removeEventListener('resize', onScroll)
@@ -481,7 +481,7 @@ const handleRegister = async () => {
   padding: 0 24px;
 }
 
-.typed-title {
+.wordmark {
   margin: 0;
   display: inline-flex;
   flex-wrap: wrap;
@@ -493,9 +493,20 @@ const handleRegister = async () => {
   letter-spacing: 0.02em;
   text-align: center;
   color: var(--intro-ink);
+  --in-scale: 1;
+  --in-blur: 1;
+  animation: wordmark-bloom 2s ease-out both;
 }
 
-/* Each character is its own piece: it drifts off, spins, blurs and fades with `--p`. */
+/* A short gold bloom as the last letters settle into place. */
+@keyframes wordmark-bloom {
+  0%, 40% { text-shadow: 0 0 26px rgba(232, 198, 4, 0); }
+  62% { text-shadow: 0 0 26px rgba(232, 198, 4, 0.28); }
+  100% { text-shadow: 0 0 26px rgba(232, 198, 4, 0); }
+}
+
+/* Each character is its own piece: it arrives from a loose offset on load, then drifts
+   off, spins, blurs and fades with `--p` as the page scrolls. */
 .glyph {
   display: inline-block;
   will-change: transform, opacity, filter;
@@ -511,21 +522,30 @@ const handleRegister = async () => {
   filter: blur(calc(var(--p) * var(--blur) * 1px));
 }
 
-.caret {
+/* The load-in lives on an inner span so it cannot fight the scroll transform above.
+   `backwards` holds the scattered start state through the stagger, then hands the
+   glyph back to the plain inline layout once it has landed. */
+.glyph-ink {
   display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 6px;
-  vertical-align: -0.1em;
-  background-color: var(--gold);
-  animation: caret-blink 1.05s steps(2, start) infinite;
-  /* Fades with the title even though the blink animation owns `opacity`. */
-  filter: opacity(calc(1 - var(--p) * 1.2));
+  animation: glyph-settle 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  animation-delay: var(--idelay);
+  will-change: transform, opacity, filter;
 }
 
-@keyframes caret-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+@keyframes glyph-settle {
+  0% {
+    opacity: 0;
+    transform:
+      translate3d(calc(var(--ix) * var(--in-scale)), calc(var(--iy) * var(--in-scale)), 0)
+      rotate(var(--irot)) scale(0.84);
+    filter: blur(calc(var(--iblur) * var(--in-blur)));
+  }
+  55% { opacity: 0.85; }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    filter: blur(0);
+  }
 }
 
 /* Black specks orbiting the wordmark. Fixed and above the panel (z-index 3), so they
@@ -659,11 +679,18 @@ const handleRegister = async () => {
 }
 
 .auth-card h2 {
+  /* Centred uppercase with tracking: letter-spacing also adds a gap AFTER the final glyph,
+     and the browser counts that gap when it centres the line, so the word sits half a step
+     to the left of the logo above it. Indenting the content box by one full step moves it
+     back by exactly half - measured at 1.25px before and 0.25px after. */
+  --tracking: 0.2em;
   font-size: 0.9rem;
   font-weight: 400;
   text-transform: uppercase;
   text-align: center;
-  letter-spacing: 0.2em;
+  letter-spacing: var(--tracking);
+  /* Same correction as .scroll-hint-text above. */
+  text-indent: var(--tracking);
   margin: 0 0 38px;
   color: var(--ink-faint);
 }
@@ -819,8 +846,10 @@ const handleRegister = async () => {
     width: 82px;
   }
 
-  .typed-title {
+  .wordmark {
     font-size: clamp(1.7rem, 9.2vw, 2.7rem);
+    --in-scale: 0.45;
+    --in-blur: 0.5;
   }
 
   .auth-card h2 {
@@ -845,8 +874,9 @@ const handleRegister = async () => {
     min-height: 100vh;
   }
 
+  .wordmark,
   .glyph,
-  .caret {
+  .glyph-ink {
     animation: none;
     opacity: 1;
     filter: none;
