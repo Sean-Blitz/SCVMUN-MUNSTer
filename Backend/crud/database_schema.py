@@ -164,7 +164,7 @@ class Delegates(Base):
     paper_rubric_grade: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
 
     assigned_award: Mapped[str] = mapped_column(String(100), nullable=False, default="None")
-    # i.e. "Candidate | Verbal Commendation | Honorable Mention | Outstanding Delegate | Best Delegate | None"
+    # i.e. "Candidate | Verbal Commendation | Honorable Mention | Outstanding Delegate | Best Delegate | Best Research | None"
     overall_rubric_scores: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     # Float, not Integer: the total is the sum of the rubric level scores and the API
     # treats it as a number (AwardDelegate.totalScore), so a fractional mark must not be

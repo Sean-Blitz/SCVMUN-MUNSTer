@@ -1,6 +1,14 @@
 from typing import Dict, List, Any
 
-award_options = ["Verbal Commendation", "Honorable Mention", "Outstanding Delegate", "Best Delegate"]
+# The awards a chair can hand out. "None" and "Candidate" are the frontend's own two
+# options and are deliberately not in this list; assign_award adds them itself.
+award_options = [
+    "Verbal Commendation",
+    "Honorable Mention",
+    "Outstanding Delegate",
+    "Best Delegate",
+    "Best Research",
+]
 
 # --- Delegate-facing broadcasts (announcements & conference links) ---
 # How many not-yet-ended rows each target may have at once. A "global" row

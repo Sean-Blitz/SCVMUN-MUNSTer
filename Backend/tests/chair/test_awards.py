@@ -17,6 +17,7 @@ import core.audit
 from core.domain import chairs as domain
 from core.domain.errors import (
     AwardCriteriaUnscored,
+    PaperNotSubmitted,
     AwardNotAssignable,
     ChairNotFound,
     DelegateNotInCommittee,
@@ -54,6 +55,7 @@ def test_assignable_awards_skip_the_reserved_names_in_order():
         "Honorable Mention",
         "Outstanding Delegate",
         "Best Delegate",
+        "Best Research",
     ]
 
 
@@ -142,7 +144,7 @@ def test_an_official_award_stores_the_marks_and_the_recomputed_total(
     db, factory, chair, committee, school
 ):
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     outcome = _award(
         db, delegate, chair, award="Best Delegate", scores={"speaking": 4, "diplomacy": 3}
@@ -209,7 +211,7 @@ def test_an_official_award_with_a_missing_criterion_names_what_is_missing(
     db, factory, chair, committee, school
 ):
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     with pytest.raises(AwardCriteriaUnscored) as raised:
         _award(db, delegate, chair, award="Best Delegate", scores={"speaking": 4})
@@ -238,7 +240,7 @@ def test_re_assigning_replaces_the_scores_rather_than_merging(
     db, factory, chair, committee, school
 ):
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     _award(db, delegate, chair, award="Best Delegate", scores={"speaking": 4, "diplomacy": 3})
     outcome = _award(
@@ -278,7 +280,7 @@ def test_an_assignment_is_written_to_the_business_log(
 ):
     """Who handed out which award has to be answerable after the conference."""
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
     before = core.audit.read("business")
 
     _award(db, delegate, chair, award="Best Delegate", scores={"speaking": 4, "diplomacy": 3})
@@ -287,3 +289,44 @@ def test_an_assignment_is_written_to_the_business_log(
     assert "award.assigned" in written
     assert "award=Best_Delegate" in written or 'award="Best Delegate"' in written
     assert f"delegate={delegate.account_id}" in written
+
+
+def test_an_official_award_needs_a_submitted_paper(db, factory, chair, committee, school):
+    """A delegate who never submitted has nothing to judge, so no official award either.
+
+    "None" and "Candidate" stay assignable: refusing those would make a delegate with no
+    paper impossible to remove from the award list.
+    """
+    factory.rubric("awards", AWARDS_RUBRIC)
+    delegate = factory.new_delegate(committee, school)  # never uploaded
+
+    with pytest.raises(PaperNotSubmitted):
+        _award(db, delegate, chair, award="Best Research", scores={"speaking": 4, "diplomacy": 3})
+
+    # The refusal happens before anything is written.
+    assert delegate.assigned_award == "None"
+    assert delegate.overall_rubric_scores is None
+    assert delegate.overall_total_score is None
+
+
+def test_best_research_is_an_official_award(db, factory, chair, committee, school):
+    """The new award goes through the same path as the others: every criterion scored."""
+    factory.rubric("awards", AWARDS_RUBRIC)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
+
+    outcome = _award(
+        db, delegate, chair, award="Best Research", scores={"speaking": 4, "diplomacy": 3}
+    )
+
+    assert outcome.award == "Best Research"
+    assert delegate.assigned_award == "Best Research"
+
+
+def test_a_shortlist_still_works_without_a_paper(db, factory, chair, committee, school):
+    factory.rubric("awards", AWARDS_RUBRIC)
+    delegate = factory.new_delegate(committee, school)
+
+    outcome = _award(db, delegate, chair, award="Candidate", scores={})
+
+    assert outcome.award == "Candidate"
+    assert delegate.assigned_award == "Candidate"

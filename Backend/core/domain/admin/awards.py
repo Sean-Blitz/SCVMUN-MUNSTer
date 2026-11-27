@@ -29,7 +29,10 @@ def get_awards_overview(db: Session) -> AwardsOverviewResponse:
             Delegates.assigned_award.is_not(None),
             Delegates.assigned_award != "None",
         )
-        .order_by(Delegates.committee, Delegates.country)
+        # account_id breaks a committee+country tie: two delegates can share a country and
+        # without it Postgres may return them in either order from one request to the next,
+        # so the report would wobble between calls.
+        .order_by(Delegates.committee, Delegates.country, Delegates.account_id)
     ).all()
 
     grouped: dict[str, list[AwardEntry]] = {}

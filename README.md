@@ -77,7 +77,7 @@ If the database is new, create its tables and an admin account once. The script 
 `--env-file` flag, so export the URL first (same reason as above):
 
 ```bash
-export DATABASE_URL="$(grep '^DATABASE_URL' crud/.env | sed -E 's/.*"(.*)".*/\1/')"
+export DATABASE_URL="$(.venv/bin/python -c 'from dotenv import dotenv_values; print(dotenv_values("crud/.env")["DATABASE_URL"].strip())')"
 python -m crud.bootstrap --admin-name "Your Name"
 ```
 

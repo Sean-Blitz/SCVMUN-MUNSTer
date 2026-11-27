@@ -91,3 +91,30 @@ def test_a_committee_with_no_assignments_does_not_appear(
     body = client.get("/api/admin/awards", headers=admin_headers).json()
 
     assert [entry["committee"] for entry in body["committees"]] == ["DISEC"]
+
+
+def test_two_delegates_with_the_same_country_keep_a_stable_order(
+    client, factory, admin_headers, committee, school
+):
+    """Country alone is not unique, so the order needs a tie-break or it can wobble.
+
+    Both rows sort identically on committee and country; account_id is what decides, and
+    two calls must agree, so a script reading the report gets the same list every time.
+    """
+    factory.new_delegate(committee, school, country="France", assigned_award="Honorable Mention")
+    factory.new_delegate(committee, school, country="France", assigned_award="Best Delegate")
+
+    first = client.get("/api/admin/awards", headers=admin_headers).json()
+    second = client.get("/api/admin/awards", headers=admin_headers).json()
+
+    assert first["committees"] == second["committees"]
+    assert first["committees"] == [
+        {
+            "committee": "DISEC",
+            "awards": [
+                {"country": "France", "award": "Honorable Mention"},  # lower account_id
+                {"country": "France", "award": "Best Delegate"},
+            ],
+        }
+    ]
+

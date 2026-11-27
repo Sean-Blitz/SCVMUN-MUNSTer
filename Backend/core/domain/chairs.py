@@ -293,6 +293,9 @@ def list_committee_delegates(db: Session, account_id: int) -> list[GradingDelega
             totalScore=delegate.paper_grade or "",
             scores=_stored_scores(delegate.paper_rubric_grade),
             comments=delegate.paper_comments or "",
+            # The award is decided on the other view, but a chair grading the paper wants
+            # to see what has already been decided for this delegate.
+            assignedAward=delegate.assigned_award or "None",
         )
         for delegate in delegates
     ]
@@ -455,6 +458,10 @@ def list_award_delegates(db: Session, account_id: int) -> list[AwardDelegate]:
                 if delegate.overall_total_score is not None
                 else None
             ),
+            # The paper's own grade is shown beside the award rubric so a chair does not
+            # have to leave the view to remember how the paper scored.
+            paperStatus=delegate.paper_status or "unsubmitted",
+            paperScore=delegate.paper_grade or "",
         )
         for delegate in delegates
     ]
@@ -490,6 +497,12 @@ def assign_award(
     allowed_names = ("Candidate", "None", *assignable_awards())
     if chosen not in allowed_names:
         raise AwardNotAssignable(allowed_names)
+
+    # An official award needs a paper to have been judged. "None" stays assignable so an
+    # award can always be cleared, and "Candidate" is a shortlist marker rather than an
+    # award - refusing those would make a delegate with no paper unreachable.
+    if chosen not in ("None", "Candidate") and delegate.paper_status == "unsubmitted":
+        raise PaperNotSubmitted()
 
     marks = {str(criterion_id): float(mark) for criterion_id, mark in scores.items()}
 

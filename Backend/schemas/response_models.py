@@ -169,6 +169,8 @@ class GradingDelegate(BaseModel):
     totalScore: str = ""  # display string, e.g. "18/20"
     scores: dict[str, float] = {}
     comments: str = ""
+    # Decided on the awards view, shown here so a chair grading the paper can see it.
+    assignedAward: str = "None"
 
 
 class RubricLevel(BaseModel):
@@ -212,6 +214,11 @@ class AwardDelegate(BaseModel):
     assignedAward: str = "None"
     scores: dict[str, float] = {}
     totalScore: float | None = None
+    # The position paper behind the award decision. `paperStatus` is what the backend
+    # checks before an official award is accepted; `paperScore` is the chair's grade, empty
+    # until the paper has been graded.
+    paperStatus: str = "unsubmitted"  # 'unsubmitted' | 'submitted' | 'graded'
+    paperScore: str = ""  # display string, e.g. "18/20"
 
 
 # --- Admin ---

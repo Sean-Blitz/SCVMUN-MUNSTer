@@ -297,6 +297,7 @@ def test_the_roster_reports_grading_state(client, factory, chair_headers, commit
         "totalScore": "18/20",
         "scores": {"clarity": 10.0, "evidence": 8.0},
         "comments": "Strong opening.",
+        "assignedAward": "None",
     }
 
 
@@ -671,6 +672,7 @@ def test_award_options_are_the_assignable_names(client, chair_headers):
         "Honorable Mention",
         "Outstanding Delegate",
         "Best Delegate",
+        "Best Research",
     ]
     assert "None" not in body
     assert "Candidate" not in body
@@ -771,6 +773,8 @@ def test_the_award_roster_defaults_to_none_and_a_hidden_total(
         "assignedAward": "None",
         "scores": {},
         "totalScore": None,
+        "paperStatus": "unsubmitted",
+        "paperScore": "",
     }
 
 
@@ -814,7 +818,7 @@ def test_an_official_award_requires_every_criterion_and_recomputes_the_total(
 ):
     """The body's ``totalScore`` is ignored; the total is the sum of the marks."""
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     response = client.post(
         f"/api/chair/awards/{delegate.account_id}",
@@ -867,7 +871,7 @@ def test_an_unscored_official_award_is_400_and_lists_what_is_missing(
 ):
     """The frontend greys the button out; the server enforces it because a script would not."""
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     response = client.post(
         f"/api/chair/awards/{delegate.account_id}",
@@ -906,8 +910,8 @@ def test_an_unknown_award_name_is_400_and_lists_the_allowed_ones(
 
     assert response.status_code == 400
     assert response.json() == {
-        "message": "assignedAward must be one of: Best Delegate, Candidate, "
-        "Honorable Mention, None, Outstanding Delegate, Verbal Commendation."
+        "message": "assignedAward must be one of: Best Delegate, Best Research, "
+        "Candidate, Honorable Mention, None, Outstanding Delegate, Verbal Commendation."
     }
 
 
@@ -915,7 +919,7 @@ def test_an_unknown_criterion_in_the_award_scores_is_400(
     client, factory, chair_headers, committee, school
 ):
     factory.rubric("awards", AWARDS_RUBRIC)
-    delegate = factory.new_delegate(committee, school)
+    delegate = factory.new_delegate(committee, school, paper_status="submitted")
 
     response = client.post(
         f"/api/chair/awards/{delegate.account_id}",
@@ -953,3 +957,80 @@ def test_a_delegate_from_another_committee_cannot_be_awarded(
 
     assert response.status_code == 404
     assert response.json() == {"message": "No such delegate in your committee."}
+
+
+def test_an_official_award_without_a_paper_is_409(
+    client, factory, chair_headers, committee, school
+):
+    """No submitted paper means nothing was judged, so the API refuses the award itself.
+
+    The check is server-side on purpose: hiding the button in the view is a convenience,
+    not a rule - a script posting to this route must be stopped too.
+    """
+    factory.rubric("awards", AWARDS_RUBRIC)
+    delegate = factory.new_delegate(committee, school)  # never uploaded
+
+    response = client.post(
+        f"/api/chair/awards/{delegate.account_id}",
+        headers=chair_headers,
+        json={
+            "delegateId": delegate.account_id,
+            "assignedAward": "Best Research",
+            "scores": {"speaking": 4, "diplomacy": 3},
+            "totalScore": 7,
+        },
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "message": "This delegate has not submitted a position paper yet."
+    }
+
+
+def test_a_shortlist_can_still_be_saved_without_a_paper(
+    client, factory, chair_headers, committee, school
+):
+    """Candidate is a shortlist marker, not an award, so it is exempt from the paper rule."""
+    factory.rubric("awards", AWARDS_RUBRIC)
+    delegate = factory.new_delegate(committee, school)
+
+    response = client.post(
+        f"/api/chair/awards/{delegate.account_id}",
+        headers=chair_headers,
+        json={
+            "delegateId": delegate.account_id,
+            "assignedAward": "Candidate",
+            "scores": {},
+            "totalScore": 0,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["assignedAward"] == "Candidate"
+
+
+def test_the_award_roster_carries_the_position_paper_score(
+    client, factory, chair_headers, committee, school
+):
+    """The award view shows the paper score beside the rubric so a chair need not leave it."""
+    factory.new_delegate(
+        committee, school, paper_status="graded", paper_grade="18/20"
+    )
+
+    entry = client.get("/api/chair/awards/delegates", headers=chair_headers).json()[0]
+
+    assert entry["paperStatus"] == "graded"
+    assert entry["paperScore"] == "18/20"
+
+
+def test_the_grading_roster_carries_the_assigned_award(
+    client, factory, chair_headers, committee, school
+):
+    """A chair grading a paper can see the award already decided for that delegate."""
+    factory.new_delegate(
+        committee, school, paper_status="graded", assigned_award="Best Research"
+    )
+
+    entry = client.get("/api/chair/delegates", headers=chair_headers).json()[0]
+
+    assert entry["assignedAward"] == "Best Research"

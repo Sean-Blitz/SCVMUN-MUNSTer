@@ -58,6 +58,7 @@
       <div class="stat-pill pill-honorable">Honorable: <strong>{{ countByAward('Honorable Mention') }}</strong></div>
       <div class="stat-pill pill-outstanding">Outstanding: <strong>{{ countByAward('Outstanding Delegate') }}</strong></div>
       <div class="stat-pill pill-best">Best: <strong>{{ countByAward('Best Delegate') }}</strong></div>
+      <div class="stat-pill pill-research">Research: <strong>{{ countByAward('Best Research') }}</strong></div>
     </div>
 
     <!-- ULTRA-COMPACT 5-COLUMN DELEGATE GRID -->
@@ -102,6 +103,16 @@
               {{ award }}
             </option>
           </select>
+        </div>
+
+        <!-- POSITION PAPER: what the award is actually judging. Shown before the rubric
+             so a chair can see the paper's mark without leaving this view. -->
+        <div class="score-summary-box">
+          <span class="score-label">Position Paper:</span>
+          <span
+            class="paper-value"
+            :class="{ 'is-missing': !activeDelegateHasPaper }"
+          >{{ paperSummary }}</span>
         </div>
 
         <!-- LIVE SCORE DISPLAY -->
@@ -209,6 +220,8 @@ const getAwardClass = (award) => {
       return 'award-outstanding'
     case 'Best Delegate':
       return 'award-best'
+    case 'Best Research':
+      return 'award-research'
     case 'None':
     default:
       return 'award-none'
@@ -222,6 +235,20 @@ const calculatedTotalScore = computed(() => {
     total += Number(gradingScores.value[key]) || 0
   }
   return total
+})
+
+// A paper has to exist before an official award can be assigned; "Candidate" and "None"
+// stay available so a delegate can always be shortlisted or cleared.
+const activeDelegateHasPaper = computed(
+  () => (activeDelegate.value?.paperStatus || 'unsubmitted') !== 'unsubmitted'
+)
+
+const paperSummary = computed(() => {
+  const delegate = activeDelegate.value
+  if (!delegate) return ''
+  if ((delegate.paperStatus || 'unsubmitted') === 'unsubmitted') return 'Not submitted'
+  // Graded papers carry a display string such as "18/20"; a submitted one has none yet.
+  return delegate.paperScore || 'Submitted, not graded'
 })
 
 const maxPossibleScore = computed(() => {
@@ -266,8 +293,17 @@ const submitAwardAndScore = async () => {
     'Verbal Commendation',
     'Honorable Mention',
     'Outstanding Delegate',
-    'Best Delegate'
+    'Best Delegate',
+    'Best Research'
   ].includes(selectedAward.value)
+
+  // The API refuses this too (409). Saying it here as well keeps the chair from filling in
+  // the whole rubric before being told the delegate never submitted.
+  if (requiresRubric && !activeDelegateHasPaper.value) {
+    validationError.value =
+      'This delegate has no position paper, so no official award can be assigned. Choose None or Candidate.'
+    return
+  }
 
   if (requiresRubric) {
     const scoredCategoriesCount = Object.keys(gradingScores.value).length
@@ -501,6 +537,12 @@ onMounted(async () => {
   color: var(--gold);
 }
 
+/* Best Research: a category award, so it gets a colour of its own rather than reading as
+   another rank in the Verbal -> Best ladder. */
+.pill-research strong {
+  color: #6d28d9;
+}
+
 /* ============================================================= GRID ===== */
 /* Five across, because a committee's shortlist has to be readable at a glance. */
 .grid-container {
@@ -644,6 +686,15 @@ onMounted(async () => {
   color: var(--gold);
 }
 
+.award-research {
+  border-color: rgba(109, 40, 217, 0.3);
+  background-color: rgba(109, 40, 217, 0.1);
+}
+
+.award-research .award-label {
+  color: #6d28d9;
+}
+
 /* ========================================================== OVERLAY ===== */
 .rubric-modal-overlay {
   position: fixed;
@@ -752,6 +803,20 @@ onMounted(async () => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--green);
+}
+
+.paper-value {
+  font-size: 1em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* No paper: muted and italic, so it reads as an absence rather than a score of zero. */
+.paper-value.is-missing {
+  font-weight: 600;
+  font-style: italic;
+  color: var(--muted);
 }
 
 .bar-actions {

@@ -395,7 +395,8 @@ Field notes:
     "submissionDate": "2026-10-04T19:00:00+00:00",
     "totalScore": "string",
     "scores": { "<rubricId>": 8 },
-    "comments": "string"
+    "comments": "string",
+    "assignedAward": "None | Candidate | Verbal Commendation | Honorable Mention | Outstanding Delegate | Best Delegate | Best Research"
   }
 ]
 ```
@@ -405,6 +406,8 @@ Field notes:
 - `status` gates the View & Grade and PDF buttons (`"unsubmitted"` disables both).
 - `scores` keys correspond to rubric `id` values; a stored mark that is not a number is dropped.
 - `totalScore` is a display string (e.g. `"18/20"`), empty until the paper is graded.
+- `assignedAward` is the award already decided on the awards view, rendered as a line under the
+  delegate's country so the paper is graded in context. Decided in §7.4, not here.
 - `submissionDate` is the newest upload's time as an ISO-8601 instant **with a UTC offset**, so
   the view can localise it — the column is naive UTC, and `new Date("…")` without an offset would
   read it as the viewer's local time. Empty for a delegate who has never uploaded.
@@ -454,7 +457,7 @@ Response: **blob** — PDF, saved as `<country>_Position_Paper.pdf`.
 ### 7.1 `GET /chair/awards/options`
 
 ```json
-["Verbal Commendation", "Honorable Mention", "Outstanding Delegate", "Best Delegate"]
+["Verbal Commendation", "Honorable Mention", "Outstanding Delegate", "Best Delegate", "Best Research"]
 ```
 
 Field notes:
@@ -490,9 +493,11 @@ Field notes:
     "id": 1,
     "country": "string",
     "committee": "string",
-    "assignedAward": "Candidate | Verbal Commendation | Honorable Mention | Outstanding Delegate | Best Delegate | None",
+    "assignedAward": "Candidate | Verbal Commendation | Honorable Mention | Outstanding Delegate | Best Delegate | Best Research | None",
     "scores": { "<criterionId>": 4 },
-    "totalScore": 12
+    "totalScore": 12,
+    "paperStatus": "unsubmitted | submitted | graded",
+    "paperScore": "18/20"
   }
 ]
 ```
@@ -505,6 +510,10 @@ Field notes:
   fractional level score (2.5) is not rounded.
 - `scores` is the stored `{criterionId: mark}` map; a stored entry that is not a number is
   dropped rather than failing the roster.
+- `paperStatus` / `paperScore` are the position paper behind the decision, shown at the top of
+  the rubric view. `paperScore` is the display string (e.g. `"18/20"`) and is empty until the
+  paper is graded. `paperStatus` also tells the view whether an official award is possible:
+  `"unsubmitted"` means it is not (§7.4).
 
 ### 7.4 `POST /chair/awards/{delegateId}`
 
@@ -531,6 +540,11 @@ Field notes:
   parked in the database.
 - `assignedAward` must be one of §7.1's names plus `"None"` and `"Candidate"`; anything else
   returns `400`.
+- An **official award** (anything other than `"None"` or `"Candidate"`) requires the delegate to
+  have submitted a position paper: with `paperStatus: "unsubmitted"` the request returns `409`
+  (`{"message": "This delegate has not submitted a position paper yet."}`) and nothing is stored.
+  `"None"` stays allowed so an award can always be cleared, and `"Candidate"` is a shortlist
+  marker rather than an award.
 - Deleting a delegate from the chair's committee scope answers `404`. Saving `"None"` with no
   marks clears the stored scores and resets `totalScore` to `null`.
 
