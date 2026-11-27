@@ -28,7 +28,7 @@
           alt="SCVMUN Logo"
           class="panel-logo"
         />
-        <h2>Sign in or register</h2>
+        <h2>Sign in / register</h2>
         
         <form @submit.prevent class="auth-form">
           <div class="input-group">
