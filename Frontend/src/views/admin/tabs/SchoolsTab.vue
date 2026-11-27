@@ -7,9 +7,9 @@
 <div class="section-card">
   <h2>Create a School</h2>
   <p class="section-desc">
-    Creates the school and its advisor account, and issues the advisor's login hash. The
-    advisor claims it with "First-Time Register", exactly as a delegate does. Delegate
-    hashes can be generated at the right once the school exists.
+    Creating a school also creates its advisor account and the advisor's login hash. The advisor
+    claims that hash through "First-Time Register", just as a delegate would. Once the school
+    exists, you can generate delegate hashes on the right.
   </p>
 
   <div class="school-fields">
@@ -82,13 +82,13 @@
   <div v-if="createdSchool" class="hash-result">
     <h3>Advisor hash for {{ createdSchool.name }}</h3>
     <div class="hash-row">
-      <span class="hash-name">{{ createdSchool.name }} — advisor</span>
+      <span class="hash-name">{{ createdSchool.name }} (advisor)</span>
       <span class="hash-value">{{ createdSchool.advisor_hash }}</span>
       <button class="btn-copy" @click="copyHash(createdSchool.advisor_hash)">Copy</button>
     </div>
     <p class="section-desc">
-      Give this to the advisor. It is shown again in the school list below, and it cannot
-      be reissued from here.
+      Hand this hash to the advisor. It stays visible in the school list below, but it cannot
+      be reissued from this page.
     </p>
   </div>
 
@@ -102,7 +102,7 @@
         <button
           class="btn-copy"
           :disabled="generatingForSchool === school.id"
-          title="Mints a hash for each delegate row you filled in below, for this school"
+          title="Creates a hash for each delegate row you filled in below, for this school"
           @click="generateHashesForSchool(school)"
         >
           {{ generatingForSchool === school.id ? 'Generating…' : 'Issue delegate hashes' }}
@@ -123,24 +123,25 @@
 <div class="section-card">
   <h2>Generate Hashes for New Delegates</h2>
   <p class="section-desc">
-    Register delegates for a school. Each row becomes an account and receives its own login hash.
+    Each row below becomes a delegate account with its own login hash, all belonging to the
+    school you choose.
   </p>
 
   <label class="field-label" for="school-name">School</label>
   <select id="school-name" v-model="schoolName" class="text-input">
-    <option value="">— choose a school —</option>
+    <option value="">Choose a school…</option>
     <option v-for="school in schools" :key="school.id" :value="school.name">
       {{ school.name }}
     </option>
   </select>
   <div v-if="!schools.length" class="empty-state">
-    No schools yet. Create one above.
+    No schools have been created yet.
   </div>
 
   <div class="form-rows">
     <div v-for="(row, index) in newDelegates" :key="index" class="form-row">
       <select v-model="row.committee" class="text-input" aria-label="Committee">
-        <option value="">— choose a committee —</option>
+        <option value="">Choose a committee…</option>
         <option v-for="name in committeeNames" :key="name" :value="name">{{ name }}</option>
       </select>
       <input
@@ -159,7 +160,7 @@
   <!-- A delegate can only be minted into a committee that exists, and committees are
        created on their own tab rather than by typing a name here. -->
   <div v-if="!committeeNames.length" class="empty-state">
-    No committees yet. Create one on the Committees tab first.
+    No committees exist yet. Create one on the Committees tab first.
   </div>
 
   <div class="row-actions">
@@ -184,7 +185,7 @@
 <div class="section-card">
   <h2>Existing Schools</h2>
   <p class="section-desc">
-    Pick a school to see and edit its data.
+    Choosing a school loads its details below. Nothing is saved until you press Save changes.
   </p>
   <select
     id="existing-school"
@@ -192,13 +193,13 @@
     class="text-input"
     @change="loadSchoolDetail"
   >
-    <option :value="null">— choose a school —</option>
+    <option :value="null">Choose a school…</option>
     <option v-for="school in schools" :key="school.id" :value="school.id">
       {{ school.name }}
     </option>
   </select>
   <div v-if="!schools.length" class="empty-state">
-    No schools yet. Create one above.
+    No schools have been created yet.
   </div>
 </div>
 
@@ -215,8 +216,7 @@
     </button>
   </div>
   <p class="section-desc">
-    Every field below is editable. The advisor hash is shown for reference; delegate
-    hashes are reissued rather than typed.
+    The advisor hash is shown for reference only; delegate hashes are reissued rather than typed.
   </p>
 
   <div class="school-fields">
@@ -301,12 +301,12 @@
 <div v-if="schoolDetail" class="section-card">
   <h2>Delegates ({{ schoolDetail.delegates.length }})</h2>
   <p class="section-desc">
-    Country and committee are editable — Save applies them. Reissuing a hash replaces the
-    old one immediately.
+    Press Save to apply country or committee changes. A reissued hash replaces the old one
+    immediately.
   </p>
 
   <div v-if="!schoolDetail.delegates.length" class="empty-state">
-    This school has no delegates yet.
+    No delegates have been registered for this school yet.
   </div>
   <div v-else class="delegate-table">
     <div class="delegate-head">
@@ -364,8 +364,8 @@
     </button>
   </div>
   <p class="section-desc">
-    Every delegate hash on one list, for a handout or a spot check. Individual hashes are
-    reissued per delegate under Existing Schools above.
+    Every delegate hash is collected here for handouts or spot checks. To reissue an individual
+    hash, use Existing Schools above.
   </p>
   <div v-if="allHashes.length" class="hash-result">
     <div v-for="entry in allHashes" :key="entry.name" class="hash-row">
@@ -440,7 +440,7 @@ const createSchool = async () => {
   const missing = required.filter(([key]) => !String(newSchool.value[key] || '').trim())
   if (missing.length) {
     toastStore.showToast(
-      `Please fill in: ${missing.map(([, label]) => label).join(', ')}.`,
+      `Fill in the following fields: ${missing.map(([, label]) => label).join(', ')}.`,
       'error'
     )
     return
@@ -459,7 +459,7 @@ const createSchool = async () => {
     newSchool.value = emptySchool()
     // The school must show up in the progress picker and in the list above.
     await loadSchools()
-    toastStore.showToast(`${response.data.name} created — advisor hash issued.`, 'success')
+    toastStore.showToast(`${response.data.name} has been created, and an advisor hash has been issued.`, 'success')
   } catch (error) {
     // 409 for a duplicate name and the 400s come through the global toast interceptor
   } finally {
@@ -526,7 +526,7 @@ const requestHashes = async (school) => {
 
   const finalAssignments = buildAssignments()
   if (Object.keys(finalAssignments).length === 0) {
-    toastStore.showToast('Add at least one delegate row first.', 'error')
+    toastStore.showToast('Add at least one delegate row before generating hashes.', 'error')
     return null
   }
   const response = await apiClient.post('/admin/hashes', { school_name: school, finalAssignments })
@@ -545,7 +545,7 @@ const generateHashes = async () => {
     const hashes = await requestHashes(school)
     if (hashes === null) return
     generatedHashes.value = hashes
-    toastStore.showToast('Hashes generated.', 'success')
+    toastStore.showToast('The delegate hashes have been generated.', 'success')
   } catch (error) {
     // Errors automatically pop up via global toast interceptor
   } finally {
@@ -561,7 +561,10 @@ const generateHashesForSchool = async (school) => {
     const hashes = await requestHashes(school.name)
     if (hashes === null) return
     delegateHashesBySchool.value = { ...delegateHashesBySchool.value, [school.id]: hashes }
-    toastStore.showToast(`${hashes.length} hash(es) issued for ${school.name}.`, 'success')
+    toastStore.showToast(
+      `${hashes.length} ${hashes.length === 1 ? 'hash has' : 'hashes have'} been issued for ${school.name}.`,
+      'success'
+    )
   } catch (error) {
     // Errors automatically pop up via global toast interceptor
   } finally {
@@ -588,8 +591,8 @@ const loadAllHashes = async () => {
 const resetPassword = async (row) => {
   if (
     !window.confirm(
-      `Reset the password for ${row.name}?\n\nThey will be signed out, and must use ` +
-        `"First-Time Register" with their hash to choose a new one. The hash does not change.`
+      `Reset the password for ${row.name}?\n\nThey will be signed out and will need to choose ` +
+        `a new password through "First-Time Register" using the same hash. The hash itself does not change.`
     )
   ) {
     return
@@ -599,7 +602,7 @@ const resetPassword = async (row) => {
   try {
     const response = await apiClient.post(`/admin/accounts/${row.account_id}/reset-password`)
     toastStore.showToast(
-      `Password cleared for ${response.data.name} — they register again with hash ${response.data.hash}.`,
+      `Password cleared for ${response.data.name}. They can register again with hash ${response.data.hash}.`,
       'success'
     )
   } catch (error) {
@@ -679,7 +682,7 @@ const saveSchool = async () => {
       return row ? { ...fresh, country: row.country, committee: row.committee } : fresh
     })
     await loadSchools()
-    toastStore.showToast('School updated.', 'success')
+    toastStore.showToast("The school's details have been updated.", 'success')
   } catch (error) {
     // 409 / 400 / 422 all arrive as {"message": ...} and are toasted by the interceptor
   } finally {
@@ -708,7 +711,7 @@ const saveDelegate = async (row) => {
       (d) => d.account_id === row.account_id
     )
     if (index !== -1) schoolDetail.value.delegates[index] = { ...response.data }
-    toastStore.showToast('Delegate updated.', 'success')
+    toastStore.showToast("The delegate's details have been updated.", 'success')
     return true
   } catch (error) {
     return false
@@ -723,7 +726,7 @@ const reissueHash = async (row) => {
   if (delegateDirty(row) && !(await saveDelegate(row))) return
   if (
     !window.confirm(
-      `Reissue the hash for ${row.country} (${row.committee})?\n\nThe current hash stops working immediately.`
+      `Reissue the hash for ${row.country} (${row.committee})?\n\nThe current hash will stop working immediately.`
     )
   ) {
     return
@@ -738,7 +741,7 @@ const reissueHash = async (row) => {
     row.hash = response.data.hash
     const original = schoolDetail.value.delegates.find((d) => d.account_id === row.account_id)
     if (original) original.hash = response.data.hash
-    toastStore.showToast('Hash reissued.', 'success')
+    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -754,8 +757,8 @@ const deleteSchool = async () => {
   const papers = detail.delegates.filter((row) => row.has_paper).length
   const warning =
     `Delete "${detail.school.school_name}"?\n\n` +
-    `This removes ${delegates} delegate(s) and their hashes` +
-    (papers ? `, plus ${papers} stored paper(s)` : '') +
+    `This removes ${delegates} delegate${delegates === 1 ? '' : 's'} and their hashes` +
+    (papers ? `, plus ${papers} stored paper${papers === 1 ? '' : 's'}` : '') +
     '.\n\nThis cannot be undone.'
   if (!window.confirm(warning)) return
 
@@ -766,7 +769,7 @@ const deleteSchool = async () => {
       params: { confirm: detail.school.school_name }
     })
     toastStore.showToast(
-      `${response.data.school} deleted (${response.data.delegates_deleted} delegate(s)).`,
+      `${response.data.school} has been deleted, along with ${response.data.delegates_deleted} delegate${response.data.delegates_deleted === 1 ? '' : 's'}.`,
       'success'
     )
     selectedSchoolId.value = null

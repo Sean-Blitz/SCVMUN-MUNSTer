@@ -25,28 +25,24 @@
     <!-- HOW THIS VIEW WORKS -->
     <section class="page-guide">
       <h2>How position paper grading works</h2>
-      <p>
-        Every card is one delegation and displays the position paper's status:
-        <strong>Not submitted</strong>, <strong>Submitted</strong> with the date, or
-        <strong>Graded</strong> with the score it was given.
-      </p>
       <ol>
         <li>
-          <strong>View &amp; Grade</strong> opens the paper and grading view. Available once the delegate 
-          submits their paper.
+          <strong>View &amp; Grade</strong> opens the paper beside the grading form; it becomes
+          available once the delegate has submitted.
         </li>
-        <li>Inside the grading view, mark each criterion out of its maximum. The total updates as you type.</li>
+        <li>Mark each criterion out of its maximum; the total updates as you type.</li>
         <li>
-          Comments are optional. They will be displayed to the delegate immediately, as will the score.
+          Comments are optional, but both the comments and the score are shown to the delegate
+          as soon as you submit.
         </li>
         <li>
-          Press <strong>Submit Grade</strong>. Grading can be repeated: the new marks replace
+          Press <strong>Submit Grade</strong>. You can grade again later; the new marks replace
           the previous ones.
         </li>
       </ol>
       <p>
-        Once a paper is graded, delegates cannot resubmit. <strong>PDF</strong>
-        downloads the submitted paper as a file.
+        Once a paper has been graded, the delegate cannot resubmit it. Use <strong>PDF</strong>
+        to download a copy of what was submitted.
       </p>
     </section>
 
@@ -150,11 +146,11 @@
         </div>
 
         <div class="comments-field">
-          <label for="grading-comments">Chair Feedback / Comments</label>
+          <label for="grading-comments">Chair feedback</label>
           <textarea
             id="grading-comments"
             v-model="gradingComments"
-            placeholder="Enter comments for delegate..."
+            placeholder="Feedback the delegate will see"
           ></textarea>
         </div>
 
@@ -255,7 +251,7 @@ const openGradingModal = async (delegate) => {
     )
   } catch (error) {
     // A 404 (paper never uploaded, or the stored file is gone) also lands here
-    toastStore.showToast('Could not load the position paper.', 'error')
+    toastStore.showToast('The position paper could not be loaded.', 'error')
   } finally {
     loadingPreview.value = false
   }
@@ -291,7 +287,7 @@ const saveGrade = async () => {
     activeDelegate.value.scores = { ...gradingScores.value }
     activeDelegate.value.comments = gradingComments.value
 
-    toastStore.showToast('Grade saved successfully.', 'success')
+    toastStore.showToast('The grade and comments have been saved.', 'success')
     closeGradingModal()
   } catch (error) {
     // Backend errors handle popup automatically via client.js interceptor
@@ -316,7 +312,7 @@ const downloadPaper = async (delegate) => {
     link.remove()
     window.URL.revokeObjectURL(url)
   } catch (error) {
-    toastStore.showToast('Failed to download position paper.', 'error')
+    toastStore.showToast('The position paper could not be downloaded.', 'error')
   }
 }
 

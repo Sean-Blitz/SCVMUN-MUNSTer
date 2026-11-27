@@ -8,7 +8,7 @@
     </button>
   </div>
   <p class="section-desc">
-    Report of every committee's award assignments. You can also use this tab to print out awards later.
+    Awards assigned in every committee appear below. Reload after a chair changes one.
   </p>
 
   <div v-if="awardsCommittees.length" class="committee-awards-list">
@@ -18,10 +18,10 @@
         <span class="award-country">{{ entry.country }}</span>
         <span class="award-name">{{ entry.award }}</span>
       </div>
-      <div v-if="!committee.awards.length" class="empty-state">No awards assigned.</div>
+      <div v-if="!committee.awards.length" class="empty-state">No awards have been assigned in this committee yet.</div>
     </div>
   </div>
-  <div v-else class="empty-state">No award data available.</div>
+  <div v-else class="empty-state">No awards have been recorded for any committee yet.</div>
 </div>
 </template>
 

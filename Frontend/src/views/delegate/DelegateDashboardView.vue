@@ -112,7 +112,7 @@
                 </span>
                 <span>{{ downloadingPaper ? 'Preparing…' : 'Download my position paper' }}</span>
               </button>
-              <span class="download-hint">The copy you submitted, as a PDF.</span>
+              <span class="download-hint">This is a PDF copy of the file you submitted.</span>
             </div>
 
             <!-- FILE UPLOAD BOX -->
@@ -149,10 +149,12 @@
               </svg>
             </span>
             <p v-if="positionPaper.status === 'submitted'">
-              Your position paper has been submitted and is awaiting grading by your chair.
+              Your chair can read the paper now. The score and any comments will appear here
+              once it has been graded.
             </p>
             <p v-else>
-              Upload your position paper to receive a grade and written feedback from your chair.
+              Upload a PDF of your position paper to get a grade and written feedback from your
+              chair.
             </p>
           </div>
 
@@ -194,7 +196,7 @@
 
             <div class="feedback-block">
               <h3 class="subsection-title">Chair Comments</h3>
-              <p class="feedback-text">{{ feedback || 'No comments were provided.' }}</p>
+              <p class="feedback-text">{{ feedback || 'The chair did not leave any comments.' }}</p>
             </div>
           </template>
         </section>
@@ -309,7 +311,7 @@ const submitPaper = async () => {
     // Reflect the new status locally so the panel updates immediately
     dashboardData.value.positionPaper.status = 'submitted'
     selectedFile.value = null
-    toastStore.showToast('Paper submitted successfully!', 'success')
+    toastStore.showToast('Your position paper has been submitted.', 'success')
   } catch (error) {
     // Backend errors are surfaced globally by the client.js toast interceptor
   }

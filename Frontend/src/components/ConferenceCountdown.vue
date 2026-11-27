@@ -1,6 +1,6 @@
 <template>
   <div v-if="parts" class="countdown" :class="{ 'is-live': parts.live }">
-    <span v-if="parts.live" class="countdown-live">Conference is Live!</span>
+    <span v-if="parts.live" class="countdown-live">The conference is live.</span>
     <template v-else>
       <span class="countdown-label">{{ label }}</span>
       <span class="countdown-value">

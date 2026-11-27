@@ -54,7 +54,7 @@
           :class="{ warning: storagePercentage > 80 }"
         ></div>
       </div>
-      <div class="percentage-label">{{ storagePercentage }}% capacity utilized</div>
+      <div class="percentage-label">{{ storagePercentage }}% used</div>
     </div>
   </div>
 </div>
@@ -89,19 +89,21 @@
 <!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
 <div class="section-card">
   <h2>Server Downtime Log (Past 7 Days)</h2>
-  <p class="section-desc">Recorded incidents where server health checks timed out or reported offline status.</p>
+  <p class="section-desc">
+    Health checks that timed out or reported the server as offline are listed here.
+  </p>
 
   <div v-if="downtimeEvents.length === 0" class="no-downtime">
     <AppIcon name="check" />
-    <span>100% Uptime — No downtime incidents recorded in the past 7 days.</span>
+    <span>No downtime incidents were recorded in the past 7 days.</span>
   </div>
 
   <template v-else>
     <!-- Only the most recent incidents are rendered: this is a read of the log, not the
          log itself, which stays complete on disk and in the downloadable copy. -->
     <p v-if="hiddenDowntimeCount > 0" class="downtime-note">
-      Showing the {{ DOWNTIME_DISPLAY_LIMIT }} most recent of
-      {{ downtimeEvents.length }} incidents recorded in the past 7 days.
+      Only the {{ DOWNTIME_DISPLAY_LIMIT }} most recent incidents are shown, out of
+      {{ downtimeEvents.length }} recorded in the past 7 days.
     </p>
 
     <div class="timeline-list">
@@ -179,7 +181,7 @@ const downloadFile = async (endpoint, fileName) => {
     document.body.removeChild(anchor)
     window.URL.revokeObjectURL(url)
   } catch (error) {
-    toastStore.showToast(`Failed to download ${fileName}.`, 'error')
+    toastStore.showToast(`Could not download ${fileName}.`, 'error')
   }
 }
 

@@ -26,25 +26,28 @@
     <section class="page-guide">
       <h2>How this view works</h2>
       <p>
-        Every delegation in your committee is a card below, showing the award it currently
-        holds and its rubric points. Nothing on this page is visible to delegates.
+        Everything you enter here stays private and is never shown to delegates.
       </p>
       <ol>
         <li>Click a delegate card to open their rubric full screen.</li>
-        <li>Start by selecting countries for candidates. This will need to be done at a time specified by the Secretariat.</li>
+        <li>
+          Start by marking the delegates you want to shortlist as candidates; the Secretariat
+          will tell you when this may be done.
+        </li>
         <li>
           Pick the award from the top dropdown:
           <strong>Candidate</strong> (shortlist), or one of the official awards.
         </li>
-        <li>For each criteria, click the level that best describes the delegate's performance</li>
+        <li>For each criterion, click the level that best describes the delegate's performance.</li>
         <li>
-          Press <strong>Save &amp; Submit</strong>. Closing the rubric without saving discards
-          the changes.
+          Press <strong>Save &amp; Submit</strong>; closing the rubric without saving discards
+          your changes.
         </li>
       </ol>
       <p>
-        An official award needs <strong>every</strong> criterion scored before it will save;
-        "Candidate" and "None" do not. All scores and awards can be changed before the deadline (see the Secretariat). Not every delegate needs to be marked here.
+        An official award requires a score for <strong>every</strong> criterion before it will
+        save, while "Candidate" and "None" do not. Scores and awards can still be changed until
+        the deadline set by the Secretariat, and you do not need to mark every delegate.
       </p>
     </section>
 
@@ -271,7 +274,7 @@ const submitAwardAndScore = async () => {
     const totalRequiredCategories = rubricMatrix.value.length
 
     if (scoredCategoriesCount < totalRequiredCategories) {
-      validationError.value = `You must score all ${totalRequiredCategories} rubric criteria before assigning an official award.`
+      validationError.value = `Score all ${totalRequiredCategories} rubric criteria before assigning an official award.`
       return
     }
   }
@@ -293,14 +296,14 @@ const submitAwardAndScore = async () => {
     activeDelegate.value.scores = { ...gradingScores.value }
     activeDelegate.value.totalScore = calculatedTotalScore.value
 
-    toastStore.showToast('Award saved successfully.', 'success')
+    toastStore.showToast('The award and rubric scores have been saved.', 'success')
     closeModal()
   } catch (error) {
     // A failed request is already described by the interceptor. A failure in this handler
     // itself has no such safety net, and used to vanish without a word - so say something
     // rather than leaving the button looking dead.
     if (!error?.response && !error?.request) {
-      toastStore.showToast('Could not save the award. Please try again.', 'error')
+      toastStore.showToast('The award could not be saved. Try again.', 'error')
     }
     console.error('Saving the award failed:', error)
   } finally {

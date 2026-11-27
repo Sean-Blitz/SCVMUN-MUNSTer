@@ -2,10 +2,10 @@
 <div class="section-card">
   <h2>Announcements &amp; Conference Links</h2>
   <p class="section-desc">
-    What delegates see on their dashboard: announcements fill the bar at the top
-    (up to 3 lines), links fill the five slots in the "Conference &amp; General Info"
-    panel. A line addressed to a committee reaches only that committee's delegates,
-    and is shown after the general lines.
+    Delegates see these announcements and links on their dashboard. Announcements fill the bar
+    at the top (up to 3 lines), and links fill the five slots in the "Conference &amp; General
+    Info" panel. A line addressed to a committee reaches only that committee's delegates and
+    appears after the general lines.
   </p>
 
   <div class="toggle-container">
@@ -80,7 +80,8 @@
       </div>
     </div>
     <p class="capacity-note">
-      Times are your local time. Leave both blank to publish now with no end.
+      Times are shown in your local time zone. Leave both blank to publish immediately with no
+      end date.
     </p>
 
     <div class="row-actions">
@@ -92,7 +93,7 @@
         {{ savingBroadcast ? 'Saving...' : 'Publish' }}
       </button>
       <span v-if="targetFull" class="capacity-warning">
-        This showing category is full.
+        This category has no space left.
       </span>
     </div>
   </div>

@@ -30,7 +30,8 @@
         <section class="panel welcome-panel">
           <h2 class="welcome-heading">Welcome, {{ chairName }}!</h2>
           <p class="welcome-subtext">
-            Manage your committee sessions, monitor delegate position paper grading, and track conference milestones below.
+            Your committee's details and the conference timeline are on this page. Position
+            papers and awards are handled on the other two tabs.
           </p>
         </section>
 

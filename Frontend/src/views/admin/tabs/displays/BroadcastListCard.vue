@@ -8,12 +8,12 @@
     </button>
   </div>
   <p class="section-desc">
-    Use the arrow buttons to reorder within a target. General lines are always shown before
-    committee lines, whatever their position.
+    Use the arrows to reorder a line within its target. General lines always appear before
+    committee lines, whatever their position in this list.
   </p>
 
   <div v-if="!broadcastsOfKind.length" class="empty-state">
-    Nothing published yet.
+    Nothing has been published here yet.
   </div>
 
   <div v-for="group in broadcastGroups" :key="group.label" class="broadcast-group">

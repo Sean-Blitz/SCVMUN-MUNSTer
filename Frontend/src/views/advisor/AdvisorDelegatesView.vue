@@ -94,15 +94,15 @@
         Reveal All Hashes
       </button>
       <span v-else class="revealed-notice">
-        ✓ Hashes temporarily revealed!
+        ✓ Hashes are visible until you leave this page.
       </span>
     </div>
 
     <!-- PASSWORD VERIFICATION MODAL -->
     <div v-if="showPasswordModal" class="modal-overlay">
       <div class="modal-card">
-        <h3>Security Verification</h3>
-        <p>Re-enter your password to view delegate hashes.</p>
+        <h3>Confirm your password</h3>
+        <p>Enter your password again to reveal the delegate hashes.</p>
         
         <input 
           type="password" 
@@ -176,7 +176,7 @@ const downloadPaper = async (delegateId) => {
     link.remove()
     window.URL.revokeObjectURL(url)
   } catch (err) {
-    toastStore.showToast('Failed to download position paper.', 'error')
+    toastStore.showToast('The position paper could not be downloaded.', 'error')
   }
 }
 
@@ -196,10 +196,10 @@ const verifyPasswordAndReveal = async () => {
     // Update delegates list with returned unmasked hashes
     delegates.value = response.data.delegates
     hashesRevealed.value = true
-    toastStore.showToast('Delegate hashes revealed successfully.', 'success')
+    toastStore.showToast('The delegate hashes are now visible.', 'success')
     closeModal()
   } catch (err) {
-    errorMessage.value = err.response?.data?.message || 'Incorrect password. Access denied.'
+    errorMessage.value = err.response?.data?.message || 'The password you entered is incorrect.'
   }
 }
 

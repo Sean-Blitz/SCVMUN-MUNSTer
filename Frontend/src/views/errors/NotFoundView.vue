@@ -4,10 +4,10 @@
       <div class="error-code">404</div>
       <h1>Page Not Found</h1>
       <p>
-        The page you are looking for doesn't exist or has been moved.
+        The page you were looking for does not exist, or it has moved somewhere else.
       </p>
       <button class="btn-home" @click="goHome">
-        Return to Home Dashboard
+        Go to dashboard
       </button>
     </div>
   </div>

@@ -208,7 +208,7 @@ const createBroadcast = async () => {
       ends_at: toUtcIso(newBroadcast.value.ends_at)
     })
     newBroadcast.value = emptyBroadcast()
-    toastStore.showToast('Published.', 'success')
+    toastStore.showToast('It is now live on the delegate dashboard.', 'success')
     await loadBroadcasts()
   } catch (error) {
     // 409 (target full) and validation errors pop up via the interceptor
@@ -245,7 +245,7 @@ const saveBroadcast = async (row) => {
       ends_at: toUtcIso(editDraft.value.ends_at)
     })
     cancelEdit()
-    toastStore.showToast('Saved.', 'success')
+    toastStore.showToast('The changes have been saved.', 'success')
     await loadBroadcasts()
   } catch (error) {
     // Backend errors pop up via the interceptor
@@ -285,7 +285,7 @@ const deleteBroadcast = async (row) => {
   savingBroadcast.value = true
   try {
     await apiClient.delete(`/admin/broadcasts/${row.id}`)
-    toastStore.showToast('Deleted.', 'success')
+    toastStore.showToast('The line has been deleted.', 'success')
     await loadBroadcasts()
   } catch (error) {
     // Backend errors pop up via the interceptor

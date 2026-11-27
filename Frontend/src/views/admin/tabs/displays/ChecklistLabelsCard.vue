@@ -2,16 +2,16 @@
 <div class="section-card">
   <h2>Conference Action Checklist</h2>
   <p class="section-desc">
-    The checklist lines shown on <strong>every</strong> advisor's dashboard — the labels
-    are shared, the ticks are per school (on the right). Add, rename or remove lines; Save
-    replaces the whole list. Removing a line also removes every school's tick for it.
+    These checklist lines appear on <strong>every</strong> advisor's dashboard. The labels are
+    shared by all schools, while the ticks on the right are recorded per school. Saving replaces
+    the whole list, so removing a line also clears every school's tick for it.
   </p>
 
   <p v-if="loadingChecklist" class="section-desc">Loading checklist…</p>
 
   <template v-else>
     <div v-if="!checklistItems.length" class="empty-state">
-      No lines yet — add the first one below.
+      No checklist lines have been added yet.
     </div>
 
     <div v-for="(item, index) in checklistItems" :key="index" class="checklist-row">

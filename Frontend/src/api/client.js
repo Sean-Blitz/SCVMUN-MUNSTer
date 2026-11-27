@@ -42,7 +42,7 @@ apiClient.interceptors.response.use(
       }
     } else if (error.request) {
       // Network failure or backend server down
-      toastStore.showToast('Unable to reach the server. Please check your network connection.', 'error')
+      toastStore.showToast('The server could not be reached. Check your network connection and try again.', 'error')
     } else {
       toastStore.showToast(error.message, 'error')
     }

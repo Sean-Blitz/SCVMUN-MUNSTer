@@ -15,7 +15,7 @@
         </h1>
 
         <div class="scroll-hint" aria-hidden="true">
-          <span class="scroll-hint-text">Scroll down</span>
+          <span class="scroll-hint-text">Scroll to sign in</span>
           <span class="scroll-cue"></span>
         </div>
       </div>
@@ -28,7 +28,7 @@
           alt="SCVMUN Logo"
           class="panel-logo"
         />
-        <h2>Account Access</h2>
+        <h2>Sign in or register</h2>
         
         <form @submit.prevent class="auth-form">
           <div class="input-group">
@@ -44,7 +44,7 @@
             <input 
               type="text" 
               v-model="userHash" 
-              placeholder="Hash / Access Code" 
+              placeholder="Access code"
               required
             />
           </div>
@@ -95,18 +95,19 @@
         </form>
 
         <p class="registration-note">
-          Click <strong>First-Time Register</strong> to create your account using the hash you received from your advisor. Afterwards, you can use the password you set above to log in again.
+          If this is your first time, enter your access code and choose a password, then press
+          <strong>First-Time Register</strong>. Use the same code and password to log in from
+          then on.
         </p>
 
         <p class="forgot-password">
-          Forgot Password? Email sg@scvmun.com to reset it.
+          Forgot your password? Email sg@scvmun.com and we will reset it.
         </p>
       </div>
 
       <p class="page-note">
-        Your access code/hash is confidential. Do not share it with other delegates!
-        If you do not yet have your access code, talk with your advisor.
-        Good luck on conference day!
+        Your access code is personal, so please do not share it with other delegates. If you do
+        not have one yet, ask your advisor.
       </p>
     </main>
 
@@ -365,11 +366,11 @@ onBeforeUnmount(() => {
 
 const handleLogin = async () => {
   if (!userHash.value || !userPassword.value) {
-    toastStore.showToast('Please enter both your hash and password.', 'error')
+    toastStore.showToast('Enter your access code and password.', 'error')
     return
   }
   if (captchaPending.value) {
-    toastStore.showToast('Please complete the human check first.', 'error')
+    toastStore.showToast('Complete the human check first.', 'error')
     return
   }
 
@@ -388,7 +389,7 @@ const handleLogin = async () => {
     // 3. Save session into Pinia Auth Store
     authStore.setAuth(user, token)
 
-    toastStore.showToast(`Welcome back, ${user.name || 'User'}!`, 'success')
+    toastStore.showToast(`Signed in as ${user.name || 'your account'}.`, 'success')
 
     // 4. Redirect based on their role
     router.push(getHomeRouteForRole(user.role))
@@ -402,11 +403,11 @@ const handleLogin = async () => {
 
 const handleRegister = async () => {
   if (!userHash.value || !userPassword.value) {
-    toastStore.showToast('Please enter both your hash and password.', 'error')
+    toastStore.showToast('Enter your access code and password.', 'error')
     return
   }
   if (captchaPending.value) {
-    toastStore.showToast('Please complete the human check first.', 'error')
+    toastStore.showToast('Complete the human check first.', 'error')
     return
   }
 
@@ -424,7 +425,7 @@ const handleRegister = async () => {
     // 2. Save session into Pinia Auth Store
     authStore.setAuth(user, token)
 
-    toastStore.showToast('Account registered successfully!', 'success')
+    toastStore.showToast('Your account has been created and you are signed in.', 'success')
 
     // 3. Redirect to role portal
     router.push(getHomeRouteForRole(user.role))

@@ -17,7 +17,7 @@
 
     <div class="bar-right">
       <span class="user-name">{{ currentUser.name }}</span>
-      <button class="btn-logout" @click="handleLogout">Logout</button>
+      <button class="btn-logout" @click="handleLogout">Log out</button>
     </div>
   </header>
 </template>

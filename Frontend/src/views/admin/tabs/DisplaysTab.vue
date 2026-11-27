@@ -4,9 +4,9 @@
   <header class="displays-section-head">
     <h2 class="displays-section-title">Delegates</h2>
     <p class="displays-section-desc">
-      What every delegate sees on their dashboard: the announcement bar across the top, and
-      the links in the "Conference &amp; General Info" panel. The form on the left publishes;
-      the list on the right is what is already live.
+      Delegates see these announcements and links on their dashboard: the bar across the top
+      and the "Conference &amp; General Info" panel. The form on the left publishes a new line,
+      and the list on the right shows what is already live.
     </p>
   </header>
 
@@ -21,8 +21,8 @@
   <header class="displays-section-head">
     <h2 class="displays-section-title">Advisors</h2>
     <p class="displays-section-desc">
-      The conference action checklist on every advisor's dashboard. Its lines are shared by
-      all schools (left); which of them a school has ticked is per school (right).
+      Every advisor's dashboard shows the action checklist below. Its lines are shared by all
+      schools, while the ticks on the right are recorded per school.
     </p>
   </header>
 
@@ -37,8 +37,8 @@
   <header class="displays-section-head">
     <h2 class="displays-section-title">Chairs</h2>
     <p class="displays-section-desc">
-      The conference schedule every chair sees on their committee overview, and the line the
-      header countdown reads its start date from.
+      Chairs see this schedule on their committee overview. The first line also sets the start
+      time shown in the header countdown.
     </p>
   </header>
 

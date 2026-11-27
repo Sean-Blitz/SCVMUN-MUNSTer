@@ -12,7 +12,7 @@ export function useCopyHash() {
   const copyHash = async (hash) => {
     try {
       await navigator.clipboard.writeText(hash)
-      toastStore.showToast('Hash copied to clipboard.', 'success')
+      toastStore.showToast('The hash has been copied to your clipboard.', 'success')
     } catch (error) {
       toastStore.showToast('Could not copy the hash.', 'error')
     }

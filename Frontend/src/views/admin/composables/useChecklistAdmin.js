@@ -114,7 +114,7 @@ const saveChecklist = async () => {
       label: item.label
     }))
     checklistDirty.value = false
-    toastStore.showToast('Checklist saved.', 'success')
+    toastStore.showToast('The checklist has been saved.', 'success')
 
     // Line ids may have been added or removed, so re-read the progress views rather than
     // keep ticking (or counting) against a stale list.
@@ -132,7 +132,7 @@ const saveChecklist = async () => {
 // ---------- Per-school ticks ----------
 // Switching schools throws the tick draft away, so ask first and put the picker back.
 const onProgressSchoolChange = async () => {
-  if (progressDirty.value && !window.confirm('Discard the unsaved progress changes?')) {
+  if (progressDirty.value && !window.confirm('Discard your unsaved progress changes?')) {
     progressSchoolId.value = savedProgressSchoolId.value
     return
   }
@@ -167,7 +167,7 @@ const saveProgress = async () => {
           .map((item) => item.id)
       }
     }
-    toastStore.showToast('Progress saved.', 'success')
+    toastStore.showToast('The checklist progress has been saved.', 'success')
   } catch (error) {
     // Backend errors pop up via the global toast interceptor
   } finally {

@@ -8,9 +8,10 @@
     </button>
   </div>
   <p class="section-desc">
-    The criteria chairs grade a position paper against. The total is the sum of the maxima,
-    and it is recomputed from this list every time a paper is graded — so changing a maximum
-    changes the denominator of every paper graded afterwards. Try to avoid changing it after grading has begun.
+    Chairs grade a position paper against these criteria. The total is the sum of the maxima and
+    is recalculated from this list each time a paper is graded, so changing a maximum also
+    changes the denominator of every paper graded afterwards. Avoid editing the rubric once
+    grading has begun.
   </p>
 
   <div v-if="conflict && conflict.kind === 'paper'" class="rubric-conflict">
@@ -23,12 +24,12 @@
 
   <div v-if="loading" class="empty-state">Loading the rubric…</div>
   <div v-else-if="!paper.length" class="empty-state">
-    No criteria yet. Chairs cannot grade a paper until this has at least one.
+    No criteria have been added yet. Chairs cannot grade a paper until you add at least one.
   </div>
 
   <div v-else class="rubric-rows">
     <div class="rubric-paper-head">
-      <span>Label - Description</span>
+      <span>Criterion</span>
       <span>Max Points</span>
       <span></span>
     </div>
@@ -69,8 +70,8 @@
     </button>
   </div>
   <p class="section-desc">
-    What chairs score a delegate on when deciding a final conference award. Each criterion's maximum is the
-    highest of that category, and the levels represent the score options.
+    Chairs use these criteria when deciding a final conference award. A criterion's maximum is
+    its highest level score, and the levels are the score options a chair can pick.
   </p>
 
   <div v-if="conflict && conflict.kind === 'awards'" class="rubric-conflict">
@@ -83,7 +84,7 @@
 
   <div v-if="loading" class="empty-state">Loading the rubric…</div>
   <div v-else-if="!awards.length" class="empty-state">
-    No criteria yet. Chairs cannot record award scores until this has at least one.
+    No criteria have been added yet. Chairs cannot record award scores until you add at least one.
   </div>
 
   <div v-else class="rubric-criteria">
@@ -322,14 +323,17 @@ const save = async (kind, force = false) => {
     })
     applyRubrics(response.data)
     toastStore.showToast(
-      kind === 'paper' ? 'Paper rubric saved.' : 'Awards rubric saved.',
+      kind === 'paper' ? 'The position paper rubric has been saved.' : 'The awards rubric has been saved.',
       'success'
     )
   } catch (error) {
     // 409 means "these criteria are already graded" - offer the forced save. Everything
     // else (400/422) is already described by the global toast interceptor.
     if (error.response?.status === 409) {
-      conflict.value = { kind, message: error.response.data?.message || 'Save refused.' }
+      conflict.value = {
+        kind,
+        message: error.response.data?.message || 'This rubric cannot be saved in its current form.'
+      }
     }
   } finally {
     saving.value = false

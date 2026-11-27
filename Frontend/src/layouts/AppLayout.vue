@@ -31,7 +31,7 @@
         </div>
 
         <button class="btn-logout" @click="handleLogout">
-          Logout
+          Log out
         </button>
       </div>
     </header>

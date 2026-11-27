@@ -3,7 +3,8 @@
 <div class="section-card">
   <h2>Create a Committee</h2>
   <p class="section-desc">
-    A committee has to exist before its delegates can be minted! If you got an error on the Schools Management page, this is the place to be.
+    Delegates can only be registered into a committee that already exists. If Schools Management
+    reported a missing committee, create it here first.
   </p>
   <div class="school-fields">
     <div class="field-pair">
@@ -29,27 +30,26 @@
 <!-- PICKER -->
 <div class="section-card">
   <h2>Existing Committees</h2>
-  <p class="section-desc">Pick a committee to see its chairs and delegates. You may need to reload the page after creating a fresh committee to see it.</p>
   <select id="committee-picker" v-model="selectedCommittee" class="text-input" @change="loadCommitteeDetail">
-    <option value="">— choose a committee —</option>
+    <option value="">Choose a committee…</option>
     <option v-for="name in committeeNames" :key="name" :value="name">{{ name }}</option>
   </select>
   <div v-if="!committeeNames.length" class="empty-state">
-    No committees yet — create one above.
+    No committees have been created yet.
   </div>
 </div>
 
 <!-- DETAILS -->
 <div v-if="committeeDetail" class="section-card">
   <div class="card-header-action">
-    <h2>Committee name: {{ committeeDetail.committee_name }}</h2>
+    <h2>Committee: {{ committeeDetail.committee_name }}</h2>
     <button class="btn-refresh" :disabled="!committeeDirty || savingCommittee" @click="saveCommittee">
       {{ savingCommittee ? 'Saving...' : 'Save changes' }}
     </button>
   </div>
   <p class="section-desc">
-    Renaming repoints every delegate, chair and committee-scoped announcement at the new
-    name in one step.
+    Renaming the committee also updates every delegate, chair and committee announcement that
+    refers to it.
   </p>
   <div class="school-fields">
     <div class="field-pair">
@@ -71,11 +71,13 @@
 <div v-if="committeeDetail" class="section-card">
   <h2>Chairs ({{ committeeDetail.chairs.length }})</h2>
   <p class="section-desc">
-    Each chair signs up with their hash using "First-Time Register". Reissuing a hash
-    invalidates the old one immediately.
+    Chairs register themselves with their hash through "First-Time Register". If you reissue a
+    hash, the old one stops working right away.
   </p>
 
-  <div v-if="!committeeDetail.chairs.length" class="empty-state">No chairs assigned yet.</div>
+  <div v-if="!committeeDetail.chairs.length" class="empty-state">
+    No chairs have been added to this committee yet.
+  </div>
   <div v-else class="chair-table">
     <div class="chair-head">
       <span>Name</span><span>Email</span><span>Hash</span><span></span>
@@ -128,12 +130,12 @@
 <div v-if="committeeDetail" class="section-card">
   <h2>Delegates ({{ committeeDetail.delegates.length }})</h2>
   <p class="section-desc">
-    Country and committee edits live in Existing Schools; here you can reissue a hash or
-    remove the delegate from this committee entirely.
+    To change a delegate's country or committee, use Existing Schools. This table only reissues
+    hashes and removes delegates from the committee.
   </p>
 
   <div v-if="!committeeDetail.delegates.length" class="empty-state">
-    No delegates in this committee yet.
+    No delegates have been registered in this committee yet.
   </div>
   <div v-else class="delegate-table">
     <div class="delegate-head">
@@ -243,10 +245,10 @@ const createCommittee = async () => {
       topic: newCommittee.value.topic.trim() || null
     })
     newCommittee.value = { committee_name: '', committee_type: '', topic: '' }
-    await loadCommittees()
+    await loadCommitteeNames()
     selectedCommittee.value = response.data.committee_name
     applyCommitteeDetail(response.data)
-    toastStore.showToast('Committee created.', 'success')
+    toastStore.showToast('The committee has been created.', 'success')
   } catch (error) {
     // 409 / 400 / 422 arrive with a message and are toasted by the interceptor
   } finally {
@@ -290,8 +292,8 @@ const saveCommittee = async () => {
       return row ? { ...fresh, name: row.name, email: row.email } : fresh
     })
     selectedCommittee.value = response.data.committee_name
-    await loadCommittees()
-    toastStore.showToast('Committee updated.', 'success')
+    await loadCommitteeNames()
+    toastStore.showToast("The committee's details have been updated.", 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -323,7 +325,7 @@ const saveChair = async (row) => {
     Object.assign(row, response.data)
     const index = committeeDetail.value.chairs.findIndex((c) => c.account_id === row.account_id)
     if (index !== -1) committeeDetail.value.chairs[index] = { ...response.data }
-    toastStore.showToast('Chair updated.', 'success')
+    toastStore.showToast("The chair's details have been updated.", 'success')
     return true
   } catch (error) {
     return false
@@ -350,7 +352,7 @@ const addChair = async () => {
     committeeDetail.value.chairs = [...committeeDetail.value.chairs, response.data]
     chairDrafts.value = [...chairDrafts.value, { ...response.data }]
     newChair.value = { name: '', email: '' }
-    toastStore.showToast('Chair added — hand them the hash.', 'success')
+    toastStore.showToast('Chair added. Give them the hash so they can register.', 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -360,7 +362,7 @@ const addChair = async () => {
 
 const reissueChair = async (row) => {
   if (chairDirty(row) && !(await saveChair(row))) return
-  if (!window.confirm(`Reissue ${row.name}'s hash?\n\nThe current hash stops working immediately.`)) {
+  if (!window.confirm(`Reissue ${row.name}'s hash?\n\nThe current hash will stop working immediately.`)) {
     return
   }
 
@@ -372,7 +374,7 @@ const reissueChair = async (row) => {
     row.hash = response.data.hash
     const index = committeeDetail.value.chairs.findIndex((c) => c.account_id === row.account_id)
     if (index !== -1) committeeDetail.value.chairs[index].hash = response.data.hash
-    toastStore.showToast('Hash reissued.', 'success')
+    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -397,7 +399,7 @@ const resetPassword = async (row, label) => {
   try {
     const response = await apiClient.post(`/admin/accounts/${row.account_id}/reset-password`)
     toastStore.showToast(
-      `Password cleared for ${response.data.name} — they register again with hash ${response.data.hash}.`,
+      `Password cleared for ${response.data.name}. They can register again with hash ${response.data.hash}.`,
       'success'
     )
   } catch (error) {
@@ -425,7 +427,7 @@ const removeChair = async (row) => {
       (c) => c.account_id !== row.account_id
     )
     chairDrafts.value = chairDrafts.value.filter((c) => c.account_id !== row.account_id)
-    toastStore.showToast('Chair removed.', 'success')
+    toastStore.showToast('The chair has been removed, along with their account and hash.', 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -436,7 +438,7 @@ const removeChair = async (row) => {
 const reissueCommitteeDelegate = async (row) => {
   if (
     !window.confirm(
-      `Reissue the hash for ${row.country} (${row.school_name})?\n\nThe current hash stops working immediately.`
+      `Reissue the hash for ${row.country} (${row.school_name})?\n\nThe current hash will stop working immediately.`
     )
   ) {
     return
@@ -449,7 +451,7 @@ const reissueCommitteeDelegate = async (row) => {
       country: row.country
     })
     row.hash = response.data.hash
-    toastStore.showToast('Hash reissued.', 'success')
+    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {
@@ -477,7 +479,7 @@ const removeCommitteeDelegate = async (row) => {
     committeeDetail.value.delegates = committeeDetail.value.delegates.filter(
       (d) => d.account_id !== row.account_id
     )
-    toastStore.showToast(`${response.data.delegate} removed from the committee.`, 'success')
+    toastStore.showToast(`${response.data.delegate} has been removed from the committee.`, 'success')
   } catch (error) {
     // toasted by the interceptor
   } finally {

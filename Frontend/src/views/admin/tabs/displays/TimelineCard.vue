@@ -8,16 +8,17 @@
     </button>
   </div>
   <p class="section-desc">
-    The schedule every chair sees on their committee overview. Events are
-    <strong>instantaneous checkpoints</strong> — the chair's dashboard compares each one with
-    the clock and marks it Completed once it has passed, so there is nothing to tick.
-    Order does not matter here: the list is sorted by time when it is saved.
+    Chairs see this schedule on their committee overview. Events are
+    <strong>instantaneous checkpoints</strong>, so there is nothing to tick: once an event's
+    time has passed, the chair's dashboard compares it with the clock and marks it Completed.
+    The list is sorted by time when it is saved, so the order here does not matter.
     <br><br>
-    Take note that the first event is pinned to the conference start, and its time is what the header countdown reads. You cannot remove or change this event except the date.
+    The first event is pinned to the conference start, and its time is what the header countdown
+    reads. You can change its time, but you cannot remove it or edit its label and phase.
   </p>
 
   <div v-if="!timelineEvents.length" class="empty-state">
-    No events yet — add the first one below.
+    No events have been added to the timeline yet.
   </div>
 
   <div
@@ -50,7 +51,7 @@
       type="datetime-local"
       @input="timelineDirty = true"
     />
-    <span v-if="event.pinned" class="pinned-note" title="The conference start: the header countdown reads it">
+    <span v-if="event.pinned" class="pinned-note" title="Conference start; the header countdown reads this time">
       start
     </span>
     <button v-else class="btn-icon" title="Remove event" @click="removeTimelineEvent(index)">
@@ -175,7 +176,7 @@ const saveTimeline = async () => {
       pinned: Boolean(event.pinned)
     }))
     timelineDirty.value = false
-    toastStore.showToast('Timeline saved.', 'success')
+    toastStore.showToast('The conference timeline has been saved.', 'success')
   } catch (error) {
     // Backend errors pop up via the global toast interceptor
   } finally {

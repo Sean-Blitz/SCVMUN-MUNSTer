@@ -2,9 +2,9 @@
 <div class="section-card">
   <h2>Checklist Progress</h2>
   <p class="section-desc">
-    This is what the advisors' dashboards report, against the action checklist on the left.
-    Every school's total is listed below; pick one to tick its individual lines. Advisors
-    tick their own, so this is for checking and correcting.
+    Advisors tick their own checklist, and this panel mirrors what their dashboards report. The
+    summary below shows every school's progress; selecting a school lets you correct its
+    individual lines.
   </p>
 
   <!-- EVERY SCHOOL: SELECT THEM, THEN TICK FOR ALL OF THEM AT ONCE -->
@@ -48,15 +48,15 @@
     <!-- BULK EDIT: one checkbox per line, applied to every selected school -->
     <div class="bulk-block">
       <p class="bulk-title">
-        Tick for the selected schools
+        Apply a line to the selected schools
         <span class="bulk-count">{{ selectedCount }} of {{ schools.length }} selected</span>
       </p>
 
       <p v-if="!selectedCount" class="capacity-note">
-        Select at least one school above — "Select all schools" does it in one click.
+        Select at least one school above to apply a line to all of them at once.
       </p>
       <p v-else-if="!savedLines.length" class="capacity-note">
-        No checklist lines yet — add some on the left and save first.
+        No checklist lines have been saved yet. Add them on the left first.
       </p>
       <div v-else class="bulk-lines">
         <label v-for="item in savedLines" :key="item.id" class="bulk-line">
@@ -72,7 +72,7 @@
       </div>
     </div>
 
-    <p class="capacity-note">Alternatively, click a school's name to tick its individual lines below.</p>
+    <p class="capacity-note">You can also click a school's name to tick its lines individually below.</p>
   </div>
 
   <label class="field-label" for="progress-school">School</label>
@@ -93,7 +93,7 @@
 
     <template v-else>
       <p v-if="!progressItems.length" class="empty-state">
-        No checklist lines to tick yet — add some on the left and save first.
+        No checklist lines have been saved yet. Add them on the left first.
       </p>
 
       <div v-for="item in progressItems" :key="item.id" class="checklist-row">
@@ -192,7 +192,7 @@ const applyLine = async (item, completed) => {
       { id: item.id, completed }
     ])
     toastStore.showToast(
-      `${completed ? 'Ticked' : 'Cleared'} "${item.label}" for ${result.schools} school(s).`,
+      `${completed ? 'Ticked' : 'Cleared'} "${item.label}" for ${result.schools} ${result.schools === 1 ? 'school' : 'schools'}.`,
       'success'
     )
   } catch (error) {

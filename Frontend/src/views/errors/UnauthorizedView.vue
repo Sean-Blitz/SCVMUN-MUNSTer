@@ -4,10 +4,11 @@
       <div class="error-code">403</div>
       <h1>Access Denied</h1>
       <p>
-        You do not have the required permissions to access this page. If you believe this is an error, please contact your committee administrator.
+        Your account does not have permission to view this page. If you think you should, contact
+        your committee administrator.
       </p>
       <button class="btn-home" @click="goHome">
-        Return to Home Dashboard
+        Go to dashboard
       </button>
     </div>
   </div>
