@@ -58,20 +58,25 @@
           <span class="committee-tag">{{ delegate.committee }}</span>
         </div>
 
+        <!-- AWARD: decided on the awards view; shown here so the grade is read in context. -->
+        <div v-if="delegate.assignedAward && delegate.assignedAward !== 'None'" class="award-line">
+          {{ delegate.assignedAward }}
+        </div>
+
         <!-- STATUS DISPLAY -->
         <div class="status-container">
           <div v-if="delegate.status === 'unsubmitted'" class="status-line status-unsubmitted">
-            • Not Submitted
+            Not Submitted
           </div>
 
           <div v-else-if="delegate.status === 'submitted'" class="status-line status-submitted">
-            <span>• Submitted</span>
+            <span>Submitted</span>
             <span class="sub-date">{{ formatSubmissionDate(delegate.submissionDate) }}</span>
           </div>
 
           <div v-else-if="delegate.status === 'graded'" class="status-line status-graded">
             <div class="graded-header">
-              <span>• Graded</span>
+              <span>Graded</span>
               <span class="score-badge">{{ delegate.totalScore }}</span>
             </div>
             <span class="sub-date">{{ formatSubmissionDate(delegate.submissionDate) }}</span>
@@ -361,7 +366,7 @@ onMounted(async () => {
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px);
   color: var(--muted);
   font-family: var(--font);
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   line-height: 1.5;
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
@@ -389,7 +394,7 @@ onMounted(async () => {
 
 .page-guide p {
   margin: 0 0 8px;
-  font-size: 0.86em;
+  font-size: 0.95em;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -401,7 +406,7 @@ onMounted(async () => {
 .page-guide ol {
   margin: 0 0 8px;
   padding-left: 1.2em;
-  font-size: 0.86em;
+  font-size: 0.95em;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -431,7 +436,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--muted);
   font-family: inherit;
-  font-size: 0.76em;
+  font-size: 0.85em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -495,8 +500,23 @@ onMounted(async () => {
   min-width: 0;
 }
 
+/* One quiet line: the award belongs to the awards view, this is the reminder. */
+.award-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 0.82em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #6d28d9;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .country-name {
-  font-size: 0.92em;
+  font-size: 1em;
   font-weight: 650;
   line-height: 1.25;
   color: var(--ink);
@@ -509,7 +529,7 @@ onMounted(async () => {
   padding: 3px 8px;
   border-radius: 999px;
   background-color: #f7fafd;
-  font-size: 0.62em;
+  font-size: 0.78em;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -520,7 +540,7 @@ onMounted(async () => {
 
 /* =========================================================== STATUS ===== */
 .status-container {
-  font-size: 0.8em;
+  font-size: 0.9em;
 }
 
 .status-line {
@@ -529,7 +549,7 @@ onMounted(async () => {
   gap: 2px;
   /* The card's whole point is where the paper stands, so the status line carries more weight
      than it used to; the date and score inside it scale with it. */
-  font-size: 0.82em;
+  font-size: 0.95em;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -583,7 +603,7 @@ onMounted(async () => {
   padding: 7px 10px;
   border-radius: 9px;
   font-family: inherit;
-  font-size: 0.72em;
+  font-size: 0.8em;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -693,7 +713,7 @@ onMounted(async () => {
 }
 
 .committee-label {
-  font-size: 0.68em;
+  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -711,7 +731,7 @@ onMounted(async () => {
 }
 
 .summary-label {
-  font-size: 0.66em;
+  font-size: 0.78em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -738,7 +758,7 @@ onMounted(async () => {
   background-color: var(--ink);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.78em;
+  font-size: 0.86em;
   font-weight: 650;
   cursor: pointer;
   transition:
@@ -760,7 +780,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--ink-2);
   font-family: inherit;
-  font-size: 0.78em;
+  font-size: 0.86em;
   font-weight: 650;
   cursor: pointer;
   transition:
@@ -797,7 +817,7 @@ onMounted(async () => {
 .rubric-field label {
   /* Sentence case here, not the uppercase label style: a criterion name can be a sentence,
      and it is the thing the chair reads while typing the mark. */
-  font-size: 0.8em;
+  font-size: 0.9em;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -806,7 +826,7 @@ onMounted(async () => {
 }
 
 .rubric-max {
-  font-size: 0.7em;
+  font-size: 0.82em;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
@@ -823,7 +843,7 @@ onMounted(async () => {
 }
 
 .comments-field label {
-  font-size: 0.62em;
+  font-size: 0.76em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -837,7 +857,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--ink);
   font-family: inherit;
-  font-size: 0.84em;
+  font-size: 0.95em;
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease;
@@ -886,7 +906,7 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  font-size: 0.88em;
+  font-size: 0.95em;
   color: var(--muted);
 }
 

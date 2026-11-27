@@ -80,7 +80,7 @@
         <span class="port-number">Port {{ port.port }}</span>
       </div>
       <span :class="['status-badge', port.status]">
-        ● {{ port.status === 'healthy' ? 'Healthy' : 'Unreachable' }}
+        {{ port.status === 'healthy' ? 'Healthy' : 'Unreachable' }}
       </span>
     </div>
   </div>
@@ -112,7 +112,6 @@
         :key="event.id"
         class="timeline-item"
       >
-        <div class="timeline-dot"></div>
         <div class="timeline-content">
           <div class="timeline-time">
             <strong>{{ event.startTime }}</strong> to <strong>{{ event.endTime }}</strong>

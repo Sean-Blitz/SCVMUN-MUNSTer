@@ -42,7 +42,7 @@
   border: 1px solid #e8c604;
   padding: 9px 18px;
   border-radius: 6px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   letter-spacing: 0.04em;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -87,7 +87,7 @@
 
 .admin-dashboard .section-desc {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.7;
   color: #4a5578;
 }
@@ -136,7 +136,7 @@
 
 .admin-dashboard .displays-section-desc {
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   line-height: 1.6;
   color: #5b6b7d;
 }
@@ -172,7 +172,7 @@
   border: 1px solid #e8c604;
   padding: 12px 16px;
   border-radius: 6px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.4;
   text-align: center;
   cursor: pointer;
@@ -202,7 +202,7 @@
   border: none;
   padding: 9px 16px;
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -222,7 +222,7 @@
   border: 1px solid #e8c604;
   padding: 9px 16px;
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -278,7 +278,7 @@
   border: 1px solid #e8c604;
   border-radius: 4px;
   padding: 5px 11px;
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -301,12 +301,12 @@
   background-color: #f5fafd;
   padding: 12px 16px;
   border-radius: 6px;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
 .admin-dashboard .total-badge strong {
   color: #00007e;
-  font-size: 1.3rem;
+  font-size: 1.35rem;
 }
 
 .admin-dashboard .committee-list {
@@ -319,7 +319,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
   padding: 8px 12px;
   background-color: #f5fafd;
   border-radius: 4px;
@@ -343,7 +343,7 @@
 .admin-dashboard .storage-values {
   display: flex;
   justify-content: space-between;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
 }
 
 .admin-dashboard .progress-bar-bg {
@@ -365,7 +365,7 @@
 }
 
 .admin-dashboard .percentage-label {
-  font-size: 0.8rem;
+  font-size: 0.92rem;
   color: #5b6b7d;
   text-align: right;
 }
@@ -398,16 +398,16 @@
 
 .admin-dashboard .port-name {
   font-weight: bold;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
 }
 
 .admin-dashboard .port-number {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: #6b7c8d;
 }
 
 .admin-dashboard .status-badge {
-  font-size: 0.8rem;
+  font-size: 0.94rem;
   font-weight: bold;
   padding: 4px 8px;
   border-radius: 4px;
@@ -432,7 +432,7 @@
   color: #166534;
   padding: 14px 16px;
   border-radius: 6px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.55;
 }
 
@@ -440,7 +440,7 @@
    rather than introducing the card. */
 .admin-dashboard .downtime-note {
   margin: 0 0 12px;
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   color: #5b6b7d;
 }
 
@@ -460,20 +460,11 @@
   border-left: 4px solid #ef4444;
 }
 
-.admin-dashboard .timeline-dot {
-  width: 10px;
-  height: 10px;
-  background-color: #ef4444;
-  color: #ffffff;
-  border-radius: 50%;
-  margin-top: 4px;
-}
-
 .admin-dashboard .timeline-content {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
 }
 
 .admin-dashboard .timeline-details {
@@ -487,7 +478,7 @@
   color: #991b1b;
   padding: 2px 6px;
   border-radius: 3px;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-weight: bold;
 }
 
@@ -497,7 +488,7 @@
 
 /* FORMS */
 .admin-dashboard .field-label {
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   color: #4a5578;
   letter-spacing: 0.04em;
   margin-bottom: 4px;
@@ -512,7 +503,7 @@
   border-radius: 4px;
   padding: 10px 13px;
   color: #00007e;
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.4;
   font-family: inherit;
 }
@@ -532,7 +523,7 @@
    committee row (set on the Committees tab), not of the delegate, so there are three tracks. */
 .admin-dashboard .form-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr) auto;
   gap: 10px;
   align-items: center;
 }
@@ -566,7 +557,7 @@
 }
 
 .admin-dashboard .rubric-paper-head {
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #5b6b7d;
@@ -624,7 +615,7 @@
 .admin-dashboard .rubric-total {
   margin-right: auto;
   align-self: center;
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   color: #5b6b7d;
 }
 
@@ -657,14 +648,14 @@
 
 .admin-dashboard .overview-block h3 {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 1rem;
 }
 
 .admin-dashboard .overview-select-all {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: #4a5578;
   cursor: pointer;
 }
@@ -699,7 +690,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 0.96rem;
   color: inherit;
   text-align: left;
   overflow: hidden;
@@ -729,7 +720,7 @@
 }
 
 .admin-dashboard .overview-count {
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
   color: #5b6b7d;
   text-align: right;
@@ -752,14 +743,14 @@
   justify-content: space-between;
   gap: 10px;
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   font-weight: 650;
   color: #00007e;
 }
 
 .admin-dashboard .bulk-count {
   font-weight: 400;
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   color: #5b6b7d;
 }
 
@@ -777,7 +768,7 @@
   gap: 8px;
   align-items: center;
   padding: 4px 2px;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   cursor: pointer;
 }
 
@@ -788,7 +779,7 @@
 }
 
 .admin-dashboard .bulk-meta {
-  font-size: 0.74rem;
+  font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
   color: #5b6b7d;
 }
@@ -796,7 +787,7 @@
 .admin-dashboard .rubric-conflict p {
   flex: 1 1 320px;
   margin: 0;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   color: #6b5a00;
 }
 
@@ -856,7 +847,7 @@
 }
 
 .admin-dashboard .delegate-head {
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #4a5578;
@@ -896,7 +887,7 @@
 }
 
 .admin-dashboard .chair-head {
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: #4a5578;
@@ -927,7 +918,7 @@
 
 .admin-dashboard .paper-badge {
   display: inline-block;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   line-height: 1.5;
   padding: 4px 9px;
   border-radius: 999px;
@@ -953,7 +944,7 @@
   border-radius: 8px;
   background: #b3261e;
   color: #ffffff;
-  font-size: 0.9rem;
+  font-size: 0.98rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -972,7 +963,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 
 .admin-dashboard .hash-name {
@@ -986,7 +977,7 @@
   display: inline-block;
   max-width: 100%;
   font-family: ui-monospace, Menlo, Consolas, 'Courier New', monospace;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   line-height: 1.5;
   color: #00007e;
   background-color: #f5fafd;
@@ -998,7 +989,7 @@
 }
 
 .admin-dashboard .empty-state {
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.7;
   color: #5b6b7d;
   padding: 8px 0;
@@ -1024,7 +1015,7 @@
 .admin-dashboard .award-row {
   display: flex;
   justify-content: space-between;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   padding: 6px 10px;
   background-color: #ffffff;
   border-radius: 4px;
@@ -1074,7 +1065,7 @@
   border: 1px solid #e8c604;
   border-radius: 10px;
   padding: 3px 9px;
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   color: #00007e;
   background-color: #fffdf2;
   white-space: nowrap;
@@ -1095,12 +1086,12 @@
 
 .admin-dashboard .capacity-note {
   color: #666;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .admin-dashboard .capacity-warning {
   color: #b33;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .admin-dashboard .broadcast-group {
@@ -1109,7 +1100,7 @@
 
 .admin-dashboard .broadcast-group h3 {
   color: #00007e;
-  font-size: 0.95rem;
+  font-size: 1rem;
   margin: 0 0 8px;
 }
 
@@ -1147,18 +1138,18 @@
 
 .admin-dashboard .broadcast-url {
   color: #00719c;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   line-height: 1.5;
   word-break: break-all;
 }
 
 .admin-dashboard .broadcast-schedule {
   color: #666;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .admin-dashboard .broadcast-state {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-weight: bold;
   padding: 3px 8px;
   border-radius: 10px;
@@ -1214,7 +1205,7 @@
 }
 
 .admin-dashboard .pinned-note {
-  font-size: 0.78rem;
+  font-size: 0.88rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #8a7500;
@@ -1296,7 +1287,7 @@
 }
 
 .admin-dashboard .pinned-note {
-  font-size: 0.78rem;
+  font-size: 0.88rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #8a7500;

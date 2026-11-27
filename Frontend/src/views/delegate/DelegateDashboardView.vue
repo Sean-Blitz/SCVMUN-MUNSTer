@@ -403,7 +403,7 @@ onMounted(async () => {
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px) clamp(12px, 1.8vh, 20px);
   color: var(--muted);
   font-family: var(--font);
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   line-height: 1.5;
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
@@ -469,7 +469,7 @@ onMounted(async () => {
 /* Plain lines inside the one card: a separator instead of a border per announcement. */
 .announcement-line {
   margin: 0;
-  font-size: 0.95em;
+  font-size: 1em;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -578,7 +578,7 @@ onMounted(async () => {
   white-space: nowrap;
   text-overflow: ellipsis;
   /* Sized up from 0.84em: this is the panel's actual content, not a caption. */
-  font-size: 0.95em;
+  font-size: 1em;
   font-weight: 600;
   letter-spacing: 0.005em;
   color: var(--ink);
@@ -588,7 +588,7 @@ onMounted(async () => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 0.84em;
+  font-size: 0.92em;
   color: var(--muted);
 }
 
@@ -621,14 +621,14 @@ onMounted(async () => {
   border-left: 2px solid rgba(3, 4, 94, 0.12);
   /* Sized with the values around it rather than as small print: it is the one line that says
      what the committee is actually debating. */
-  font-size: 0.92em;
+  font-size: 1em;
   line-height: 1.5;
   color: var(--ink-2);
 }
 
 .info-label {
   flex: none;
-  font-size: 0.68em;
+  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -638,7 +638,7 @@ onMounted(async () => {
 .info-value {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.84em;
+  font-size: 0.98em;
   font-weight: 600;
   text-align: right;
   color: var(--ink);
@@ -661,7 +661,7 @@ onMounted(async () => {
 .instructions-list {
   margin: 0;
   padding-left: 1.15em;
-  font-size: 0.82em;
+  font-size: 0.9em;
   line-height: 1.5;
   color: var(--ink-2);
 }
@@ -686,7 +686,7 @@ onMounted(async () => {
 }
 
 .status-label {
-  font-size: 0.68em;
+  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -698,7 +698,7 @@ onMounted(async () => {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.64em;
+  font-size: 0.8em;
   font-weight: 700;
   letter-spacing: 0.09em;
   white-space: nowrap;
@@ -743,7 +743,7 @@ onMounted(async () => {
 .grade-empty p {
   margin: 0;
   max-width: 30ch;
-  font-size: 0.82em;
+  font-size: 0.9em;
   line-height: 1.5;
 }
 
@@ -780,7 +780,7 @@ onMounted(async () => {
 }
 
 .grade-total-label {
-  font-size: 0.64em;
+  font-size: 0.78em;
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -804,7 +804,7 @@ onMounted(async () => {
 
 .subsection-title {
   margin: 0;
-  font-size: 0.64em;
+  font-size: 0.78em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -821,7 +821,7 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 0.82em;
+  font-size: 0.92em;
 }
 
 .criterion-label {
@@ -867,7 +867,7 @@ onMounted(async () => {
 
 .grade-muted {
   margin: 0;
-  font-size: 0.8em;
+  font-size: 0.9em;
   font-style: italic;
   color: #6b7c8d;
 }
@@ -887,7 +887,7 @@ onMounted(async () => {
   border: 1px solid rgba(3, 4, 94, 0.07);
   border-radius: 12px;
   background-color: #f7fafd;
-  font-size: 0.84em;
+  font-size: 0.95em;
   line-height: 1.55;
   color: var(--ink-2);
   white-space: pre-wrap;
@@ -906,7 +906,7 @@ onMounted(async () => {
 }
 
 .upload-label {
-  font-size: 0.66em;
+  font-size: 0.8em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -916,7 +916,7 @@ onMounted(async () => {
 .file-input {
   max-width: 100%;
   font-family: inherit;
-  font-size: 0.74em;
+  font-size: 0.85em;
   color: var(--muted);
 }
 
@@ -956,7 +956,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: #0079ab;
   font-family: inherit;
-  font-size: 0.78em;
+  font-size: 0.86em;
   font-weight: 650;
   cursor: pointer;
   transition:
@@ -989,7 +989,7 @@ onMounted(async () => {
 }
 
 .download-hint {
-  font-size: 0.72em;
+  font-size: 0.84em;
   color: var(--muted);
 }
 
@@ -1001,7 +1001,7 @@ onMounted(async () => {
   background-color: var(--ink);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.8em;
+  font-size: 0.88em;
   font-weight: 650;
   letter-spacing: 0.01em;
   cursor: pointer;

@@ -59,7 +59,7 @@ const goHome = () => {
 
 .error-card p {
   color: #5b6b7d;
-  font-size: 0.9rem;
+  font-size: 1rem;
   line-height: 1.5;
   margin-bottom: 24px;
 }
@@ -71,7 +71,7 @@ const goHome = () => {
   padding: 10px 20px;
   border-radius: 4px;
   font-weight: bold;
-  font-size: 0.9rem;
+  font-size: 1rem;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }

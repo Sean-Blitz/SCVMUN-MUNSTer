@@ -60,7 +60,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   color: #00007ecc;
   white-space: nowrap;
 }
@@ -68,18 +68,18 @@ onBeforeUnmount(() => {
 .countdown-label {
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   opacity: 0.7;
 }
 
 .countdown-value strong {
   font-variant-numeric: tabular-nums;
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
 .countdown-value .unit {
   margin: 0 6px 0 2px;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   opacity: 0.7;
 }
 

@@ -75,7 +75,7 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
   font-family: var(--font);
   /* The delegate page sized the bar's em units with its own page scale; keep that scale
      here so the component renders identically in the shell and on that page. */
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   color: var(--muted);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -148,7 +148,7 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.86em;
+  font-size: 0.95em;
   font-weight: 500;
   color: var(--muted);
 }
@@ -161,7 +161,7 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
   background-color: rgba(255, 255, 255, 0.7);
   color: #d92d20;
   font-family: inherit;
-  font-size: 0.78em;
+  font-size: 0.85em;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;

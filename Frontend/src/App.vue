@@ -41,7 +41,7 @@ body {
   border-radius: 6px;
   color: #fff;
   font-family: var(--font-theme);
-  font-size: 0.9rem;
+  font-size: 1rem;
   display: flex;
   justify-content: space-between;
   align-items: center;

@@ -235,7 +235,7 @@ onMounted(async () => {
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px);
   color: var(--muted);
   font-family: var(--font);
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   line-height: 1.5;
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
@@ -261,7 +261,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--muted);
   font-family: inherit;
-  font-size: 0.76em;
+  font-size: 0.85em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -363,7 +363,7 @@ onMounted(async () => {
 
 .welcome-subtext {
   margin: 0;
-  font-size: 0.86em;
+  font-size: 0.95em;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -381,7 +381,7 @@ onMounted(async () => {
 
 .section-sub-title {
   margin: 0;
-  font-size: 0.64em;
+  font-size: 0.78em;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -405,7 +405,7 @@ onMounted(async () => {
 }
 
 .metric-label {
-  font-size: 0.66em;
+  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -414,13 +414,13 @@ onMounted(async () => {
 
 /* A topic can be a full sentence: let it wrap and keep the line height readable. */
 .metric-topic {
-  font-size: 0.88em;
+  font-size: 0.95em;
   line-height: 1.5;
   overflow-wrap: break-word;
 }
 
 .metric-value {
-  font-size: 0.92em;
+  font-size: 1em;
   font-weight: 600;
   color: var(--ink);
 }
@@ -430,7 +430,7 @@ onMounted(async () => {
 }
 
 .fraction {
-  font-size: 0.86em;
+  font-size: 0.95em;
   color: var(--muted);
 }
 
@@ -518,13 +518,13 @@ onMounted(async () => {
 }
 
 .event-label {
-  font-size: 0.88em;
+  font-size: 0.95em;
   font-weight: 600;
   color: var(--ink-2);
 }
 
 .event-time {
-  font-size: 0.76em;
+  font-size: 0.88em;
   color: var(--muted);
 }
 
@@ -532,7 +532,7 @@ onMounted(async () => {
   flex: none;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.62em;
+  font-size: 0.76em;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;

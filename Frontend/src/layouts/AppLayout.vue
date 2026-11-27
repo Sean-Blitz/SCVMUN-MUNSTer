@@ -21,7 +21,7 @@
       </div>
 
       <!-- CONFERENCE COUNTDOWN: the header's centre column -->
-      <ConferenceCountdown />
+      <ConferenceCountdown class="nav-countdown" />
 
       <!-- CURRENT USER & SESSION INFO -->
       <div class="navbar-right">
@@ -132,13 +132,13 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
 }
 
 .user-name {
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: #00007e93;
   font-weight: 500;
 }
 
 .role-badge {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
   font-weight: bold;
   padding: 2px 8px;
@@ -169,7 +169,7 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
   border: 1px solid #ef4444;
   padding: 6px 14px;
   border-radius: 4px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: bold;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -178,6 +178,46 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
 .btn-logout:hover {
   background-color: #dc2626;
   color: #ffffff;
+}
+
+/* Narrow screens: the full navbar is wider than the viewport once its text is readable.
+   Drop the countdown and the signed-in name first, then tighten the remaining chrome. */
+@media (max-width: 980px) {
+  .global-navbar {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .nav-countdown {
+    display: none;
+  }
+
+  .app-logo {
+    height: 42px;
+  }
+
+  .brand-title {
+    font-size: 1.12rem;
+    letter-spacing: 0.02em;
+  }
+
+  .navbar-right {
+    gap: 10px;
+  }
+
+  .user-name {
+    display: none;
+  }
+
+  .role-badge {
+    font-size: 0.78rem;
+    padding: 2px 6px;
+  }
+
+  .btn-logout {
+    padding: 5px 9px;
+    font-size: 0.82rem;
+  }
 }
 
 /* MAIN VIEW CONTAINER */

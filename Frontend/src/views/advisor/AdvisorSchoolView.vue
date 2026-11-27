@@ -116,7 +116,6 @@
             >
               <div class="check-indicator">
                 <span v-if="item.completed">✓</span>
-                <span v-else class="bullet-dot">•</span>
               </div>
               <span class="checklist-label">{{ item.label }}</span>
             </div>
@@ -238,7 +237,7 @@ onMounted(async () => {
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px);
   color: var(--muted);
   font-family: var(--font);
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   line-height: 1.5;
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
@@ -264,7 +263,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--muted);
   font-family: inherit;
-  font-size: 0.76em;
+  font-size: 0.85em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -348,7 +347,7 @@ onMounted(async () => {
 
 .section-sub-title {
   margin: 0;
-  font-size: 0.64em;
+  font-size: 0.78em;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -379,7 +378,7 @@ onMounted(async () => {
 
 .info-label {
   flex: none;
-  font-size: 0.66em;
+  font-size: 0.8em;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -389,7 +388,7 @@ onMounted(async () => {
 .info-value {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 0.84em;
+  font-size: 0.98em;
   font-weight: 600;
   text-align: right;
   color: var(--ink);
@@ -397,7 +396,7 @@ onMounted(async () => {
 }
 
 .invoice-link {
-  font-size: 0.84em;
+  font-size: 0.98em;
   font-weight: 600;
   text-align: right;
   color: #0079ab;
@@ -417,7 +416,7 @@ onMounted(async () => {
   align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.64em;
+  font-size: 0.8em;
   font-weight: 700;
   letter-spacing: 0.09em;
   white-space: nowrap;
@@ -475,18 +474,13 @@ onMounted(async () => {
   border-radius: 50%;
   background-color: #ffffff;
   color: var(--muted);
-  font-size: 0.72em;
+  font-size: 0.8em;
   font-weight: 700;
 }
 
 .checklist-label {
-  font-size: 0.86em;
+  font-size: 0.95em;
   color: var(--ink-2);
-}
-
-.bullet-dot {
-  font-size: 0.9em;
-  line-height: 1;
 }
 
 /* COMPLETED: a quiet green tick, the label settled back rather than shouted. */

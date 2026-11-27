@@ -249,7 +249,7 @@ onMounted(async () => {
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px);
   color: var(--muted);
   font-family: var(--font);
-  font-size: clamp(0.85rem, 1.6vh, 1rem);
+  font-size: clamp(0.95rem, 1.75vh, 1.08rem);
   line-height: 1.5;
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
@@ -275,7 +275,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--muted);
   font-family: inherit;
-  font-size: 0.76em;
+  font-size: 0.85em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -310,7 +310,7 @@ onMounted(async () => {
   border-radius: 14px;
   background-color: #ffffff;
   box-shadow: 0 1px 2px rgba(3, 4, 94, 0.04);
-  font-size: 0.72em;
+  font-size: 0.84em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -339,7 +339,7 @@ onMounted(async () => {
 }
 
 .header-col {
-  font-size: 0.66em;
+  font-size: 0.74em;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -392,7 +392,7 @@ onMounted(async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--ink);
-  font-size: 0.9em;
+  font-size: 1em;
   font-weight: 650;
 }
 
@@ -400,12 +400,12 @@ onMounted(async () => {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--muted);
-  font-size: 0.78em;
+  font-size: 0.9em;
 }
 
 .grade-text {
   color: var(--ink);
-  font-size: 0.86em;
+  font-size: 0.98em;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -421,7 +421,7 @@ onMounted(async () => {
   background-color: #f7fafd;
   color: var(--ink-2);
   font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.74em;
+  font-size: 0.86em;
   letter-spacing: 0.04em;
 }
 
@@ -432,7 +432,7 @@ onMounted(async () => {
   width: fit-content;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.64em;
+  font-size: 0.82em;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -458,7 +458,7 @@ onMounted(async () => {
 }
 
 .reg-badge {
-  font-size: 0.66em;
+  font-size: 0.84em;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -480,7 +480,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: #0079ab;
   font-family: inherit;
-  font-size: 0.72em;
+  font-size: 0.82em;
   font-weight: 650;
   cursor: pointer;
   transition:
@@ -516,7 +516,7 @@ onMounted(async () => {
   background-color: var(--ink);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.72em;
+  font-size: 0.82em;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -545,7 +545,7 @@ onMounted(async () => {
   border-radius: 999px;
   background-color: rgba(22, 163, 74, 0.1);
   color: var(--green);
-  font-size: 0.7em;
+  font-size: 0.82em;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -596,7 +596,7 @@ onMounted(async () => {
 
 .modal-card p {
   margin: 0;
-  font-size: 0.84em;
+  font-size: 0.96em;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -612,7 +612,7 @@ onMounted(async () => {
   background: transparent;
   color: var(--ink);
   font-family: inherit;
-  font-size: 0.95em;
+  font-size: 1em;
   letter-spacing: 0.01em;
   transition: border-color 0.2s ease;
 }
@@ -628,7 +628,7 @@ onMounted(async () => {
 
 .error-msg {
   color: var(--red) !important;
-  font-size: 0.8em !important;
+  font-size: 0.9em !important;
 }
 
 .modal-buttons {
@@ -645,7 +645,7 @@ onMounted(async () => {
   background-color: var(--ink);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.74em;
+  font-size: 0.84em;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -668,7 +668,7 @@ onMounted(async () => {
   background-color: #ffffff;
   color: var(--ink-2);
   font-family: inherit;
-  font-size: 0.74em;
+  font-size: 0.84em;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
