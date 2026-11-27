@@ -58,16 +58,30 @@ For local builds, not deployment.
    ```bash
    python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
    ```
-6. Point the API at a database: copy `crud/.env.example` to `crud/.env` and set `DATABASE_URL` to a running PostgreSQL. Without it uvicorn exits with "DATABASE_URL is not set".
-
-
-7. Point Frontend to the local running backend: copy `Frontend/.env.example` to `Frontend/.env`and set `VITE_API_BASE_URL=http://localhost:8000/api`.
-8. Run the uvicorn app:
+6. Start a database for development - its own data, throwaway, no PostgreSQL install needed:
    ```bash
-   uvicorn main:app --reload
+   docker compose -f compose.dev.yaml up -d
    ```
+   This runs PostgreSQL 18.6 on `127.0.0.1:55432` with a database called `scvmun_dev`. It uses its own container and volume, so it never touches a deployment's data. Delete it with `docker compose -f compose.dev.yaml down -v` when done.
+7. Point the API at it: copy `crud/.env.example` to `crud/.env`. Its `DATABASE_URL` already matches the database above; change it only if you are using your own PostgreSQL.
+8. Point Frontend to the local running backend: copy `Frontend/.env.example` to `Frontend/.env` and set `VITE_API_BASE_URL=http://localhost:8000/api`.
+9. Run the uvicorn app, loading `crud/.env` explicitly:
+   ```bash
+   uvicorn main:app --reload --env-file crud/.env
+   ```
+   The `--env-file` is not optional: a dotenv search starting in `Backend/` finds the repository's root `.env` first and would never read `crud/.env`, so the API exits with "DATABASE_URL is not set".
 
 Now start the frontend dev server in a second terminal (`cd Frontend && npm run dev`) and open the link Vite prints to test the website!
+
+If the database is new, create its tables and an admin account once. The script has no
+`--env-file` flag, so export the URL first (same reason as above):
+
+```bash
+export DATABASE_URL="$(grep '^DATABASE_URL' crud/.env | sed -E 's/.*"(.*)".*/\1/')"
+python -m crud.bootstrap --admin-name "Your Name"
+```
+
+It prints the admin access code; claim it with "First-Time Register" on the login page.
 
 ## Docker Usage
 

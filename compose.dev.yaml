@@ -1,0 +1,54 @@
+# A throwaway PostgreSQL for local development and testing.
+#
+#   docker compose -f compose.dev.yaml up -d      # start it
+#   docker compose -f compose.dev.yaml down -v    # stop it and delete the data
+#
+# Why this exists rather than reusing compose.yaml: that file describes the deployment -
+# the database publishes no port and demands a password from .env. A tester needs the
+# opposite: a database they can reach from uvicorn on their own machine, with credentials
+# they do not have to invent, that starts in one command and can be thrown away.
+#
+# It is deliberately a separate file, not an override, so nobody can accidentally start
+# the api or web containers with it, and it uses its own project name and volume so it
+# never shares data with a deployment stack on the same machine:
+#
+#   containers  scvmun-dev-db-1
+#   volume      scvmun-dev_dev-db-data
+#
+# The version is pinned to the same PostgreSQL as the deployment. Keeping a tester on a
+# different major version is how "works on my machine" bugs get invented.
+
+name: scvmun-dev
+
+services:
+  db:
+    image: postgres:18.6
+    environment:
+      # Throwaway credentials for a loopback-only port. Nothing here is a secret, and
+      # nothing here is anyone's real data.
+      TZ: UTC
+      POSTGRES_DB: scvmun_dev
+      POSTGRES_USER: scvmun
+      POSTGRES_PASSWORD: scvmun-dev
+    ports:
+      # 55432 on the host: a deliberately unusual port, so it never fights a native
+      # PostgreSQL on 5432 or another tool that grabbed 5433. Bound to 127.0.0.1, so it
+      # is reachable from this machine and not from the network.
+      - "127.0.0.1:${DEV_DB_PORT:-55432}:5432"
+    volumes:
+      # PostgreSQL 18 keeps its cluster under /var/lib/postgresql (see compose.yaml);
+      # the pre-18 /var/lib/postgresql/data path would put it in the writable layer.
+      - dev-db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, not the socket: during initdb the entrypoint serves a temporary
+      # instance on the socket only, which would report "ready" too early.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    # "no", not "unless-stopped": a development database should not come back on boot.
+    restart: "no"
+
+volumes:
+  dev-db-data:
