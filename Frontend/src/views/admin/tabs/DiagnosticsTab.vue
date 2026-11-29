@@ -88,7 +88,19 @@
 
 <!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
 <div class="section-card">
-  <h2>Server Downtime Log (Past 7 Days)</h2>
+  <div class="card-header-action downtime-head">
+    <h2>Server Downtime Log (Past 7 Days)</h2>
+    <select
+      v-if="downtimeEvents.length"
+      v-model="selectedTimeZone"
+      class="text-input downtime-zone"
+      aria-label="Downtime time zone"
+    >
+      <option v-for="zone in TIME_ZONES" :key="zone.value" :value="zone.value">
+        {{ zone.label }}
+      </option>
+    </select>
+  </div>
   <p class="section-desc">
     Health checks that timed out or reported the server as offline are listed here.
   </p>
@@ -108,7 +120,7 @@
 
     <div class="timeline-list">
       <div
-        v-for="event in visibleDowntimeEvents"
+        v-for="event in localizedDowntimeEvents"
         :key="event.id"
         class="timeline-item"
       >
@@ -155,6 +167,62 @@ const visibleDowntimeEvents = computed(() =>
 
 const hiddenDowntimeCount = computed(() =>
   Math.max(0, downtimeEvents.value.length - DOWNTIME_DISPLAY_LIMIT)
+)
+
+// The API sends the log times already formatted in UTC ("Nov 24, 02:10 UTC"). The picker
+// re-formats those instants for the viewer; UTC stays available as a reference.
+const TIME_ZONES = [
+  { value: 'America/New_York', label: 'Eastern (ET)' },
+  { value: 'America/Chicago', label: 'Central (CT)' },
+  { value: 'America/Denver', label: 'Mountain (MT)' },
+  { value: 'America/Los_Angeles', label: 'Pacific (PT)' },
+  { value: 'UTC', label: 'UTC' }
+]
+
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const selectedTimeZone = ref(
+  TIME_ZONES.some((zone) => zone.value === localZone) ? localZone : 'UTC'
+)
+
+const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }
+
+// The display string has no year, so take the current UTC year and roll it back when the
+// month/day would put a past incident slightly in the future (the New Year case).
+const parseUtcDisplay = (value) => {
+  const match = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{2}):(\d{2}) UTC$/.exec(value || '')
+  if (!match || MONTHS[match[1]] === undefined) return null
+  const [, month, day, hour, minute] = match
+  const now = Date.now()
+  let stamp = Date.UTC(
+    new Date().getUTCFullYear(), MONTHS[month], Number(day), Number(hour), Number(minute)
+  )
+  if (stamp > now + 36 * 60 * 60 * 1000) {
+    stamp = Date.UTC(
+      new Date().getUTCFullYear() - 1, MONTHS[month], Number(day), Number(hour), Number(minute)
+    )
+  }
+  return new Date(stamp)
+}
+
+const inTimeZone = (value, zone) => {
+  const date = parseUtcDisplay(value)
+  if (!date) return value
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short'
+  }).format(date)
+}
+
+const localizedDowntimeEvents = computed(() =>
+  visibleDowntimeEvents.value.map((event) => ({
+    ...event,
+    startTime: inTimeZone(event.startTime, selectedTimeZone.value),
+    endTime: inTimeZone(event.endTime, selectedTimeZone.value)
+  }))
 )
 
 const storagePercentage = computed(() => {

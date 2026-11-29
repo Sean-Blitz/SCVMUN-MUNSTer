@@ -96,9 +96,9 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
 
     `downtimeEvents` comes from the heartbeat monitor (core.monitor): outages are inferred
     from gaps between beats, because nothing can report an outage while it is down. The
-    times and durations are pre-formatted display strings in UTC - the view renders them
-    verbatim - and an empty list is meaningful: it renders the "100% Uptime" message, which
-    is also what a fresh install with no heartbeat data shows.
+    times are pre-formatted display strings in UTC (the view re-formats them for the time
+    zone it is showing) and durations are display strings; an empty list is meaningful: it
+    renders the "100% Uptime" message, which is also what a fresh install shows.
     """
     total_delegates = db.scalar(select(func.count()).select_from(Delegates)) or 0
 
