@@ -474,7 +474,9 @@ const removeCommitteeDelegate = async (row) => {
   removingDelegateId.value = row.account_id
   try {
     const response = await apiClient.delete(
-      `/admin/committees/${encodeURIComponent(committeeDetail.value.committee_name)}/delegates/${row.account_id}`
+      `/admin/committees/${encodeURIComponent(committeeDetail.value.committee_name)}/delegates/${row.account_id}`,
+      // The server checks intent itself, so a stray request cannot delete by id alone.
+      { params: { confirm: row.country } }
     )
     committeeDetail.value.delegates = committeeDetail.value.delegates.filter(
       (d) => d.account_id !== row.account_id

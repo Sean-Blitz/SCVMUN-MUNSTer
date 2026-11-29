@@ -1256,16 +1256,39 @@ Response `204`. Removes the chair profile row and the account, which cascades th
 
 #### 8.10.7 `DELETE /admin/committees/{committee_name}/delegates/{account_id}`
 
+Query: `confirm` (required) — the delegate's current country, exactly.
+
+```
+DELETE /admin/committees/DISEC/delegates/42?confirm=France
+```
+
 Response `200`:
 
 ```json
-{ "delegate": "France", "school": "Lincoln High", "files_deleted": 1 }
+{
+  "delegate": "France",
+  "committee": "DISEC",
+  "school": "Lincoln High",
+  "files_deleted": 1,
+  "files_failed": 0
+}
 ```
 
 Removes the delegate row, the account (cascading sessions and paper rows) and unlinks the
-stored PDFs. `404` when the delegate is not in that committee — the path is checked, so a
-wrong committee cannot remove someone else's delegate. Country and committee *edits* stay in
-the Existing Schools view (§8.9.3).
+stored PDFs. Also written to the **business** log as `delegate.deleted`, as well as the
+technical one.
+
+- `confirm` mirrors §8.9.2: the dialog lives in the browser, so the server checks intent
+  itself. Missing → `422`; wrong → `400`
+  (`"To delete a delegate, `confirm` must repeat their country exactly."`). The country is
+  enough to identify the row because `(committee, country)` is unique.
+- `404` when the delegate is not in that committee — the path is checked, so a wrong committee
+  cannot remove someone else's delegate.
+- `files_deleted` counts papers whose removal was attempted; `files_failed` counts those that
+  could not be unlinked. The rows are already gone by then, so a non-zero `files_failed` means
+  an orphaned file in `PAPER_UPLOAD_DIR`.
+- A delegate with a graded paper is deleted like any other; the UI warns first.
+- Country and committee *edits* stay in the Existing Schools view (§8.9.3).
 
 #### 8.10.8 `POST /admin/hashes/regenerate/chair`
 

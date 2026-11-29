@@ -350,6 +350,14 @@
         >
           {{ resettingPasswordId === row.account_id ? 'Resetting...' : 'Reset password' }}
         </button>
+        <button
+          class="btn-danger"
+          :disabled="deletingDelegateId === row.account_id"
+          title="Delete this delegate, their account, hash and stored paper"
+          @click="deleteDelegate(row)"
+        >
+          {{ deletingDelegateId === row.account_id ? 'Deleting...' : 'Delete' }}
+        </button>
       </div>
     </div>
   </div>
@@ -622,6 +630,7 @@ const savingDelegateId = ref(null)
 const reissuingId = ref(null)
 // Which account's password is being reset, so its row can show the progress.
 const resettingPasswordId = ref(null)
+const deletingDelegateId = ref(null)
 const deletingSchool = ref(false)
 
 const applySchoolDetail = (detail) => {
@@ -746,6 +755,51 @@ const reissueHash = async (row) => {
     // toasted by the interceptor
   } finally {
     reissuingId.value = null
+  }
+}
+
+const deleteDelegate = async (row) => {
+  // The row is an editable draft; the saved values live in schoolDetail. Using row.country
+  // would send an unsaved edit as the confirmation and get a confusing 400 back.
+  const saved = schoolDetail.value?.delegates.find((d) => d.account_id === row.account_id)
+  if (!saved) return
+
+  const warns = []
+  if (saved.has_paper) warns.push('and their stored paper')
+  const graded = saved.paper_status === 'graded' ? '\n\nThis delegate has a graded paper.' : ''
+  const warning =
+    `Delete ${saved.country} (${schoolDetail.value.school.school_name}) ` +
+    `from ${saved.committee}?\n\n` +
+    'This removes their account, hash' +
+    (warns.length ? ` ${warns.join(' ')}` : '') +
+    '.' + graded + '\n\nThis cannot be undone.'
+  if (!window.confirm(warning)) return
+
+  deletingDelegateId.value = saved.account_id
+  try {
+    const response = await apiClient.delete(
+      `/admin/committees/${encodeURIComponent(saved.committee)}/delegates/${saved.account_id}`,
+      { params: { confirm: saved.country } }
+    )
+    schoolDetail.value.delegates = schoolDetail.value.delegates.filter(
+      (d) => d.account_id !== saved.account_id
+    )
+    delegateDrafts.value = delegateDrafts.value.filter(
+      (d) => d.account_id !== saved.account_id
+    )
+    const failed = response.data.files_failed || 0
+    if (failed > 0) {
+      toastStore.showToast(
+        `${saved.country} was removed, but ${failed} paper file${failed === 1 ? '' : 's'} could not be deleted. Check PAPER_UPLOAD_DIR.`,
+        'error'
+      )
+    } else {
+      toastStore.showToast(`${saved.country} has been removed from ${saved.committee}.`, 'success')
+    }
+  } catch (error) {
+    // toasted by the interceptor
+  } finally {
+    deletingDelegateId.value = null
   }
 }
 

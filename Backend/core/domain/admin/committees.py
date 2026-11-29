@@ -24,6 +24,7 @@ from core.domain.errors import (
     BlankField,
     ChairNotInCommittee,
     CommitteeExists,
+    DelegateConfirmationMismatch,
     DelegateNotInCommittee,
     NoChanges,
     UnknownCommittee,
@@ -321,13 +322,17 @@ def delete_committee_chair(
 
 
 def delete_committee_delegate(
-    db: Session, committee_name: str, account_id: int, *, actor: str
+    db: Session, committee_name: str, account_id: int, *, confirm: str, actor: str
 ) -> DelegateRemovedResponse:
     """Remove one delegate from a committee: their rows, their hash and their stored paper.
 
     The path's committee must own the delegate, so a wrong committee cannot remove someone
     else's delegate. Files are unlinked after the commit because the cascade removes rows,
     not bytes - the same ordering as removing a whole school.
+
+    `confirm` must repeat the delegate's current country: the confirmation dialog lives in the
+    browser, so the server checks intent itself rather than trusting that the UI asked. The
+    country identifies the row because `(committee, country)` is unique (DelegatePairTaken).
     """
     delegate = db.get(Delegates, account_id)
     if delegate is None or delegate.committee != committee_name:
@@ -335,6 +340,8 @@ def delete_committee_delegate(
     account = db.get(Account, account_id)
 
     country = delegate.country
+    if confirm.strip() != country:
+        raise DelegateConfirmationMismatch()
     school_name = (
         db.scalar(select(School.school_name).where(School.account_id == delegate.school_id)) or ""
     )
@@ -348,8 +355,7 @@ def delete_committee_delegate(
         db.delete(account)
     db.commit()
 
-    for path in files:
-        core.storage.delete_paper(path)
+    failed = sum(1 for path in files if not core.storage.delete_paper(path))
 
     core.audit.technical(
         "delegate.deleted",
@@ -358,8 +364,23 @@ def delete_committee_delegate(
         committee=committee_name,
         school=school_name,
         files=len(files),
+        files_failed=failed,
+    )
+    # The business log is what the dashboard shows; a removal is a decision, not plumbing, so
+    # it belongs there as well as in the technical log.
+    core.audit.business(
+        "delegate.deleted",
+        actor=actor,
+        delegate=country,
+        committee=committee_name,
+        school=school_name,
+        files=len(files),
     )
 
     return DelegateRemovedResponse(
-        delegate=country, school=school_name, files_deleted=len(files)
+        delegate=country,
+        committee=committee_name,
+        school=school_name,
+        files_deleted=len(files),
+        files_failed=failed,
     )

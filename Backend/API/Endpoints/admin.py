@@ -47,7 +47,6 @@ from schemas.response_models import (
 )
 
 
-
 router = APIRouter(prefix="/admin",tags=["admin"],dependencies=[Depends(require_roles("admin"))])
 
 # --- Dashboard, diagnostics & exports (§8.1 – §8.3) ---
@@ -495,6 +494,11 @@ def _committee_error(exc: domain_errors.DomainError) -> HTTPException:
         return HTTPException(
             status.HTTP_404_NOT_FOUND, "That chair no longer exists."
         )
+    if isinstance(exc, domain_errors.DelegateConfirmationMismatch):
+        return HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "To delete a delegate, `confirm` must repeat their country exactly.",
+        )
     if isinstance(exc, domain_errors.DelegateNotInCommittee):
         return HTTPException(
             status.HTTP_404_NOT_FOUND, "That delegate is not in this committee."
@@ -646,6 +650,9 @@ def delete_committee_delegate(
     committee_name: str,
     account_id: int,
     user: Annotated[CurrentUser, Depends(get_current_user)],
+    confirm: Annotated[
+        str, Query(description="Repeat the delegate's current country to confirm the deletion")
+    ],
     db: Session = Depends(get_db),
 ) -> DelegateRemovedResponse:
     """
@@ -653,10 +660,15 @@ def delete_committee_delegate(
 
         The path's committee must own the delegate, so a wrong committee cannot remove someone
         else's delegate. Files are unlinked after the commit because the cascade removes rows,
-        not bytes - the same ordering as removing a whole school."""
+        not bytes - the same ordering as removing a whole school.
+
+        `confirm` must repeat the delegate's country. The dialog lives in the browser, and the
+        server checks intent itself rather than trusting that the UI asked. `files_failed` counts
+        papers that could not be unlinked: the rows are gone either way, so the file is an orphan
+        and the caller is told instead of it disappearing."""
     try:
         return committees_domain.delete_committee_delegate(
-            db, committee_name, account_id, actor=core.audit.actor(user)
+            db, committee_name, account_id, confirm=confirm, actor=core.audit.actor(user)
         )
     except domain_errors.DomainError as exc:
         raise _committee_error(exc) from exc

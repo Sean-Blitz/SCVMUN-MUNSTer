@@ -82,13 +82,15 @@ def save_paper(relative_path: str, data: bytes) -> None:
         raise
 
 
-def delete_paper(relative_path: str) -> None:
-    """Remove a stored paper.
+def delete_paper(relative_path: str) -> bool:
+    """Remove a stored paper. Returns True when it is gone (or was never there).
 
-    Used to undo a write when the matching database row never landed, and by any future
-    route that drops a delegate. Best-effort: a missing file is not an error.
+    Used to undo a write when the matching database row never landed, and by the routes that
+    drop a delegate or a school. Best-effort: a missing file is not an error, but a file that
+    could not be removed says so, so the caller can report the orphan instead of hiding it.
     """
     try:
         paper_path(relative_path).unlink(missing_ok=True)
+        return True
     except (OSError, ValueError):
-        pass
+        return False

@@ -15,6 +15,7 @@ from sqlalchemy import select
 import core.audit
 from core.domain.admin import committees
 from core.domain.errors import (
+    DelegateConfirmationMismatch,
     BlankField,
     ChairNotInCommittee,
     CommitteeExists,
@@ -270,14 +271,15 @@ def test_removing_a_delegate_takes_their_rows_and_their_paper(
     account_id = delegate.account_id
 
     result = committees.delete_committee_delegate(
-        db, "DISEC", account_id, actor="admin:1"
+        db, "DISEC", account_id, confirm="France", actor="admin:1"
     )
 
-    assert (result.delegate, result.school, result.files_deleted) == (
+    assert (result.delegate, result.committee, result.school) == (
         "France",
+        "DISEC",
         "Test High School",
-        1,
     )
+    assert (result.files_deleted, result.files_failed) == (1, 0)
     assert db.scalars(select(Delegates).where(Delegates.account_id == account_id)).first() is None
     assert db.scalars(select(Account).where(Account.id == account_id)).first() is None
     assert not (papers_dir / "paper.pdf").exists()
@@ -289,7 +291,7 @@ def test_a_delegate_of_another_committee_is_refused(db, factory, committee, scho
 
     with pytest.raises(DelegateNotInCommittee):
         committees.delete_committee_delegate(
-            db, "DISEC", foreign.account_id, actor="admin:1"
+            db, "DISEC", foreign.account_id, confirm="Italy", actor="admin:1"
         )
 
 
@@ -297,6 +299,21 @@ def test_the_school_row_survives_removing_one_delegate(db, factory, committee, s
     """Removing a delegate is not removing a school; the advisor's row is untouched."""
     delegate = factory.new_delegate(committee, school, country="France")
 
-    committees.delete_committee_delegate(db, "DISEC", delegate.account_id, actor="admin:1")
+    committees.delete_committee_delegate(
+        db, "DISEC", delegate.account_id, confirm="France", actor="admin:1"
+    )
 
     assert db.get(School, school.account_id) is not None
+
+
+def test_a_wrong_confirmation_deletes_nothing(db, factory, committee, school):
+    delegate = factory.new_delegate(committee, school, country="France")
+    account_id = delegate.account_id
+
+    with pytest.raises(DelegateConfirmationMismatch):
+        committees.delete_committee_delegate(
+            db, "DISEC", account_id, confirm="Italy", actor="admin:1"
+        )
+
+    assert db.get(Delegates, account_id) is not None
+

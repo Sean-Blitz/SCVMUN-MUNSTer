@@ -448,8 +448,10 @@ class DelegateRemovedResponse(BaseModel):
     """What removing one delegate from a committee actually removed."""
 
     delegate: str
+    committee: str
     school: str
-    files_deleted: int
+    files_deleted: int  # papers whose removal was attempted
+    files_failed: int = 0  # papers that could not be unlinked; they are now orphans
 
 
 class SchoolDeletedResponse(BaseModel):

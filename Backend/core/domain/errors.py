@@ -428,6 +428,10 @@ class ConfirmationMismatch(DomainError):
     """The `confirm` parameter did not repeat the school's name."""
 
 
+class DelegateConfirmationMismatch(DomainError):
+    """The `confirm` parameter did not repeat the delegate's country."""
+
+
 class DelegatePairTaken(DomainError):
     """Another delegate already holds that committee + country pairing."""
 

@@ -18,7 +18,9 @@ import pytest
 from sqlalchemy import select
 
 import core.audit
-from crud.database_schema import Account, Broadcast, Chairs, Delegates, School
+import core.storage
+from crud.db import utcnow
+from crud.database_schema import Account, Broadcast, Chairs, Delegates, School, AuthSession, Uploads
 
 COMMITTEE_ROUTES = [
     ("get", "/api/admin/committees", {}),
@@ -373,16 +375,29 @@ def test_removing_a_delegate_deletes_their_rows_and_paper(
     # Read the id now: once the row is gone, touching any attribute of this instance (even
     # the primary key) makes SQLAlchemy try to refresh it and raise ObjectDeletedError.
     account_id = delegate.account_id
+    db.add(
+        AuthSession(
+            account_id=account_id,
+            token_hash="test-session-token",
+            expires_at=utcnow(),
+        )
+    )
+    db.commit()
+    before = core.audit.read("business")
 
     response = client.delete(
-        f"/api/admin/committees/DISEC/delegates/{account_id}", headers=admin_headers
+        f"/api/admin/committees/DISEC/delegates/{account_id}",
+        params={"confirm": "France"},
+        headers=admin_headers,
     )
 
     assert response.status_code == 200
     assert response.json() == {
         "delegate": "France",
+        "committee": "DISEC",
         "school": "Test High School",
         "files_deleted": 1,
+        "files_failed": 0,
     }
 
     db.expire_all()
@@ -390,7 +405,19 @@ def test_removing_a_delegate_deletes_their_rows_and_paper(
         select(Delegates).where(Delegates.account_id == account_id)
     ).first() is None
     assert db.scalars(select(Account).where(Account.id == account_id)).first() is None
+    # The paper row goes by ORM cascade and the session by the database's own cascade; both
+    # are asserted because only one of them is enforced in SQL.
+    assert db.scalars(
+        select(Uploads).where(Uploads.delegate_id == account_id)
+    ).first() is None
+    assert db.scalars(select(AuthSession).where(AuthSession.account_id == account_id)).first() is None
     assert not (papers_dir / "paper.pdf").exists()
+
+    # A removal is a decision, so it is in the business log the dashboard shows.
+    written = core.audit.read("business")[len(before):]
+    assert "delegate.deleted" in written
+    assert "delegate=France" in written
+    assert "committee=DISEC" in written
 
 
 def test_a_delegate_of_another_committee_cannot_be_removed(
@@ -400,7 +427,9 @@ def test_a_delegate_of_another_committee_cannot_be_removed(
     foreign = factory.new_delegate(unsc, school, country="Italy")
 
     response = client.delete(
-        f"/api/admin/committees/DISEC/delegates/{foreign.account_id}", headers=admin_headers
+        f"/api/admin/committees/DISEC/delegates/{foreign.account_id}",
+        params={"confirm": "Italy"},
+        headers=admin_headers,
     )
 
     assert response.status_code == 404
@@ -421,3 +450,77 @@ def test_the_school_row_survives_removing_one_delegate(
 
     db.expire_all()
     assert db.get(School, school.account_id) is not None
+
+
+# ---------------------------------------------------------------------------
+# Confirming a delegate removal
+# ---------------------------------------------------------------------------
+
+
+def test_a_confirmation_is_required(client, factory, db, admin_headers, committee, school):
+    """The dialog lives in the browser, so the server checks intent itself (as schools do)."""
+    delegate = factory.new_delegate(committee, school, country="France")
+
+    response = client.delete(
+        f"/api/admin/committees/DISEC/delegates/{delegate.account_id}", headers=admin_headers
+    )
+
+    # A required query parameter, so FastAPI rejects it before the domain sees it - the same
+    # 422 the school route gives for a missing `confirm`.
+    assert response.status_code == 422
+    db.expire_all()
+    assert db.get(Delegates, delegate.account_id) is not None
+
+
+def test_a_mismatched_confirmation_is_400(client, factory, db, admin_headers, committee, school):
+    delegate = factory.new_delegate(committee, school, country="France")
+
+    response = client.delete(
+        f"/api/admin/committees/DISEC/delegates/{delegate.account_id}",
+        params={"confirm": "Italy"},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 400
+    db.expire_all()
+    assert db.get(Delegates, delegate.account_id) is not None
+
+
+def test_the_confirmation_is_trimmed(
+    client, factory, db, admin_headers, committee, school
+):
+    delegate = factory.new_delegate(committee, school, country="France")
+    account_id = delegate.account_id
+
+    response = client.delete(
+        f"/api/admin/committees/DISEC/delegates/{account_id}",
+        params={"confirm": "  France  "},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    db.expire_all()
+    assert db.get(Delegates, account_id) is None
+
+
+def test_a_paper_that_cannot_be_unlinked_is_reported(
+    client, factory, db, admin_headers, committee, school, monkeypatch
+):
+    """The rows commit first, so a failed unlink leaves an orphan - say so, do not hide it."""
+    delegate = factory.new_delegate(committee, school, country="France")
+    factory.upload(delegate, file_path="stuck.pdf", write_bytes=b"%PDF-paper")
+    account_id = delegate.account_id
+    monkeypatch.setattr(core.storage, "delete_paper", lambda path: False)
+
+    response = client.delete(
+        f"/api/admin/committees/DISEC/delegates/{account_id}",
+        params={"confirm": "France"},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["files_deleted"] == 1
+    assert response.json()["files_failed"] == 1
+    db.expire_all()
+    assert db.get(Delegates, account_id) is None
+
