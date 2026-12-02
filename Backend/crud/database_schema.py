@@ -1,10 +1,13 @@
 import os
 from dotenv import load_dotenv; load_dotenv()  # Load environment variables from .env file
 from typing import Optional, List, Dict, Any
-from sqlalchemy import String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, create_engine, false, func
+from sqlalchemy import (
+    String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, UniqueConstraint,
+    Date, create_engine, false, func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
-from datetime import datetime
+from datetime import date, datetime
 
 class Base(DeclarativeBase):
     pass
@@ -286,3 +289,70 @@ class Rubric(Base):
     # Who saved it last, as `role:id` (core.audit.actor). The audit log holds the history;
     # this is only what the editor's footer shows.
     updated_by: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+
+
+class WaiverForm(Base):
+    """One waiver a role must sign, stored as a single JSON document.
+
+    `questions` is JSONB for the same reason the rubrics are: a form is read and written
+    whole, nothing queries by question, and the admin edits it as one array. Each question
+    keeps a generated id that is never regenerated, because answers are keyed by it.
+
+    `versions` is the audit trail of the form itself: every structural edit appends a
+    snapshot `{version, label, savedAt, questions}`, so an admin can read what somebody
+    actually agreed to. `version` is the current one; a signature carries the version it
+    was signed under.
+    """
+
+    __tablename__ = "waiver_forms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    # 'delegate' | 'advisor' | 'both' - assignment is by role only.
+    audience: Mapped[str] = mapped_column(String(20), nullable=False, default="delegate")
+    questions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    versions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # A date, not a timestamp: "due 2026-12-05" means the same thing in every timezone.
+    due_at: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+
+    signatures: Mapped[List["WaiverSignature"]] = relationship(
+        back_populates="form", cascade="all, delete-orphan"
+    )
+
+
+class WaiverSignature(Base):
+    """One person's signature on one form.
+
+    Unique per (form, account): a resubmission updates the row rather than adding a second
+    one, and the previous submission is appended to `amendments` so the original is never
+    lost. `signed_at` stays the first signature; `amended_at` is the latest resubmission.
+    """
+
+    __tablename__ = "waiver_signatures"
+    __table_args__ = (
+        UniqueConstraint("form_id", "account_id", name="uq_waiver_signature_form_account"),
+        Index("ix_waiver_signatures_form", "form_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    form_id: Mapped[int] = mapped_column(
+        ForeignKey("waiver_forms.id", ondelete="CASCADE"), nullable=False
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+    )
+    # { "<questionId>": "answer text" }
+    answers: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    form_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    signature_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    signed_at: Mapped[datetime] = mapped_column(nullable=False)
+    amended_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    amendments: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+
+    form: Mapped["WaiverForm"] = relationship(back_populates="signatures")
