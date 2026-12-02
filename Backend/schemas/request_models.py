@@ -5,7 +5,7 @@ Field names are camelCase to match the JSON the frontend actually sends
 (see Frontend-API-Contract.md and Frontend/src/views/).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -351,3 +351,39 @@ class RubricUpdateRequest(BaseModel):
     awards: Annotated[
         list[AwardsRubricCriterionInput] | None, Field(max_length=MAX_RUBRIC_CRITERIA)
     ] = None
+
+
+# --- waivers -------------------------------------------------------------------------
+
+
+class WaiverQuestionInput(BaseModel):
+    """One question. `id` is omitted on creation and sent back verbatim on edit, because
+    stored answers are keyed by it."""
+
+    id: Annotated[str | None, Field(max_length=40)] = None
+    label: Annotated[str, Field(min_length=1, max_length=300)]
+    type: Annotated[str, Field(pattern="^(short|long)$")] = "short"
+    required: bool = False
+
+
+class WaiverFormInput(BaseModel):
+    title: Annotated[str, Field(min_length=1, max_length=120)]
+    description: Annotated[str, Field(max_length=1000)] = ""
+    audience: Annotated[str, Field(pattern="^(delegate|advisor|both)$")] = "delegate"
+    dueAt: date | None = None
+    questions: Annotated[list[WaiverQuestionInput], Field(min_length=1, max_length=30)]
+
+
+class WaiverFormUpdate(WaiverFormInput):
+    """`confirmSigned` must equal the current signer count when the questions changed."""
+
+    confirmSigned: int | None = None
+
+
+class WaiverSignRequest(BaseModel):
+    signatureName: Annotated[str, Field(min_length=1, max_length=120)]
+    answers: dict[str, str] = {}
+
+
+class WaiverActiveRequest(BaseModel):
+    active: bool

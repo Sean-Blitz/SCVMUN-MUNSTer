@@ -73,6 +73,13 @@ class DelegateAssignmentResponse(BaseModel):
 # --- Advisor ---
 
 
+class AdvisorWaiverSummary(BaseModel):
+    """How many of this delegate's waivers are signed, for the overview column."""
+
+    signed: int = 0
+    total: int = 0
+
+
 class AdvisorDelegate(BaseModel):
     id: int
     country: str
@@ -81,6 +88,7 @@ class AdvisorDelegate(BaseModel):
     paperGrade: str | None = None
     hash: str
     registered: bool
+    waivers: AdvisorWaiverSummary = AdvisorWaiverSummary()
 
 
 class AdvisorDelegatesResponse(BaseModel):
@@ -490,3 +498,110 @@ class ConferenceStartResponse(BaseModel):
 
 class TimelineListResponse(BaseModel):
     events: list[TimelineEntry] = []
+
+
+# --- Waivers ---------------------------------------------------------------------------
+
+
+class WaiverQuestion(BaseModel):
+    id: str
+    label: str
+    type: str  # 'short' | 'long'
+    required: bool
+
+
+class WaiverVersion(BaseModel):
+    """One snapshot of a form's questions, for the admin's version switcher."""
+
+    version: int
+    label: str
+    savedAt: str
+    questions: list[WaiverQuestion] = []
+    isCurrent: bool = False
+
+
+class WaiverListItem(BaseModel):
+    """A form on the signer's Waivers tab. Never carries answers."""
+
+    id: int
+    title: str
+    description: str
+    status: str  # 'pending' | 'signed'
+    signedAt: str | None = None
+    amendedAt: str | None = None
+    dueAt: str | None = None  # 'YYYY-MM-DD'
+    overdue: bool = False
+    questionCount: int
+    requiredCount: int
+
+
+class WaiverFormView(BaseModel):
+    """The form as a signer fills it."""
+
+    id: int
+    title: str
+    description: str
+    version: int
+    dueAt: str | None = None
+    overdue: bool = False
+    questions: list[WaiverQuestion] = []
+    versions: list[WaiverVersion] = []
+
+
+class WaiverSignatureView(BaseModel):
+    id: int
+    formId: int
+    signatureName: str
+    signedAt: str
+    amendedAt: str | None = None
+    formVersion: int
+    answers: dict[str, str] = {}
+    amendments: list[dict] = []
+
+
+class WaiverSignResponse(BaseModel):
+    resubmitted: bool
+    signedAt: str
+    amendedAt: str | None = None
+
+
+class WaiverFormSummary(BaseModel):
+    id: int
+    title: str
+    audience: str
+    dueAt: str | None = None
+    active: bool
+    version: int
+    questionCount: int
+    signatureCount: int
+    overdue: bool = False
+
+
+class WaiverFormDetail(WaiverFormSummary):
+    description: str
+    questions: list[WaiverQuestion] = []
+    versions: list[WaiverVersion] = []
+    signedVersions: dict[str, int] = {}
+
+
+class WaiverSignatureRow(BaseModel):
+    """One row of the admin's validity list, sorted by school."""
+
+    id: int
+    formId: int
+    formTitle: str
+    school: str
+    role: str
+    person: str
+    signatureName: str
+    signedAt: str
+    amendedAt: str | None = None
+    formVersion: int
+    dueAt: str | None = None
+    overdue: bool = False
+
+
+class WaiverSignatureDetail(BaseModel):
+    signature: WaiverSignatureView
+    form: WaiverFormSummary
+    versions: list[WaiverVersion] = []

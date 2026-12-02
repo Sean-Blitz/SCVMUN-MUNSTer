@@ -506,3 +506,42 @@ class AccountNotRegistered(DomainError):
             "use First-Time Register with it as it is."
         )
         self.name = name
+
+
+# --- waiver use cases ------------------------------------------------------------------
+
+
+class WaiverNotFound(DomainError):
+    """No such form, or it is not assigned to this role (deliberately indistinguishable)."""
+
+
+class WaiverSignatureNotFound(DomainError):
+    """No signature of that id."""
+
+
+class WaiverQuestionInvalid(DomainError):
+    """A question set that cannot be stored; the message says which rule failed."""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+
+class WaiverAnswerInvalid(DomainError):
+    """An answer that does not fit the form; the message says what is wrong."""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+
+class WaiverConfirmationMismatch(DomainError):
+    """The form changed structurally while the admin did not confirm the signer count."""
+
+    def __init__(self, signer_count: int) -> None:
+        self.signer_count = signer_count
+
+
+class WaiverHasSignatures(DomainError):
+    """Refused a delete because people have signed; archive it instead."""
+
+    def __init__(self, signer_count: int) -> None:
+        self.signer_count = signer_count

@@ -12,7 +12,7 @@ rather than accepting a school identifier from the caller. That rule lives here 
 is the *authorization* rule, not a routing detail.
 """
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import core.audit
@@ -30,11 +30,14 @@ from crud.database_schema import (
     ConferenceChecklist,
     Delegates,
     School,
+    WaiverForm,
+    WaiverSignature,
 )
 from schemas.response_models import (
     AdvisorDelegate,
     AdvisorDelegatesResponse,
     AdvisorSchoolResponse,
+    AdvisorWaiverSummary,
     BillingInfo,
     ChecklistItem,
     SchoolInfo,
@@ -71,6 +74,29 @@ def _delegates_for_school(
         .order_by(Delegates.committee, Delegates.country)
     ).all()
 
+    # One grouped query for the whole school: total forms assigned to delegates, and how
+    # many of them each delegate has signed. Not per row.
+    total_forms = db.scalar(
+        select(func.count())
+        .select_from(WaiverForm)
+        .where(
+            WaiverForm.active.is_(True),
+            WaiverForm.audience.in_(("delegate", "both")),
+        )
+    ) or 0
+    signed_by_account = dict(
+        db.execute(
+            select(WaiverSignature.account_id, func.count())
+            .join(WaiverForm, WaiverForm.id == WaiverSignature.form_id)
+            .where(
+                WaiverForm.active.is_(True),
+                WaiverForm.audience.in_(("delegate", "both")),
+                WaiverSignature.account_id.in_([delegate.account_id for delegate, _ in rows]),
+            )
+            .group_by(WaiverSignature.account_id)
+        ).all()
+    ) if rows else {}
+
     delegates = [
         AdvisorDelegate(
             # The profile's primary key *is* the account id, which is what the
@@ -82,6 +108,10 @@ def _delegates_for_school(
             paperGrade=delegate.paper_grade,
             hash=account.identifier if reveal_hashes else MASKED_HASH,
             registered=account.password_hash is not None,
+            waivers=AdvisorWaiverSummary(
+                signed=int(signed_by_account.get(delegate.account_id, 0)),
+                total=int(total_forms),
+            ),
         )
         for delegate, account in rows
     ]
