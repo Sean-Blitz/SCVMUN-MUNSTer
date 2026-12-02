@@ -32,6 +32,12 @@ const routes = [
         // This page carries its own header (the intro platform), so the shell hides its navbar.
         meta: { roles: ['delegate'], hideNavbar: true }
       },
+      {
+        path: 'delegate/waivers',
+        name: 'delegate-waivers',
+        component: () => import('../views/waivers/WaiversView.vue'),
+        meta: { roles: ['delegate'] }
+      },
 
       // Advisor Routes
       // Landing redirects: the login screen used to push `/<role>/dashboard`, so these keep
@@ -47,6 +53,12 @@ const routes = [
         path: 'advisor/school-overview',
         name: 'school-overview',
         component: () => import('../views/advisor/AdvisorSchoolView.vue'),
+        meta: { roles: ['advisor'] }
+      },
+      {
+        path: 'advisor/waivers',
+        name: 'advisor-waivers',
+        component: () => import('../views/waivers/WaiversView.vue'),
         meta: { roles: ['advisor'] }
       },
 

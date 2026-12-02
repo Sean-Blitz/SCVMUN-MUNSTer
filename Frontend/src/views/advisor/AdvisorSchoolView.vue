@@ -2,17 +2,23 @@
   <div class="advisor-page">
     <!-- TOP VIEW TOGGLE BUTTONS -->
     <div class="toggle-container">
-      <button 
-        class="toggle-btn" 
+      <button
+        class="toggle-btn"
         @click="switchView('/advisor/delegates')"
       >
         Delegates Overview
       </button>
-      <button 
-        class="toggle-btn active" 
+      <button
+        class="toggle-btn active"
         @click="switchView('/advisor/school')"
       >
         School Overview
+      </button>
+      <button
+        class="toggle-btn"
+        @click="switchView('/advisor/waivers')"
+      >
+        Waivers
       </button>
     </div>
 
@@ -23,7 +29,7 @@
         <!-- PANEL 1: SCHOOL & CONTACT INFO -->
         <section class="panel">
           <h2 class="panel-title">School & Contact Information</h2>
-          
+
           <div class="info-section">
             <h3 class="section-sub-title">School Details</h3>
             <div class="info-row">
@@ -81,11 +87,11 @@
           <div class="billing-content">
             <div class="info-row">
               <span class="info-label">Invoice Link:</span>
-              <a 
-                v-if="billing.invoiceUrl" 
-                :href="billing.invoiceUrl" 
-                target="_blank" 
-                rel="noopener noreferrer" 
+              <a
+                v-if="billing.invoiceUrl"
+                :href="billing.invoiceUrl"
+                target="_blank"
+                rel="noopener noreferrer"
                 class="invoice-link"
               >
                 {{ billing.invoiceUrl }}
@@ -107,11 +113,11 @@
       <div class="right-column">
         <section class="panel full-height-panel">
           <h2 class="panel-title">Conference Action Checklist</h2>
-          
+
           <div class="checklist-container">
-            <div 
-              v-for="(item, index) in checklist" 
-              :key="index" 
+            <div
+              v-for="(item, index) in checklist"
+              :key="index"
               :class="['checklist-item', { completed: item.completed }]"
             >
               <div class="check-indicator">

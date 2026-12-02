@@ -2,17 +2,23 @@
   <div class="advisor-page">
     <!-- TOP VIEW TOGGLE BUTTONS -->
     <div class="toggle-container">
-    <button 
-      class="toggle-btn active" 
+    <button
+      class="toggle-btn active"
       @click="switchView('advisor-delegates')"
     >
       Delegates Overview
     </button>
-    <button 
-      class="toggle-btn" 
+    <button
+      class="toggle-btn"
       @click="switchView('school-overview')"
     >
       School Overview
+    </button>
+    <button
+      class="toggle-btn"
+      @click="switchView('advisor-waivers')"
+    >
+      Waivers
     </button>
     </div>
 
@@ -30,13 +36,14 @@
         <span class="header-col">Position Paper Grade</span>
         <span class="header-col">Delegate Hash</span>
         <span class="header-col">Registration Status</span>
+        <span class="header-col">Waivers</span>
         <span class="header-col">Action</span>
       </div>
 
       <!-- DELEGATE ROWS / BOXES -->
-      <div 
-        v-for="delegate in delegates" 
-        :key="delegate.id" 
+      <div
+        v-for="delegate in delegates"
+        :key="delegate.id"
         class="delegate-box"
       >
         <!-- Assignment -->
@@ -71,10 +78,17 @@
           </span>
         </div>
 
+        <!-- Waivers (mock until /advisor/delegates carries the field) -->
+        <div class="col-cell">
+          <span :class="['waiver-chip', waiverClass(delegate)]">
+            {{ waiverLabel(delegate) }}
+          </span>
+        </div>
+
         <!-- Action / Download Button -->
         <div class="col-cell">
-          <button 
-            class="btn-download" 
+          <button
+            class="btn-download"
             :disabled="delegate.paperStatus === 'unsubmitted'"
             @click="downloadPaper(delegate.id)"
           >
@@ -86,9 +100,9 @@
 
     <!-- BOTTOM HASH REVEAL ACTION -->
     <div class="bottom-actions">
-      <button 
-        v-if="!hashesRevealed" 
-        class="btn-reveal" 
+      <button
+        v-if="!hashesRevealed"
+        class="btn-reveal"
         @click="showPasswordModal = true"
       >
         Reveal All Hashes
@@ -110,9 +124,9 @@
           Please only send these logins to delegates privately, to avoid any issues.
         </p>
 
-        <input 
-          type="password" 
-          v-model="passwordInput" 
+        <input
+          type="password"
+          v-model="passwordInput"
           placeholder="Advisor Password"
           @keyup.enter="verifyPasswordAndReveal"
         />
@@ -133,6 +147,7 @@ import apiClient from '@/api/client'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toast'
+import { mockWaiversForCountry } from '@/waivers/mockWaivers'
 
 const router = useRouter()
 const toastStore = useToastStore()
@@ -150,6 +165,24 @@ const errorMessage = ref('')
 // Navigation toggle
 const switchView = (routeName) => {
   router.push({ name: routeName })
+}
+
+// TEMPORARY: the real field will arrive on GET /advisor/delegates as
+// `waivers: {signed, total}`; until then the mock derives it from its own data.
+const waiversOf = (delegate) => delegate.waivers || mockWaiversForCountry(delegate.country)
+
+const waiverLabel = (delegate) => {
+  const { signed, total } = waiversOf(delegate)
+  if (!total) return 'No waivers'
+  return `${signed}/${total} signed`
+}
+
+const waiverClass = (delegate) => {
+  const { signed, total } = waiversOf(delegate)
+  if (!total) return ''
+  if (signed === total) return 'is-complete'
+  if (signed > 0) return 'is-partial'
+  return ''
 }
 
 // Map paper status to badge colors
@@ -339,7 +372,7 @@ onMounted(async () => {
 
 .table-headers {
   display: grid;
-  grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1fr 1.2fr;
+  grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1fr 1fr 1.2fr;
   gap: 10px;
   padding: 0 18px;
 }
@@ -355,7 +388,7 @@ onMounted(async () => {
 /* ROWS: white cards on white, separated by a hairline and one soft shadow. */
 .delegate-box {
   display: grid;
-  grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1fr 1.2fr;
+  grid-template-columns: 1.5fr 1.2fr 1fr 1fr 1fr 1fr 1.2fr;
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
@@ -693,6 +726,27 @@ onMounted(async () => {
 .btn-cancel:hover {
   border-color: rgba(3, 4, 94, 0.2);
   color: var(--ink);
+}
+
+.waiver-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  background-color: #f1f4f9;
+  color: var(--muted);
+}
+
+.waiver-chip.is-complete {
+  background-color: #e7f6ec;
+  color: #136635;
+}
+
+.waiver-chip.is-partial {
+  background-color: #fff4e5;
+  color: #8a4b00;
 }
 
 /* ========================================================== RESPONSIVE === */

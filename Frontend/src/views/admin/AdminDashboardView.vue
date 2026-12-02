@@ -43,6 +43,12 @@
         >
           Rubrics
         </button>
+        <button
+          :class="['toggle-btn', { active: activeTab === 'waivers' }]"
+          @click="switchTab('waivers')"
+        >
+          Waivers
+        </button>
       </div>
 
       <KeepAlive>
@@ -59,6 +65,7 @@ import CommitteesTab from './tabs/CommitteesTab.vue'
 import DiagnosticsTab from './tabs/DiagnosticsTab.vue'
 import DisplaysTab from './tabs/DisplaysTab.vue'
 import RubricsTab from './tabs/RubricsTab.vue'
+import WaiversTab from './tabs/WaiversTab.vue'
 import SchoolsTab from './tabs/SchoolsTab.vue'
 import './admin-dashboard.css'
 
@@ -72,7 +79,8 @@ const tabs = {
   awards: AwardsTab,
   // Delegate Content + Timeline, grouped by the role each display serves.
   displays: DisplaysTab,
-  rubrics: RubricsTab
+  rubrics: RubricsTab,
+  waivers: WaiversTab
 }
 
 // Tab ids keep their historical names ('hashes' is Schools Management) so the ids in the

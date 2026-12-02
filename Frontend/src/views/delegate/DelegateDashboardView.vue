@@ -78,7 +78,7 @@
 
           <!-- SUBMISSION PANEL -->
           <section class="panel panel-paper">
-            <h2 class="panel-title">Position Paper Submission</h2>
+            <h2 class="panel-title">Pre-Conference Submissions</h2>
 
             <!-- INSTRUCTIONS LIST -->
             <div v-if="positionPaper.instructions.length" class="instructions-block">
@@ -94,10 +94,12 @@
 
             <!-- STATUS DISPLAY -->
             <div class="status-block">
-              <span class="status-label">Current Status</span>
               <span :class="['status-badge', statusClass]">
                 {{ positionPaper.status.toUpperCase() }}
               </span>
+              <router-link :to="{ name: 'delegate-waivers' }" class="btn-waivers">
+                Open waivers
+              </router-link>
             </div>
 
             <!-- OWN PAPER DOWNLOAD, once something has been submitted -->
@@ -1067,5 +1069,33 @@ onMounted(async () => {
   .btn-submit {
     transition: none;
   }
+}
+
+.status-block {
+  flex-wrap: wrap;
+}
+
+.btn-waivers {
+  flex: none;
+  padding: 10px 17px;
+  border: 1px solid #071f7a;
+  border-radius: 10px;
+  background-color: #071f7a;
+  color: #ffffff;
+  font-size: 0.9em;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px -12px rgba(7, 31, 122, 0.9);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.btn-waivers:hover {
+  border-color: #166534;
+  background-color: #15803d;
+  transform: translateY(-1px);
 }
 </style>
