@@ -147,7 +147,6 @@ import apiClient from '@/api/client'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toast'
-import { mockWaiversForCountry } from '@/waivers/mockWaivers'
 
 const router = useRouter()
 const toastStore = useToastStore()
@@ -167,9 +166,9 @@ const switchView = (routeName) => {
   router.push({ name: routeName })
 }
 
-// TEMPORARY: the real field will arrive on GET /advisor/delegates as
-// `waivers: {signed, total}`; until then the mock derives it from its own data.
-const waiversOf = (delegate) => delegate.waivers || mockWaiversForCountry(delegate.country)
+// `GET /advisor/delegates` carries `waivers: {signed, total}`; the fallback keeps an older
+// payload from breaking the column.
+const waiversOf = (delegate) => delegate.waivers || { signed: 0, total: 0 }
 
 const waiverLabel = (delegate) => {
   const { signed, total } = waiversOf(delegate)

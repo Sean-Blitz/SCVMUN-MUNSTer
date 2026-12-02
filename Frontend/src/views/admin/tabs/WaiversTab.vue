@@ -255,18 +255,14 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
-import {
-  audienceLabel,
-  deleteForm,
-  deleteSignature,
-  getForm,
-  getSignatureDetail,
-  listForms,
-  listSignatures,
-  saveForm,
-  setFormActive
-} from '@/waivers/mockWaivers'
+
+const audienceLabel = (audience) =>
+  ({ delegate: 'Delegates', advisor: 'Advisors', both: 'Delegates & advisors' }[audience] || audience)
+
+// The server's own message ("3 people have already signed…") is the useful one.
+const apiMessage = (error, fallback) => error?.response?.data?.message || fallback
 
 const toastStore = useToastStore()
 
@@ -297,11 +293,14 @@ const versionLabel = (number) => `v${number}`
 async function load() {
   loading.value = true
   try {
-    const [formList, signatureList] = await Promise.all([listForms(), listSignatures()])
-    forms.value = formList
-    signatures.value = signatureList
+    const [formList, signatureList] = await Promise.all([
+      apiClient.get('/admin/waivers'),
+      apiClient.get('/admin/waivers/signatures')
+    ])
+    forms.value = formList.data
+    signatures.value = signatureList.data
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not load waivers.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not load waivers.'), 'error')
   } finally {
     loading.value = false
   }
@@ -368,7 +367,7 @@ function createForm() {
 
 async function editForm(id) {
   editorError.value = ''
-  const form = await getForm(id)
+  const form = (await apiClient.get(`/admin/waivers/${id}`)).data
   originalQuestions.value = JSON.parse(JSON.stringify(form.questions))
   draft.value = {
     isNew: false,
@@ -426,15 +425,20 @@ async function save() {
   editorError.value = ''
   try {
     const { isNew, signatureCount, ...payload } = draft.value
-    await saveForm(
-      payload,
-      structuralChange.value && signatureCount > 0 ? signatureCount : undefined
-    )
+    const body = {
+      ...payload,
+      dueAt: payload.dueAt || null,
+      // Only an update can need the guard; a new form has no signatures.
+      confirmSigned:
+        !isNew && structuralChange.value && signatureCount > 0 ? signatureCount : undefined
+    }
+    if (isNew) await apiClient.post('/admin/waivers', body)
+    else await apiClient.put(`/admin/waivers/${payload.id}`, body)
     toastStore.showToast('The waiver form has been saved.', 'success')
     closeEditor()
     await load()
   } catch (error) {
-    editorError.value = error.message || 'Could not save the form.'
+    editorError.value = apiMessage(error, 'Could not save the form.')
   } finally {
     saving.value = false
   }
@@ -442,28 +446,28 @@ async function save() {
 
 async function toggleActive(form) {
   try {
-    await setFormActive(form.id, !form.active)
+    await apiClient.patch(`/admin/waivers/${form.id}`, { active: !form.active })
     await load()
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not update the form.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not update the form.'), 'error')
   }
 }
 
 async function removeForm(form) {
   if (!window.confirm(`Delete “${form.title}”? This cannot be undone.`)) return
   try {
-    await deleteForm(form.id)
+    await apiClient.delete(`/admin/waivers/${form.id}`)
     toastStore.showToast('The form has been deleted.', 'success')
     await load()
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not delete the form.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not delete the form.'), 'error')
   }
 }
 
 // --- signature detail ----------------------------------------------------------
 
 async function openSignature(id) {
-  const data = await getSignatureDetail(id)
+  const data = (await apiClient.get(`/admin/waivers/signatures/${id}`)).data
   detail.value = data
   selectedVersion.value = data.signature.formVersion
 }
@@ -490,12 +494,12 @@ async function removeSignature() {
   )
     return
   try {
-    await deleteSignature(row.id)
+    await apiClient.delete(`/admin/waivers/signatures/${row.id}`)
     toastStore.showToast('The signature has been deleted.', 'success')
     closeDetail()
     await load()
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not delete the signature.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not delete the signature.'), 'error')
   }
 }
 

@@ -45,6 +45,8 @@
 
 <script setup>
 // One renderer for the signer form and the admin preview, so the two cannot drift.
+import { computed } from 'vue'
+
 const props = defineProps({
   questions: { type: Array, default: () => [] },
   modelValue: { type: Object, default: () => ({}) },
@@ -57,7 +59,7 @@ const emit = defineEmits(['update:modelValue'])
 const SHORT_MAX = 2000
 const LONG_MAX = 20000
 
-const answers = props.modelValue || {}
+const answers = computed(() => props.modelValue || {})
 
 function setAnswer(id, value) {
   emit('update:modelValue', { ...(props.modelValue || {}), [id]: value })

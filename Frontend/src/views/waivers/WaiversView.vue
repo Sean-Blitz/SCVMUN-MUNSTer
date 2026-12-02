@@ -46,7 +46,7 @@
           <span class="card-desc">{{ waiver.description }}</span>
           <span class="card-meta">
             {{ waiver.questionCount }} question{{ waiver.questionCount === 1 ? '' : 's' }}
-            <template v-if="waiver.dueAt"> · due {{ formatDate(waiver.dueAt) }}</template>
+            <template v-if="waiver.dueAt"> · <strong class="due-date">due {{ formatDate(waiver.dueAt) }}</strong></template>
           </span>
         </div>
         <div class="card-side">
@@ -70,7 +70,7 @@
         <span v-if="form.dueAt" class="due-pill" :class="{ 'is-overdue': overdue }">
           Due {{ formatDate(form.dueAt) }}{{ overdue ? ' · overdue' : '' }}
         </span>
-        <span v-else class="due-pill">No deadline</span>
+        <span v-else class="due-pill is-none">No deadline</span>
         <span class="version-pill">Version {{ form.version }}</span>
       </div>
 
@@ -114,6 +114,9 @@
           <button class="btn-primary" :disabled="saving" @click="submit">
             {{ saving ? 'Signing…' : mode === 'amend' ? 'Resubmit waiver' : 'Sign waiver' }}
           </button>
+          <button v-if="signature" class="btn-secondary" :disabled="saving" @click="mode = 'view'">
+            View signed copy
+          </button>
           <button class="btn-secondary" :disabled="saving" @click="backToList">Cancel</button>
         </div>
       </template>
@@ -145,16 +148,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import WaiverFields from './WaiverFields.vue'
-import {
-  currentSigner,
-  getMySignature,
-  getWaiver,
-  listMyWaivers,
-  signWaiver
-} from '@/waivers/mockWaivers'
+
+// The server's own error text ("Answer required: …") is more useful than axios's.
+const apiMessage = (error, fallback) => error?.response?.data?.message || fallback
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -203,9 +203,9 @@ function formatDate(value) {
 async function load() {
   loading.value = true
   try {
-    waivers.value = await listMyWaivers(role.value)
+    waivers.value = (await apiClient.get('/waivers')).data
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not load your waivers.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not load your waivers.'), 'error')
   } finally {
     loading.value = false
   }
@@ -214,23 +214,25 @@ async function load() {
 async function openWaiver(waiver) {
   errors.value = []
   try {
-    form.value = await getWaiver(waiver.id, role.value)
+    form.value = (await apiClient.get(`/waivers/${waiver.id}`)).data
     if (waiver.status === 'signed') {
-      signature.value = await getMySignature(waiver.id, role.value)
-      mode.value = 'view'
+      signature.value = (await apiClient.get(`/waivers/${waiver.id}/signature`)).data
+      answers.value = { ...(signature.value?.answers || {}) }
+      signatureName.value = signature.value?.signatureName || ''
+      mode.value = 'amend'
     } else {
       answers.value = {}
-      signatureName.value = currentSigner(role.value).name
+      signatureName.value = ''
       mode.value = 'fill'
     }
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not open that waiver.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not open that waiver.'), 'error')
   }
 }
 
 function startAmend() {
   answers.value = { ...(signature.value?.answers || {}) }
-  signatureName.value = signature.value?.signatureName || currentSigner(role.value).name
+  signatureName.value = signature.value?.signatureName || ''
   errors.value = []
   mode.value = 'amend'
 }
@@ -264,17 +266,19 @@ async function submit() {
   if (!validate()) return
   saving.value = true
   try {
-    const result = await signWaiver(form.value.id, role.value, {
-      signatureName: signatureName.value.trim(),
-      answers: { ...answers.value }
-    })
+    const result = (
+      await apiClient.post(`/waivers/${form.value.id}/sign`, {
+        signatureName: signatureName.value.trim(),
+        answers: { ...answers.value }
+      })
+    ).data
     toastStore.showToast(
       result.resubmitted ? 'Your waiver has been resubmitted.' : 'Your waiver has been signed.',
       'success'
     )
     backToList()
   } catch (error) {
-    toastStore.showToast(error.message || 'Could not save your waiver.', 'error')
+    toastStore.showToast(apiMessage(error, 'Could not save your waiver.'), 'error')
   } finally {
     saving.value = false
   }
@@ -510,9 +514,24 @@ onMounted(load)
   color: var(--muted);
 }
 
-.due-pill.is-overdue {
+.due-date {
+  color: #b42318;
+  font-weight: 650;
+}
+
+.due-pill {
   background-color: #fdecea;
   color: #b42318;
+}
+
+.due-pill.is-none {
+  background-color: #f3f6fb;
+  color: var(--muted);
+}
+
+.due-pill.is-overdue {
+  background-color: #b42318;
+  color: #ffffff;
 }
 
 .error-summary {
