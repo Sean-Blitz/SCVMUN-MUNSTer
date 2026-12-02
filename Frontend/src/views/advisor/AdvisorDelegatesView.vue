@@ -103,7 +103,13 @@
       <div class="modal-card">
         <h3>Confirm your password</h3>
         <p>Enter your password again to reveal the delegate hashes.</p>
-        
+
+        <p class="hash-disclaimer">
+          <strong>Disclaimer:</strong> We strongly recommend that you do not share these hashes
+          in bulk to your delegates, as anyone with it can register and impersonate the delegate.
+          Please only send these logins to delegates privately, to avoid any issues.
+        </p>
+
         <input 
           type="password" 
           v-model="passwordInput" 
@@ -599,6 +605,12 @@ onMounted(async () => {
   font-size: 0.96em;
   line-height: 1.55;
   color: var(--muted);
+}
+
+.hash-disclaimer {
+  padding: 10px 12px;
+  border-left: 2px solid var(--gold);
+  background-color: #fbfdff;
 }
 
 /* Underline field, the same treatment the login inputs use. */
