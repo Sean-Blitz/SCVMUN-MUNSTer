@@ -242,7 +242,8 @@ Field notes:
       "paperStatus": "unsubmitted | submitted | graded",
       "paperGrade": "string | null",
       "hash": "string",
-      "registered": true
+      "registered": true,
+      "waivers": { "signed": 2, "total": 3 }
     }
   ],
   "total": 12
@@ -1404,6 +1405,196 @@ Field notes:
 
 ---
 
+## 9. Waivers — `WaiversView.vue` and the admin Waivers tab
+
+A waiver is a form that lives in the app: a set of questions plus the role that must sign it.
+Nothing is uploaded; the answers and the typed name are the record.
+
+Two guarantees shape the API:
+
+* **the signer list never carries answers.** `GET /waivers` returns status only, and the
+  stored answers come from a separate `GET /waivers/{id}/signature`, so opening the tab does
+  not transmit personal information.
+* **a form is versioned.** Editing `questions` bumps `version` and appends a snapshot to
+  `versions`; `PUT` then needs `confirmSigned` equal to the current signer count. Existing
+  signatures are never rewritten - a resubmission by the signer is the only way the answers
+  change.
+
+### 9.1 `GET /waivers`
+
+Forms assigned to the caller's role, active only. No answers.
+
+```json
+[
+  {
+    "id": 3,
+    "title": "Medical & emergency release",
+    "description": "Private; used only in an emergency.",
+    "status": "pending | signed",
+    "signedAt": "2026-11-28T18:04:00+00:00 | null",
+    "amendedAt": "2026-11-29T14:12:00+00:00 | null",
+    "dueAt": "2026-12-05 | null",
+    "overdue": false,
+    "questionCount": 4,
+    "requiredCount": 2
+  }
+]
+```
+
+- `overdue` is the server's UTC-date comparison. Clients that show "due today" should compare
+  `dueAt` against their own local date, or a form due today reads as overdue west of UTC.
+- Audience match is `audience == role` or `"both"`.
+
+### 9.2 `GET /waivers/{formId}`
+
+The form to fill, with its version history. `404` when inactive or outside the caller's
+audience - deliberately the same error, so a delegate cannot discover an advisor form.
+
+```json
+{
+  "id": 3,
+  "title": "string",
+  "description": "string",
+  "version": 2,
+  "dueAt": "2026-12-05 | null",
+  "overdue": false,
+  "questions": [
+    { "id": "q_8f3a2c", "label": "Emergency contact", "type": "short", "required": true }
+  ],
+  "versions": [
+    { "version": 1, "label": "v1", "savedAt": "…", "questions": [], "isCurrent": false },
+    { "version": 2, "label": "v2", "savedAt": "…", "questions": [], "isCurrent": true }
+  ]
+}
+```
+
+### 9.3 `GET /waivers/{formId}/signature`
+
+The caller's own stored answers. `404` when they have not signed.
+
+```json
+{
+  "id": 41,
+  "formId": 3,
+  "signatureName": "Alex Rivera",
+  "signedAt": "2026-11-28T18:04:00+00:00",
+  "amendedAt": "2026-11-29T14:12:00+00:00 | null",
+  "formVersion": 2,
+  "answers": { "q_8f3a2c": "Dana Rivera", "q_91b770": "" },
+  "amendments": [
+    { "answers": {}, "formVersion": 1, "signatureName": "…", "signedAt": "…" }
+  ]
+}
+```
+
+`amendments` holds earlier submissions, newest last, capped at 10.
+
+### 9.4 `POST /waivers/{formId}/sign`
+
+Sign, or amend an existing signature. The row is upserted, not duplicated.
+
+```json
+{ "signatureName": "Alex Rivera", "answers": { "q_8f3a2c": "Dana Rivera" } }
+```
+
+Response `200`: `{ "resubmitted": true, "signedAt": "…", "amendedAt": "…" }`
+
+- `signedAt` is always the first signature; `amendedAt` is the latest resubmission.
+- Unknown question id, missing required answer, blank name, over-long answer → `400` with the
+  server's own message (the message names the question label or the id).
+- Form inactive / wrong audience → `404`.
+- Limits: 2 000 characters for `short`, 20 000 for `long`.
+
+### 9.5 `GET /admin/waivers`
+
+```json
+[
+  {
+    "id": 3, "title": "string", "audience": "delegate | advisor | both",
+    "dueAt": "2026-12-05 | null", "active": true, "version": 2,
+    "questionCount": 4, "signatureCount": 12, "overdue": false
+  }
+]
+```
+
+### 9.6 `POST /admin/waivers`
+
+```json
+{
+  "title": "string",
+  "description": "string",
+  "audience": "delegate | advisor | both",
+  "dueAt": "2026-12-05 | null",
+  "questions": [
+    { "label": "Emergency contact", "type": "short", "required": true }
+  ]
+}
+```
+
+Response `201` with the form detail. A question without `id` gets one minted; ids must be
+unique. Shapes Pydantic rejects (empty `questions`, `type: "number"`) are `422`.
+
+### 9.7 `GET /admin/waivers/{formId}`
+
+The form detail: the summary fields above plus `description`, `questions`, `versions`
+(each with `isCurrent`) and `signedVersions` (`{"1": 12, "2": 3}`) - which is what the
+editor's warning banner reports.
+
+### 9.8 `PUT /admin/waivers/{formId}`
+
+Same body as 9.6 plus `confirmSigned`. A structural change to `questions` bumps `version`
+and requires `confirmSigned` to equal the current signer count; `409` otherwise, with the
+count in the message. Editing title, description, audience or due date never bumps anything.
+
+### 9.9 `PATCH /admin/waivers/{formId}`
+
+```json
+{ "active": false }
+```
+
+Archives or republishes. Archived forms disappear from the signer tab and cannot be signed;
+their signatures are kept.
+
+### 9.10 `DELETE /admin/waivers/{formId}`
+
+`204` for a form with no signatures; `409` when signatures exist - archive it instead.
+
+### 9.11 `GET /admin/waivers/signatures`
+
+Every signature, sorted by school, then advisors before delegates, then person. This is the
+admin's validity list: `signatureName` is the typed name to compare against the person.
+Carries no answers.
+
+Query: `formId` (optional), `school` (optional, exact name).
+
+```json
+[
+  {
+    "id": 41, "formId": 3, "formTitle": "Medical & emergency release",
+    "school": "Lincoln High", "role": "delegate", "person": "France (DISEC)",
+    "signatureName": "Alex Rivera",
+    "signedAt": "…", "amendedAt": "… | null", "formVersion": 2,
+    "dueAt": "2026-12-05 | null", "overdue": true
+  }
+]
+```
+
+### 9.12 `GET /admin/waivers/signatures/{signatureId}`
+
+The one endpoint that returns somebody's answers to an admin, one row at a time.
+
+```json
+{ "signature": { … 9.3 … }, "form": { … 9.5 row … }, "versions": [ … 9.2 … ] }
+```
+
+`versions` carries every version of the form, current flagged, so the view can switch between
+them without another request.
+
+### 9.13 `DELETE /admin/waivers/signatures/{signatureId}`
+
+`204`. Removes one signature so the person can sign again; the form and other signatures are
+untouched. `404` for an unknown id.
+
 ## Quick Reference
 
 | # | View | Method | Path (relative to `/api`) | Response |
@@ -1465,6 +1656,19 @@ Field notes:
 | 55 | Admin | POST | `/admin/accounts/{id}/reset-password` | `{name, role, hash}` |
 | 56 | Admin | PATCH | `/admin/checklist/progress` | `{schools, lines}` |
 | 57 | Public | GET | `/conference` | `{label, starts_at}` |
+| 58 | Delegate/Advisor | GET | `/waivers` | list, no answers |
+| 59 | Delegate/Advisor | GET | `/waivers/{id}` | form + versions |
+| 60 | Delegate/Advisor | GET | `/waivers/{id}/signature` | own answers |
+| 61 | Delegate/Advisor | POST | `/waivers/{id}/sign` | `{resubmitted, signedAt, amendedAt}` |
+| 62 | Admin | GET | `/admin/waivers` | form summaries |
+| 63 | Admin | POST | `/admin/waivers` | form detail (201) |
+| 64 | Admin | GET | `/admin/waivers/{id}` | form detail |
+| 65 | Admin | PUT | `/admin/waivers/{id}` | form detail |
+| 66 | Admin | PATCH | `/admin/waivers/{id}` | form detail |
+| 67 | Admin | DELETE | `/admin/waivers/{id}` | (204, no body) |
+| 68 | Admin | GET | `/admin/waivers/signatures` | rows by school |
+| 69 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
+| 70 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.
