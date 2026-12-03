@@ -1,0 +1,20 @@
+[Unit]
+Description=SCVMUN backup: the database, the uploaded papers and .env
+Documentation=file:/opt/scvmun/deploy/BACKUP.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Change /opt/scvmun if the repository lives elsewhere.
+# Runs as root because it reads .env (mode 600) and talks to the Docker socket. See
+# deploy/BACKUP.md for running it as a docker-group user instead.
+ExecStart=/bin/bash /opt/scvmun/deploy/backup.sh --dir /var/backups/scvmun --keep 5 --max-gb 10
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=45min
+
+# A backup that quietly stops is worse than one that fails: ping a dead-man switch and let
+# it alert you when the ping stops arriving. Uncomment and paste your URL.
+#ExecStartPost=/usr/bin/curl -fsS --max-time 10 https://hc-ping.com/00000000-0000-0000-0000-000000000000

@@ -252,3 +252,6 @@ tls/
 # setup.py backs up .env before rewriting it; those copies hold the same secrets.
 .env.backup-*
 WAIVERS_PLAN.md
+
+# If SCVMUN_BACKUP_DIR points inside the repository instead of /var/backups.
+/backups/

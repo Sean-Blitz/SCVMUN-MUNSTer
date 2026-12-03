@@ -230,6 +230,10 @@ The database and `/data` (papers, audit logs, heartbeat) must be backed up toget
 `position_papers` stores a relative path, so restoring one without the other gives broken
 downloads.
 
+`deploy/backup.sh` does exactly that, with a systemd timer, a 10 GiB cap and the last five
+snapshots kept. **[Backups — install, configure and restore](BACKUP.md)** has the commands,
+including the restore drill that is worth running before you need it.
+
 ### Notes that matter
 
 These live in the Dockerfiles and `compose.yaml` as comments; repeated here because each one
