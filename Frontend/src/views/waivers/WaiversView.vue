@@ -21,8 +21,9 @@
     <header class="page-header">
       <h1>Waivers</h1>
       <p class="page-sub">
-        Forms assigned to you. Signing is a legal acknowledgement; you can amend and resubmit a
-        signed form at any time.
+        Replacing our messy paper forms from the previous years is this new waiver system. <br> Signing a waiver here is <b>still legally binding!</b>
+        <br>
+        Please note due dates and try to have it done long before the conference begins.
       </p>
     </header>
 
