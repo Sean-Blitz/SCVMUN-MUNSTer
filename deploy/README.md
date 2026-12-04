@@ -230,6 +230,21 @@ The database and `/data` (papers, audit logs, heartbeat) must be backed up toget
 `position_papers` stores a relative path, so restoring one without the other gives broken
 downloads.
 
+### Locked out of an account
+
+A password and an access code are different things, and a restart changes neither. To clear
+one password so its holder can choose a new one (this is what the dashboard's *Reset
+password* button does, with sessions revoked and an audit entry):
+
+```bash
+sudo docker compose exec -T api python -m crud.reset_password --role admin   # list + ids
+sudo docker compose exec -T api python -m crud.reset_password --id 3
+sudo docker compose exec -T api python -m crud.reset_password --code AB12CD34
+```
+
+Listing is the default and changes nothing. The reset prints the account's access code; the
+holder then uses **First-Time Register** on the login page with that code.
+
 `deploy/backup.sh` does exactly that, with a systemd timer, a 10 GiB cap and the last five
 snapshots kept. **[Backups — install, configure and restore](BACKUP.md)** has the commands,
 including the restore drill that is worth running before you need it.
