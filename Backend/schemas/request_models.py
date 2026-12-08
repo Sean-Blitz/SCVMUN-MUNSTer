@@ -369,6 +369,7 @@ class WaiverQuestionInput(BaseModel):
 class WaiverFormInput(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=120)]
     description: Annotated[str, Field(max_length=1000)] = ""
+    agreement: Annotated[str, Field(max_length=2000)] = ""
     audience: Annotated[str, Field(pattern="^(delegate|advisor|both)$")] = "delegate"
     dueAt: date | None = None
     questions: Annotated[list[WaiverQuestionInput], Field(min_length=1, max_length=30)]

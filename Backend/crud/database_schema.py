@@ -309,6 +309,9 @@ class WaiverForm(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     description: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    # The statement shown right above the signature: what signing agrees to. Separate from
+    # `description` because it belongs at the end of the form, next to the act of signing.
+    agreement: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
     # 'delegate' | 'advisor' | 'both' - assignment is by role only.
     audience: Mapped[str] = mapped_column(String(20), nullable=False, default="delegate")
     questions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)

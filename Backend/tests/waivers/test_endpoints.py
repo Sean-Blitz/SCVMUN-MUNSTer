@@ -18,6 +18,7 @@ Run with::
 FORM = {
     "title": "Medical & emergency release",
     "description": "Private; used only in an emergency.",
+    "agreement": "I confirm the information above is accurate.",
     "audience": "delegate",
     "dueAt": "2026-12-05",
     "questions": [
@@ -98,6 +99,14 @@ def test_a_delegate_sees_only_their_audience_and_no_answers(
     assert body[0]["dueAt"] == "2026-12-05"
     assert "answers" not in body[0]
     assert mine["id"] == body[0]["id"]
+
+
+def test_the_agreement_reaches_the_signer(client, admin_headers, delegate_headers):
+    form = _form(client, admin_headers)
+
+    view = client.get(f"/api/waivers/{form['id']}", headers=delegate_headers).json()
+
+    assert view["agreement"] == "I confirm the information above is accurate."
 
 
 def test_a_form_outside_the_audience_is_404(client, admin_headers, delegate_headers):

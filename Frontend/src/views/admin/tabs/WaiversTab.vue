@@ -130,6 +130,17 @@
             <textarea v-model="draft.description" class="text-input" rows="3" maxlength="1000"></textarea>
           </label>
 
+          <label class="field">
+            <span class="field-label">What they agree to (shown above the signature)</span>
+            <textarea
+              v-model="draft.agreement"
+              class="text-input"
+              rows="3"
+              maxlength="2000"
+              placeholder="I confirm that the information above is accurate and agree to …"
+            ></textarea>
+          </label>
+
           <div class="field-row">
             <label class="field">
               <span class="field-label">Who must sign</span>
@@ -227,6 +238,15 @@
             </span>
           </div>
 
+          <div v-if="selectedVersionData" class="version-text">
+            <p v-if="selectedVersionData.description" class="version-para">
+              {{ selectedVersionData.description }}
+            </p>
+            <p v-if="selectedVersionData.agreement" class="version-agreement">
+              {{ selectedVersionData.agreement }}
+            </p>
+          </div>
+
           <div v-if="selectedVersion !== detail.signature.formVersion" class="viewing-note">
             You are viewing {{ versionLabel(selectedVersion) }} for reference. This person signed
             {{ versionLabel(detail.signature.formVersion) }}.
@@ -275,6 +295,7 @@ const formFilter = ref('')
 
 const draft = ref(null)
 const originalQuestions = ref([])
+const originalMeta = ref(null)
 const saving = ref(false)
 const editorError = ref('')
 
@@ -324,9 +345,21 @@ const filteredSignatures = computed(() => {
 
 // --- editor -------------------------------------------------------------------
 
+// Every change to what a signer reads is a new version on the server, so the warning has to
+// watch the wording too - not just the questions.
+const contentKey = (value) =>
+  JSON.stringify([
+    value.title,
+    value.description,
+    value.agreement,
+    value.audience,
+    value.questions.map((q) => [q.id, q.label, q.type, q.required])
+  ])
+
 const structuralChange = computed(
-  () => JSON.stringify(originalQuestions.value.map((q) => [q.id, q.type, q.required, q.label]))
-    !== JSON.stringify(draft.value?.questions.map((q) => [q.id, q.type, q.required, q.label]))
+  () =>
+    Boolean(draft.value && originalMeta.value) &&
+    contentKey(draft.value) !== contentKey(originalMeta.value)
 )
 
 const changeSummary = computed(() => {
@@ -348,16 +381,26 @@ const changeSummary = computed(() => {
   for (const [id, old] of before) {
     if (!after.has(id)) changes.push(`Removed: “${old.label}” — existing answers to it are kept but hidden`)
   }
-  return changes.length ? changes : ['No structural change detected']
+
+  const meta = originalMeta.value
+  if (meta) {
+    if (meta.title !== draft.value.title) changes.push(`Title changed to “${draft.value.title}”`)
+    if (meta.description !== draft.value.description) changes.push('Description changed')
+    if ((meta.agreement || '') !== (draft.value.agreement || '')) changes.push('Agreement wording changed')
+    if (meta.audience !== draft.value.audience) changes.push('Audience changed')
+  }
+  return changes.length ? changes : ['No change detected']
 })
 
 function createForm() {
   originalQuestions.value = []
+  originalMeta.value = null
   editorError.value = ''
   draft.value = {
     isNew: true,
     title: '',
     description: '',
+    agreement: '',
     audience: 'delegate',
     dueAt: '',
     questions: [newQuestion()],
@@ -369,11 +412,18 @@ async function editForm(id) {
   editorError.value = ''
   const form = (await apiClient.get(`/admin/waivers/${id}`)).data
   originalQuestions.value = JSON.parse(JSON.stringify(form.questions))
+  originalMeta.value = {
+    title: form.title,
+    description: form.description,
+    agreement: form.agreement || '',
+    audience: form.audience
+  }
   draft.value = {
     isNew: false,
     id: form.id,
     title: form.title,
     description: form.description,
+    agreement: form.agreement || '',
     audience: form.audience,
     dueAt: form.dueAt || '',
     questions: JSON.parse(JSON.stringify(form.questions)),
@@ -472,11 +522,12 @@ async function openSignature(id) {
   selectedVersion.value = data.signature.formVersion
 }
 
-const selectedQuestions = computed(() => {
-  if (!detail.value) return []
-  const version = detail.value.versions.find((row) => row.version === selectedVersion.value)
-  return version?.questions || []
+const selectedVersionData = computed(() => {
+  if (!detail.value) return null
+  return detail.value.versions.find((row) => row.version === selectedVersion.value) || null
 })
+
+const selectedQuestions = computed(() => selectedVersionData.value?.questions || [])
 
 function closeDetail() {
   detail.value = null
@@ -977,6 +1028,32 @@ onMounted(load)
   gap: 6px 16px;
   font-size: 0.78rem;
   color: var(--muted);
+}
+
+.version-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.version-para {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.version-agreement {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: #f8fafc;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-wrap;
 }
 
 .viewing-note {

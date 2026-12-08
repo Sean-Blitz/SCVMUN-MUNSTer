@@ -107,6 +107,9 @@ def _versions_out(form: WaiverForm) -> list[WaiverVersion]:
             version=int(item.get("version", 1)),
             label=str(item.get("label", "v1")),
             savedAt=str(item.get("savedAt", "")),
+            title=str(item.get("title", "")),
+            description=str(item.get("description", "")),
+            agreement=str(item.get("agreement", "")),
             questions=_questions_out(item.get("questions")),
             isCurrent=int(item.get("version", 1)) == form.version,
         )
@@ -114,11 +117,28 @@ def _versions_out(form: WaiverForm) -> list[WaiverVersion]:
     ]
 
 
-def _shape(questions) -> list[list]:
-    """Only fields whose change alters what a signer is asked."""
+def _content(value) -> list:
+    """Everything a signer reads, so any change to it is a new version.
+
+    Title, description and the agreement wording count: a signer could reasonably say they
+    agreed to the text they were shown. `due_at` is deliberately absent - moving a deadline
+    does not change what anyone consented to, and treating it as a version would make every
+    extension look like a content change.
+    """
+    # The form row holds dicts (JSONB); the request model holds objects. One shape for both.
+    questions = []
+    for item in value.questions or []:
+        if isinstance(item, dict):
+            questions.append([item.get("id"), item.get("type"), bool(item.get("required")), item.get("label")])
+        else:
+            questions.append([item.id, item.type, bool(item.required), item.label])
+
     return [
-        [item.get("id"), item.get("type"), bool(item.get("required")), item.get("label")]
-        for item in (questions or [])
+        (value.title or "").strip(),
+        value.description or "",
+        value.agreement or "",
+        value.audience,
+        questions,
     ]
 
 
@@ -265,6 +285,7 @@ def get_form_for_signing(db: Session, form_id: int, role: str) -> WaiverFormView
         id=form.id,
         title=form.title,
         description=form.description,
+        agreement=form.agreement or "",
         version=form.version,
         dueAt=_date_text(form.due_at),
         overdue=_is_overdue(form.due_at),
@@ -395,6 +416,7 @@ def get_form_detail(db: Session, form_id: int) -> WaiverFormDetail:
     return WaiverFormDetail(
         **summary.model_dump(),
         description=form.description,
+        agreement=form.agreement or "",
         questions=_questions_out(form.questions),
         versions=_versions_out(form),
         signedVersions={str(key): int(value) for key, value in signed_versions.items()},
@@ -407,6 +429,7 @@ def create_form(db: Session, payload: WaiverFormInput, *, actor: str) -> WaiverF
     form = WaiverForm(
         title=payload.title.strip(),
         description=payload.description or "",
+        agreement=payload.agreement or "",
         audience=payload.audience,
         questions=questions,
         version=1,
@@ -415,6 +438,10 @@ def create_form(db: Session, payload: WaiverFormInput, *, actor: str) -> WaiverF
                 "version": 1,
                 "label": "v1",
                 "savedAt": _iso(now),
+                "title": payload.title.strip(),
+                "description": payload.description or "",
+                "agreement": payload.agreement or "",
+                "audience": payload.audience,
                 "questions": questions,
             }
         ],
@@ -436,9 +463,9 @@ def update_form(
 ) -> WaiverFormDetail:
     form = _form_or_404(db, form_id)
     questions = _clean_questions(payload.questions)
-    structural = _shape(form.questions) != _shape(questions)
+    changed = _content(form) != _content(payload)
 
-    if structural:
+    if changed:
         count = _signature_count(db, form_id)
         if count and payload.confirmSigned != count:
             # The editor shows the count; a mismatch means the page was stale or a script
@@ -446,7 +473,7 @@ def update_form(
             raise WaiverConfirmationMismatch(count)
 
     now = utcnow()
-    if structural:
+    if changed:
         form.version += 1
         form.questions = questions
         form.versions = [
@@ -455,12 +482,17 @@ def update_form(
                 "version": form.version,
                 "label": f"v{form.version}",
                 "savedAt": _iso(now),
+                "title": payload.title.strip(),
+                "description": payload.description or "",
+                "agreement": payload.agreement or "",
+                "audience": payload.audience,
                 "questions": questions,
             },
         ]
 
     form.title = payload.title.strip()
     form.description = payload.description or ""
+    form.agreement = payload.agreement or ""
     form.audience = payload.audience
     form.due_at = payload.dueAt
     form.updated_at = now
@@ -473,7 +505,7 @@ def update_form(
         actor=actor,
         form=form.id,
         version=form.version,
-        structural=structural,
+        changed=changed,
     )
     return get_form_detail(db, form_id)
 

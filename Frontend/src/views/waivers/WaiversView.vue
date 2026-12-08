@@ -65,7 +65,7 @@
       <button class="btn-back" @click="backToList">← All waivers</button>
 
       <h2 class="panel-title">{{ form.title }}</h2>
-      <p class="panel-desc">{{ form.description }}</p>
+      <p class="panel-desc">{{ mode === 'view' ? signedDescription : form.description }}</p>
 
       <div class="due-row">
         <span v-if="form.dueAt" class="due-pill" :class="{ 'is-overdue': overdue }">
@@ -94,6 +94,11 @@
         </div>
 
         <WaiverFields v-model="answers" :questions="form.questions" />
+
+        <!-- The statement the signature is agreeing to, immediately above the signature. -->
+        <div v-if="form.agreement" class="agreement-block">
+          <p class="agreement-text">{{ form.agreement }}</p>
+        </div>
 
         <div class="signature-block">
           <label for="waiver-signature" class="field-label">Signature — type your full name</label>
@@ -128,6 +133,11 @@
           <strong>Signed {{ formatDate(signature.signedAt) }}</strong>
           <span v-if="signature.amendedAt"> · last amended {{ formatDate(signature.amendedAt) }}</span>
           <span> as “{{ signature.signatureName }}”</span>
+          <span> · v{{ signature.formVersion }}</span>
+        </div>
+
+        <div v-if="signedAgreement" class="agreement-block">
+          <p class="agreement-text">{{ signedAgreement }}</p>
         </div>
 
         <WaiverFields
@@ -182,13 +192,23 @@ const overdue = computed(() => {
   return form.value.dueAt < today
 })
 
-const signedQuestions = computed(() => {
-  // The version they signed, not the current one, so an admin's later edit cannot make the
-  // read-only view show questions this person never answered.
-  const versions = form.value?.versions || []
-  const signed = versions.find((version) => version.version === signature.value?.formVersion)
-  return signed?.questions || form.value?.questions || []
-})
+// The version they signed, not the current one: an admin's later edit must not make the
+// read-only view show text this person never agreed to.
+const signedVersion = computed(() =>
+  (form.value?.versions || []).find((version) => version.version === signature.value?.formVersion)
+)
+
+const signedQuestions = computed(
+  () => signedVersion.value?.questions || form.value?.questions || []
+)
+
+const signedDescription = computed(
+  () => signedVersion.value?.description || form.value?.description || ''
+)
+
+const signedAgreement = computed(
+  () => signedVersion.value?.agreement || form.value?.agreement || ''
+)
 
 const formChangedSinceSigning = computed(
   () => signature.value && form.value && signature.value.formVersion !== form.value.version
@@ -558,6 +578,22 @@ onMounted(load)
   font-size: 0.82rem;
   line-height: 1.45;
   color: #1e3a8a;
+}
+
+.agreement-block {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--line, #d8dee8);
+  border-radius: 12px;
+  background-color: #f8fafc;
+}
+
+.agreement-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
 }
 
 .signature-block {

@@ -511,11 +511,18 @@ class WaiverQuestion(BaseModel):
 
 
 class WaiverVersion(BaseModel):
-    """One snapshot of a form's questions, for the admin's version switcher."""
+    """One snapshot of a form, for the admin's version switcher and the signed view.
+
+    A version is created by any change to what a signer reads - title, description,
+    agreement wording, audience or questions - so the text here is exactly what somebody
+    who signed this version agreed to."""
 
     version: int
     label: str
     savedAt: str
+    title: str = ""
+    description: str = ""
+    agreement: str = ""
     questions: list[WaiverQuestion] = []
     isCurrent: bool = False
 
@@ -541,6 +548,7 @@ class WaiverFormView(BaseModel):
     id: int
     title: str
     description: str
+    agreement: str = ""  # shown above the signature
     version: int
     dueAt: str | None = None
     overdue: bool = False
@@ -579,6 +587,7 @@ class WaiverFormSummary(BaseModel):
 
 class WaiverFormDetail(WaiverFormSummary):
     description: str
+    agreement: str = ""
     questions: list[WaiverQuestion] = []
     versions: list[WaiverVersion] = []
     signedVersions: dict[str, int] = {}

@@ -211,20 +211,34 @@ docker compose logs -f web
 ### Upgrading
 
 ```bash
-docker compose pull
-docker compose up -d
+git pull
+
+# 1. Apply any SQL you have not run yet (below). Do this BEFORE restarting the API.
+for f in deploy/migrations/*.sql; do
+  docker compose exec -T db sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < "$f"
+done
+
+# 2. Rebuild and restart. Volumes, data and .env are untouched.
+docker compose up -d --build
 ```
 
-**There are no schema migrations yet.** `crud/seed.py` and `crud/bootstrap.py` call
-`Base.metadata.create_all()`, which creates missing tables but never alters an existing one.
-A release that adds or changes a column therefore needs a manual `ALTER TABLE` (or a
-dump/restore) on every existing installation. Take a backup first:
+Take a backup first (`sudo systemctl start scvmun-backup.service`) whenever a release includes
+a migration; the SQL is small but the database is not reproducible.
 
-```bash
-docker compose exec db pg_dump -U scvmun scvmun > backup-$(date +%F).sql
-docker run --rm -v scvmun_app-data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/data-$(date +%F).tgz -C /data .
-```
+### Schema changes
+
+`crud/seed.py` and `crud/bootstrap.py` call `Base.metadata.create_all()`, which creates missing
+**tables** but never alters an existing one. So there are no automatic migrations: a release
+that adds or changes a column ships its `ALTER` as a file in `deploy/migrations/`, and you run
+the pending ones before the new image starts — the API would otherwise query a column that does
+not exist and answer 500s.
+
+Every statement is written with `IF NOT EXISTS` (or an equivalent guard), so re-running a file
+is harmless; you only have to remember which ones you have applied. A release that only changes
+code or a JSONB document needs no migration at all. Keep the directory in
+filename order — the prefix is the date — and never edit a migration that has already been run
+on a deployment.
 
 The database and `/data` (papers, audit logs, heartbeat) must be backed up together:
 `position_papers` stores a relative path, so restoring one without the other gives broken

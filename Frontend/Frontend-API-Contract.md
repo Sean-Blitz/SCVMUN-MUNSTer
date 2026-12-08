@@ -1455,6 +1455,7 @@ audience - deliberately the same error, so a delegate cannot discover an advisor
   "id": 3,
   "title": "string",
   "description": "string",
+  "agreement": "string",
   "version": 2,
   "dueAt": "2026-12-05 | null",
   "overdue": false,
@@ -1462,8 +1463,16 @@ audience - deliberately the same error, so a delegate cannot discover an advisor
     { "id": "q_8f3a2c", "label": "Emergency contact", "type": "short", "required": true }
   ],
   "versions": [
-    { "version": 1, "label": "v1", "savedAt": "…", "questions": [], "isCurrent": false },
-    { "version": 2, "label": "v2", "savedAt": "…", "questions": [], "isCurrent": true }
+    {
+      "version": 2,
+      "label": "v2",
+      "savedAt": "…",
+      "title": "string",
+      "description": "string",
+      "agreement": "string",
+      "questions": [],
+      "isCurrent": true
+    }
   ]
 }
 ```
@@ -1488,6 +1497,8 @@ The caller's own stored answers. `404` when they have not signed.
 ```
 
 `amendments` holds earlier submissions, newest last, capped at 10.
+`formVersion` names the version whose **wording** (title, description, agreement and questions)
+this person signed; the client renders that version's text, not the current one.
 
 ### 9.4 `POST /waivers/{formId}/sign`
 
@@ -1523,6 +1534,7 @@ Response `200`: `{ "resubmitted": true, "signedAt": "…", "amendedAt": "…" }`
 {
   "title": "string",
   "description": "string",
+  "agreement": "string",
   "audience": "delegate | advisor | both",
   "dueAt": "2026-12-05 | null",
   "questions": [
@@ -1531,20 +1543,28 @@ Response `200`: `{ "resubmitted": true, "signedAt": "…", "amendedAt": "…" }`
 }
 ```
 
-Response `201` with the form detail. A question without `id` gets one minted; ids must be
-unique. Shapes Pydantic rejects (empty `questions`, `type: "number"`) are `422`.
+Response `201` with the form detail. `agreement` is the statement shown directly above the
+signature field; it is optional and defaults to empty (the block is hidden). A question without
+`id` gets one minted; ids must be unique. Shapes Pydantic rejects (empty `questions`, `type: "number"`) are `422`.
 
 ### 9.7 `GET /admin/waivers/{formId}`
 
-The form detail: the summary fields above plus `description`, `questions`, `versions`
+The form detail: the summary fields above plus `description`, `agreement`, `questions`, `versions`
 (each with `isCurrent`) and `signedVersions` (`{"1": 12, "2": 3}`) - which is what the
 editor's warning banner reports.
 
 ### 9.8 `PUT /admin/waivers/{formId}`
 
-Same body as 9.6 plus `confirmSigned`. A structural change to `questions` bumps `version`
-and requires `confirmSigned` to equal the current signer count; `409` otherwise, with the
-count in the message. Editing title, description, audience or due date never bumps anything.
+Same body as 9.6 plus `confirmSigned`.
+
+**Every change to what a signer reads bumps `version`** - title, description, agreement wording,
+audience and any change to `questions` - and requires `confirmSigned` to equal the current
+signer count; `409` otherwise, with the count in the message. The previous version stays in
+`versions` with its own title, description and agreement, so a signature can always be read
+against the text it was given under.
+
+`dueAt` is the one exception: moving a deadline is scheduling, not consent, so it does not bump
+the version.
 
 ### 9.9 `PATCH /admin/waivers/{formId}`
 
@@ -1587,8 +1607,9 @@ The one endpoint that returns somebody's answers to an admin, one row at a time.
 { "signature": { … 9.3 … }, "form": { … 9.5 row … }, "versions": [ … 9.2 … ] }
 ```
 
-`versions` carries every version of the form, current flagged, so the view can switch between
-them without another request.
+`versions` carries every version of the form, current flagged, each with the title, description,
+agreement and questions as they were at that version - so the view can switch between them
+without another request.
 
 ### 9.13 `DELETE /admin/waivers/signatures/{signatureId}`
 

@@ -35,12 +35,15 @@ QUESTIONS = [
 ]
 
 
-def _create(db, *, audience="delegate", questions=None, due=None, title="Medical release"):
+def _create(
+    db, *, audience="delegate", questions=None, due=None, title="Medical release", agreement=""
+):
     return waivers.create_form(
         db,
         WaiverFormInput(
             title=title,
             description="Private.",
+            agreement=agreement,
             audience=audience,
             dueAt=due,
             questions=questions or QUESTIONS,
@@ -80,6 +83,7 @@ def test_a_new_form_is_version_one_with_a_snapshot_of_its_questions(db):
     assert form.version == 1
     assert form.dueAt == "2026-12-05"
     assert [version.label for version in form.versions] == ["v1"]
+    assert form.versions[0].title == "Medical release"
     assert form.versions[0].isCurrent is True
     assert [question.label for question in form.versions[0].questions] == [
         "Emergency contact",
@@ -88,6 +92,82 @@ def test_a_new_form_is_version_one_with_a_snapshot_of_its_questions(db):
     # Ids are minted server-side and stable; answers will be keyed by them.
     ids = [question.id for question in form.questions]
     assert all(ids) and len(set(ids)) == len(ids)
+
+
+def test_the_agreement_is_stored_and_returned_with_the_form(db):
+    form = _create(db, agreement="I confirm the information above is accurate.")
+
+    assert form.agreement == "I confirm the information above is accurate."
+    signing = waivers.get_form_for_signing(db, form.id, "delegate")
+    assert signing.agreement == "I confirm the information above is accurate."
+
+
+def test_editing_the_agreement_creates_a_version_and_needs_the_count(db, delegate):
+    form = _create(db, agreement="Old wording.")
+    _sign(db, form.id, delegate.account_id, answers=_full_answers(form))
+    questions = [
+        {"id": q.id, "label": q.label, "type": q.type, "required": q.required}
+        for q in form.questions
+    ]
+
+    with pytest.raises(WaiverConfirmationMismatch):
+        waivers.update_form(
+            db,
+            form.id,
+            WaiverFormUpdate(
+                title=form.title,
+                description=form.description,
+                agreement="New wording.",
+                audience=form.audience,
+                dueAt=None,
+                questions=questions,
+            ),
+            actor="admin:1",
+        )
+
+    updated = waivers.update_form(
+        db,
+        form.id,
+        WaiverFormUpdate(
+            title=form.title,
+            description=form.description,
+            agreement="New wording.",
+            audience=form.audience,
+            dueAt=None,
+            questions=questions,
+            confirmSigned=1,
+        ),
+        actor="admin:1",
+    )
+
+    assert updated.agreement == "New wording."
+    assert updated.version == 2
+    # The snapshot keeps the text people actually signed.
+    assert updated.versions[0].agreement == "Old wording."
+    assert updated.versions[1].agreement == "New wording."
+
+
+def test_moving_the_deadline_is_not_a_version(db):
+    """A deadline is scheduling, not consent - extending it must not look like a change."""
+    form = _create(db, due="2026-12-01")
+
+    updated = waivers.update_form(
+        db,
+        form.id,
+        WaiverFormUpdate(
+            title=form.title,
+            description=form.description,
+            agreement=form.agreement,
+            audience=form.audience,
+            dueAt="2026-12-20",
+            questions=[{"id": q.id, "label": q.label, "type": q.type, "required": q.required}
+                       for q in form.questions],
+        ),
+        actor="admin:1",
+    )
+
+    assert updated.version == 1
+    assert updated.dueAt == "2026-12-20"
 
 
 def test_a_blank_question_is_refused(db):
@@ -126,22 +206,50 @@ def _update(db, form, *, questions, title=None, confirm=None):
     )
 
 
-def test_editing_the_title_does_not_create_a_version(db, delegate):
+def test_editing_the_title_creates_a_version(db, delegate):
+    """Any change to what a signer reads is a new version, wording included."""
     form = _create(db)
     _sign(db, form.id, delegate.account_id, answers=_full_answers(form))
+    questions = [
+        {"id": q.id, "label": q.label, "type": q.type, "required": q.required}
+        for q in form.questions
+    ]
 
-    updated = _update(
+    with pytest.raises(WaiverConfirmationMismatch):
+        _update(db, form, title="Medical release (2026)", questions=questions)
+
+    updated = _update(db, form, title="Medical release (2026)", questions=questions, confirm=1)
+
+    assert updated.version == 2
+    assert [version.label for version in updated.versions] == ["v1", "v2"]
+    assert updated.versions[1].title == "Medical release (2026)"
+    assert updated.versions[0].title == "Medical release"
+    assert updated.signatureCount == 1
+
+
+def test_editing_the_description_creates_a_version(db):
+    form = _create(db)
+    questions = [
+        {"id": q.id, "label": q.label, "type": q.type, "required": q.required}
+        for q in form.questions
+    ]
+
+    updated = waivers.update_form(
         db,
-        form,
-        title="Medical release (2026)",
-        questions=[{"id": q.id, "label": q.label, "type": q.type, "required": q.required}
-                   for q in form.questions],
+        form.id,
+        WaiverFormUpdate(
+            title=form.title,
+            description="A different explanation.",
+            agreement=form.agreement,
+            audience=form.audience,
+            dueAt=None,
+            questions=questions,
+        ),
+        actor="admin:1",
     )
 
-    assert updated.version == 1
-    assert len(updated.versions) == 1
-    assert updated.title == "Medical release (2026)"
-    assert updated.signatureCount == 1
+    assert updated.version == 2
+    assert updated.versions[1].description == "A different explanation."
 
 
 def test_a_structural_edit_with_signatures_needs_the_signer_count(db, delegate):
