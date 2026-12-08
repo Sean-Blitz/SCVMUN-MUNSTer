@@ -400,7 +400,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  min-height: calc(100svh - 2 * var(--shell-pad));
+  min-height: 100svh;
   margin: calc(-1 * var(--shell-pad));
   padding: clamp(14px, 2.1vh, 24px) clamp(16px, 2.4vw, 34px) clamp(12px, 1.8vh, 20px);
   color: var(--muted);
@@ -725,6 +725,7 @@ onMounted(async () => {
 
 /* GRADE & FEEDBACK PANEL */
 .panel-grade {
+  flex: 1;
   gap: clamp(9px, 1.3vh, 14px);
 }
 
