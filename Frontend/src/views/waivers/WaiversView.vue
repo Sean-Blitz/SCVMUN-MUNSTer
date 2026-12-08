@@ -72,7 +72,7 @@
           Due {{ formatDate(form.dueAt) }}{{ overdue ? ' · overdue' : '' }}
         </span>
         <span v-else class="due-pill is-none">No deadline</span>
-        <span class="version-pill">Version {{ form.version }}</span>
+        <span class="version-pill">Version {{ mode === 'view' && signature ? signature.formVersion : form.version }}</span>
       </div>
 
       <!-- FILL / AMEND -->
@@ -237,10 +237,9 @@ async function openWaiver(waiver) {
   try {
     form.value = (await apiClient.get(`/waivers/${waiver.id}`)).data
     if (waiver.status === 'signed') {
+      // Read-only first; startAmend() is what loads the answers into the form.
       signature.value = (await apiClient.get(`/waivers/${waiver.id}/signature`)).data
-      answers.value = { ...(signature.value?.answers || {}) }
-      signatureName.value = signature.value?.signatureName || ''
-      mode.value = 'amend'
+      mode.value = 'view'
     } else {
       answers.value = {}
       signatureName.value = ''
@@ -581,7 +580,7 @@ onMounted(load)
 }
 
 .agreement-block {
-  margin-top: 24px;
+  margin: 24px 0 20px;
   padding: 16px 18px;
   border: 1px solid var(--line, #d8dee8);
   border-radius: 12px;

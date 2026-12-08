@@ -347,19 +347,22 @@ const filteredSignatures = computed(() => {
 
 // Every change to what a signer reads is a new version on the server, so the warning has to
 // watch the wording too - not just the questions.
-const contentKey = (value) =>
+// The wording and the questions together. They are passed separately because the draft holds
+// its own question array while the saved wording lives in `originalMeta`.
+const contentKey = (meta, questions) =>
   JSON.stringify([
-    value.title,
-    value.description,
-    value.agreement,
-    value.audience,
-    value.questions.map((q) => [q.id, q.label, q.type, q.required])
+    meta.title,
+    meta.description,
+    meta.agreement,
+    meta.audience,
+    (questions || []).map((q) => [q.id, q.label, q.type, q.required])
   ])
 
 const structuralChange = computed(
   () =>
     Boolean(draft.value && originalMeta.value) &&
-    contentKey(draft.value) !== contentKey(originalMeta.value)
+    contentKey(draft.value, draft.value.questions) !==
+      contentKey(originalMeta.value, originalQuestions.value)
 )
 
 const changeSummary = computed(() => {
