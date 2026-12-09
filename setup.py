@@ -62,6 +62,7 @@ KEY_ORDER = (
     "VITE_TURNSTILE_SITE_KEY",
     "TURNSTILE_SECRET",
     "TURNSTILE_HOSTNAMES",
+    "ADMIN_API_KEY",
     "CORS_ALLOW_ORIGINS",
     "SCVMUN_TAG",
     "WEB_PORT",
@@ -80,6 +81,7 @@ DEFAULTS = {
     "VITE_TURNSTILE_SITE_KEY": "",
     "TURNSTILE_SECRET": "",
     "TURNSTILE_HOSTNAMES": "",
+    "ADMIN_API_KEY": "",
     "CORS_ALLOW_ORIGINS": "",
 }
 
@@ -245,12 +247,23 @@ def render_env(values: "dict[str, str]") -> str:
         lines += [
             "",
             "# --- optional ---------------------------------------------------------",
+            "# Admin CLI/service key. When set, POST /api/auth/login carrying it as",
+            "# 'Authorization: Bearer <key>' (no body) returns an admin session without",
+            "# Turnstile. Anyone with it can log in as admin: keep it secret. Blank disables.",
+            f"ADMIN_API_KEY={values.get('ADMIN_API_KEY', '')}",
             "# Only needed if something calls the API from a different origin. The SPA and",
             "# the API share an origin through nginx, so normally this stays unset.",
             f"CORS_ALLOW_ORIGINS={values['CORS_ALLOW_ORIGINS']}",
         ]
     else:
-        lines += ["", "# --- optional ---------------------------------------------------------"]
+        lines += [
+            "",
+            "# --- optional ---------------------------------------------------------",
+            "# Admin CLI/service key. When set, POST /api/auth/login carrying it as",
+            "# 'Authorization: Bearer <key>' (no body) returns an admin session without",
+            "# Turnstile. Anyone with it can log in as admin: keep it secret. Blank disables.",
+            f"ADMIN_API_KEY={values.get('ADMIN_API_KEY', '')}",
+        ]
 
     lines += [
         "# Image tag for both builds. A version or git sha makes rollbacks one-line.",
@@ -605,10 +618,21 @@ def validate_port(value: str) -> "str | None":
     return None
 
 
-def ask_validated(question, default, validator, secret=False) -> str:
+def validate_admin_key(value: str) -> "str | None":
+    """Optional: empty disables the CLI carve-out. A set key must be usable as a header."""
+    if not value:
+        return None
+    if len(value) < 16:
+        return "Use at least 16 characters - this key can log in as the admin."
+    if not value.isascii() or any(char.isspace() for char in value):
+        return "Use ASCII characters without spaces: it is sent as a bearer token."
+    return None
+
+
+def ask_validated(question, default, validator, secret=False, allow_empty=False) -> str:
     """Ask until the answer passes validation, explaining what is wrong each time."""
     while True:
-        answer = ask(question, default=default, secret=secret)
+        answer = ask(question, default=default, secret=secret, allow_empty=allow_empty)
         complaint = validator(answer)
         if complaint is None:
             return answer
@@ -705,6 +729,44 @@ def step_env(existing: "dict[str, str]") -> "dict[str, str]":
             "A secret with no hostnames rejects every login. Either add the hostname or "
             "clear the secret."
         )
+
+    # --- admin CLI key (optional) ---
+    say()
+    info(
+        "ADMIN CLI KEY (optional)\n"
+        "A command-line tool or integration cannot solve the widget above. With this key\n"
+        "set, it can log in by sending 'Authorization: Bearer <key>' to POST /auth/login\n"
+        "with no body, and skip the human check. The key is a secret: whoever holds it is\n"
+        "the admin, so treat it like the database password.\n"
+        "\n"
+        "Leave it blank to disable this path. Generate one with:\n"
+        '  python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
+    )
+    current_key = existing.get("ADMIN_API_KEY", "")
+    if current_key:
+        info("An existing admin CLI key is set; Enter keeps it.")
+        if confirm("Keep the existing admin CLI key?", default=True):
+            values["ADMIN_API_KEY"] = current_key
+        else:
+            values["ADMIN_API_KEY"] = ask_validated(
+                "New admin CLI key (blank = disable)",
+                "",
+                validate_admin_key,
+                secret=True,
+                allow_empty=True,
+            )
+    else:
+        values["ADMIN_API_KEY"] = ask_validated(
+            "Admin CLI key (blank = disable)",
+            DEFAULTS["ADMIN_API_KEY"],
+            validate_admin_key,
+            secret=True,
+            allow_empty=True,
+        )
+    if values["ADMIN_API_KEY"]:
+        info("Admin CLI login is enabled (no Turnstile for that key).")
+    else:
+        info("Admin CLI login is disabled.")
 
     # --- ports and tag ---
     say()
@@ -1238,6 +1300,8 @@ def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
     say()
     info("Where things live:")
     bullet(".env                                 this deployment's settings and secrets")
+    if values.get("ADMIN_API_KEY"):
+        bullet("ADMIN_API_KEY                       CLI/integration login without Turnstile")
     bullet(f"{values.get('TLS_DIR') or DEFAULTS['TLS_DIR']}/  fullchain.pem and privkey.pem")
     bullet("volume app-data                       uploaded papers, audit logs, heartbeat")
     bullet("volume db-data                        the conference database")

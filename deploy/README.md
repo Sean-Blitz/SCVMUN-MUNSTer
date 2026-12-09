@@ -123,6 +123,7 @@ A CLI cannot solve the widget, so an optional server-side key exists for it. Wit
 `ADMIN_API_KEY` set, `POST /api/auth/login` carrying it as
 `Authorization: Bearer <key>` and no body returns a normal admin session without a
 Turnstile token. It is optional and off when empty; treat it like `TURNSTILE_SECRET`.
+`setup.py` asks for it in the `.env` step (leave the prompt blank to disable it).
 Generate it on the server and append it to the same `.env`:
 
 ```bash
