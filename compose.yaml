@@ -80,6 +80,9 @@ services:
       # neither.
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:-}
+      # Optional admin CLI key: POST /api/auth/login with this as the bearer token logs
+      # in as admin without Turnstile. Empty disables the carve-out.
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
       # The SPA and the API share an origin through nginx, so CORS is not exercised in
       # this topology. Set this only if something will call the API cross-origin.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}

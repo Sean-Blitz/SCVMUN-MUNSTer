@@ -468,3 +468,31 @@ def test_non_delegate_accounts_are_excluded(client, factory, admin_headers, comm
     response = client.get("/api/admin/hashes", headers=admin_headers)
 
     assert len(response.json()["hashes"]) == 1
+
+
+def test_identical_rows_with_odd_formatting_share_one_account(
+    client, db, factory, admin_headers, committee
+):
+    """The CLI may send the same delegation twice; formatting must not defeat the dedupe.
+
+    One row uses the legacy three-item shape and the other pads the country, yet both name
+    (DISEC, France): they are one delegation, so one account and one hash are minted.
+    """
+    _school(factory)
+
+    response = _mint(
+        client,
+        admin_headers,
+        "Lincoln High",
+        {"1": ["DISEC", "General Assembly", "France"], "2": ["DISEC", " France "]},
+    )
+
+    assert response.status_code == 201
+    entries = response.json()["hashes"]
+    assert len(entries) == 2
+    assert len({entry["hash"] for entry in entries}) == 1
+
+    delegates = db.scalars(select(Delegates)).all()
+    assert len(delegates) == 1
+    assert (delegates[0].committee, delegates[0].country) == ("DISEC", "France")
+    assert len(db.scalars(select(Account).where(Account.role == "delegate")).all()) == 1

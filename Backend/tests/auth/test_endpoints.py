@@ -493,3 +493,69 @@ def test_register_is_gated_by_the_same_check(client, factory, captcha_on, monkey
 
     assert response.status_code == 400
     assert response.json() == {"message": "Please complete the human check and try again."}
+
+
+# ---------------------------------------------------------------------------
+# The admin CLI / integration key
+# ---------------------------------------------------------------------------
+# A CLI cannot solve the Turnstile widget, so a caller presenting ADMIN_API_KEY as its
+# bearer token logs in as the admin without a body and without a human check. The key is
+# server-side configuration: an unset or wrong value must change nothing.
+
+
+def test_admin_key_logs_in_as_admin_without_a_body_or_human_check(
+    client, factory, captcha_on, monkeypatch
+):
+    monkeypatch.setenv("ADMIN_API_KEY", "test-admin-key-0123456789")
+    # The bootstrap admin has no password; the key must not need one.
+    admin = factory.account(role="admin", name="CLI Admin")
+    monkeypatch.setattr(core.captcha, "verify", lambda *a, **k: False)
+
+    response = client.post(
+        "/api/auth/login", headers={"Authorization": "Bearer test-admin-key-0123456789"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["user"] == {"name": "CLI Admin", "role": "admin"}
+    assert body["token"]
+
+    # It is a real session, not a special-cased response: the admin endpoints accept it.
+    listed = client.get(
+        "/api/admin/hashes", headers={"Authorization": f"Bearer {body['token']}"}
+    )
+    assert listed.status_code == 200
+    assert "method=admin_key" in core.audit.read("technical")
+    assert admin.role == "admin"
+
+
+def test_a_wrong_admin_key_does_not_skip_the_human_check(
+    client, captcha_on, monkeypatch
+):
+    monkeypatch.setenv("ADMIN_API_KEY", "the-real-key")
+    monkeypatch.setattr(core.captcha, "verify", lambda *a, **k: False)
+
+    response = client.post(
+        "/api/auth/login", headers={"Authorization": "Bearer not-the-real-key"}
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"message": "Please complete the human check and try again."}
+
+
+def test_an_unset_admin_key_never_authenticates(client):
+    """Forgetting the environment variable closes the carve-out, it does not open it."""
+    response = client.post(
+        "/api/auth/login", headers={"Authorization": "Bearer anything"}
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"message": "Authentication required."}
+
+
+def test_login_without_a_body_or_key_is_401_not_422(client):
+    """An empty login from something that is not the CLI reads as "not signed in"."""
+    response = client.post("/api/auth/login")
+
+    assert response.status_code == 401
+    assert response.json() == {"message": "Authentication required."}

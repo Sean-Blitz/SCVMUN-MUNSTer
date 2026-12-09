@@ -119,6 +119,9 @@ os.environ["PAPER_UPLOAD_DIR"] = str(PAPER_DIR)
 os.environ["LOG_DIR"] = str(LOG_DIR)
 os.environ["TURNSTILE_SECRET"] = ""
 os.environ["TURNSTILE_HOSTNAMES"] = ""
+# The CLI carve-out must be off unless a test turns it on, like the developer's env may
+# have set it in Backend/crud/.env.
+os.environ.pop("ADMIN_API_KEY", None)
 
 # Imported only now that the environment is correct.
 from fastapi.testclient import TestClient  # noqa: E402

@@ -82,6 +82,7 @@ The human check on login/register needs **both** keys, or it is off:
 | --- | --- | --- |
 | server env | `TURNSTILE_SECRET` | the widget's secret; never in the repo, and it also turns the check on |
 | server env | `TURNSTILE_HOSTNAMES` | **required when the secret is set**; comma-separated frontend hostnames |
+| server env | `ADMIN_API_KEY` | optional; lets an admin CLI/application log in without Turnstile |
 | frontend build | `VITE_TURNSTILE_SITE_KEY` | public; **baked in at build time** |
 
 Store the secret in the ignored `Backend/crud/.env`, without ever putting it in a shell
@@ -115,6 +116,18 @@ validates its own hostname above.
 The widget is rendered with `action: "auth"`, which Siteverify echoes back; the server
 rejects a token minted for any other action, so the value in
 `Frontend/src/views/auth/LoginRegisterView.vue` and `core/captcha.py` must stay in step.
+
+### Admin CLI key
+
+A CLI cannot solve the widget, so an optional server-side key exists for it. With
+`ADMIN_API_KEY` set, `POST /api/auth/login` carrying it as
+`Authorization: Bearer <key>` and no body returns a normal admin session without a
+Turnstile token. It is optional and off when empty; treat it like `TURNSTILE_SECRET`.
+Generate it on the server and append it to the same `.env`:
+
+```bash
+printf 'ADMIN_API_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
+```
 
 ```bash
 # Frontend/.env (or .env.production) before building:

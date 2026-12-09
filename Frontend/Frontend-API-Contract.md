@@ -114,6 +114,27 @@ Field notes:
 - `user.name` is used in the welcome toast (falls back to `"User"`).
 - `user.role` determines the post-login redirect: `/{role}/dashboard`.
 
+#### Admin CLI / integration login
+
+A trusted CLI or application cannot solve the Turnstile widget, so it may present the
+server's `ADMIN_API_KEY` as its bearer token and send **no body** and no
+`X-Turnstile-Token`:
+
+```bash
+curl -sS -X POST "$BASE/api/auth/login" \
+  -H "Authorization: Bearer $ADMIN_API_KEY"
+```
+
+Response: the normal `{user, token}` shape, for the first account whose role is `admin`.
+The token is an ordinary 3-day session, so every later call uses
+`Authorization: Bearer <token>` as usual. When `ADMIN_API_KEY` is unset (development, the
+test suite) this path does not exist and the request is answered as anonymous. A wrong
+key is not special-cased: it is treated as no key at all, so the human check still
+applies.
+
+The key is server-side configuration, never a browser value. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(32))"` and keep it out of the repo.
+
 ### 1.2 `POST /auth/register`
 
 Request: identical to login (`{ hash, password }`).
@@ -693,7 +714,8 @@ Field notes:
   item is ignored: `delegates` has no column for it.
 - A `(committee, country)` pair that already has an account is rejected with `409`
   ("regenerate" is the intended way to reissue). Double-delegation partners share one
-  account, so they are submitted once and share one hash.
+  account, so two rows naming the same committee and country mint **one** account and
+  **one** hash; both rows are still echoed back, with the same `hash` value.
 
 Response `201`:
 

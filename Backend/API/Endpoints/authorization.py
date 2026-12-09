@@ -15,6 +15,7 @@ from schemas.response_models import LoginResponse, User
 from API.dependencies import bearer_scheme, require_captcha
 from crud.db import get_db, utcnow
 from crud.database_schema import Account, AuthSession
+import core.admin_key
 import core.audit
 import core.security
 
@@ -57,14 +58,44 @@ def _is_strong_password(password):
     return False
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(require_captcha)])
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+def login(
+    payload: LoginRequest | None = None,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
+    ] = None,
+    db: Session = Depends(get_db),
+) -> LoginResponse:
     """
     Exchange a delegate/advisor/chair/admin hash and password for a session token.
 
     Looks the account up by `payload.hash`, verifies `payload.password`, creates a
     session token, and returns {user, token}. Raises 401 with a clear message on
     failure (the frontend shows it in a toast).
+
+    An admin CLI or integration may instead send the server's `ADMIN_API_KEY` as
+    `Authorization: Bearer <key>` with no body. That logs in the first admin account
+    directly and skips Turnstile (`require_captcha` honours the same key), which is the
+    only way a non-browser client can log in where the human check is enforced.
     """
+    if credentials is not None and core.admin_key.matches(credentials.credentials):
+        admin = db.scalars(
+            select(Account).where(Account.role == "admin").order_by(Account.id)
+        ).first()
+        if admin is None:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Admin login is not configured: no admin account exists.",
+            )
+
+        core.audit.technical("login.ok", actor=core.audit.actor(admin), method="admin_key")
+        token = _start_session(db, admin)
+        return LoginResponse(user=User(name=admin.name, role=admin.role), token=token)
+
+    if payload is None:
+        # No service key and no credentials to check: an anonymous caller, not a bad
+        # field. 401 keeps the browser's "session expired" handling consistent.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required.")
+
     statement = select(Account).where(Account.identifier == payload.hash)
     user = db.scalars(statement).first()
 

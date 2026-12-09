@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core import captcha
+from core import admin_key, captcha
 from core.security import hash_token
 from crud.database_schema import Account, AuthSession
 from crud.db import get_db, utcnow
@@ -99,9 +99,16 @@ def require_roles(*roles: str):
 
 def require_captcha(
     request: Request,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
+    ] = None,
     token: Annotated[str | None, Header(alias=CAPTCHA_HEADER)] = None,
 ) -> None:
     """Require a valid Turnstile token on a pre-auth route.
+
+    A caller that presents the admin service key as its bearer token is a trusted CLI or
+    integration rather than a browser, and skips the human check (see `core.admin_key`).
+    The key is server-side configuration: when it is unset, nobody gets this exemption.
 
     A no-op when no secret is configured, which is how development and the test suite run.
     Otherwise: a missing or rejected token is 400 ("complete the human check"), and a
@@ -111,6 +118,9 @@ def require_captcha(
     Applied to /auth/login and /auth/register; everything else is behind a bearer token and
     does not need it.
     """
+    if credentials is not None and admin_key.matches(credentials.credentials):
+        return
+
     if not captcha.enabled():
         return
 

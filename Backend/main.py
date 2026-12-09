@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from API.endpoints import api_router
+import core.admin_key
 import core.audit
 import core.captcha
 import core.monitor
@@ -50,6 +51,15 @@ async def lifespan(app: FastAPI):
         core.audit.technical(
             "captcha.misconfigured",
             hint="TURNSTILE_HOSTNAMES is empty, so every login and registration will be rejected",
+        )
+
+    if core.admin_key.enabled():
+        # A deliberate, powerful bypass: anyone holding this key logs in as the admin
+        # without a password or the human check. It belongs in the technical log so a
+        # rotation is visible and a stray value is not silent.
+        core.audit.technical(
+            "admin_key.enabled",
+            hint="ADMIN_API_KEY can log in as admin and skip the human check",
         )
 
     core.monitor.start()
