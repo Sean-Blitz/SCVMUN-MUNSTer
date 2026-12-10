@@ -148,7 +148,7 @@
         />
 
         <div class="panel-actions">
-          <button class="btn-primary" @click="startAmend">Resubmit this waiver</button>
+          <button class="btn-primary" @click="startAmend">Edit this waiver</button>
           <button class="btn-secondary" @click="backToList">Close</button>
         </div>
       </template>
