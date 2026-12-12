@@ -235,6 +235,21 @@ def test_the_roster_is_ordered_by_committee_then_country(
     ]
 
 
+def test_the_total_counts_double_delegation_people(
+    client, factory, advisor_headers, school
+):
+    """A double-delegation row is one sign-in for two delegates, so `total` counts two."""
+    ecosoc = factory.committee("ECOSOC", double_delegation=True)
+    factory.delegate(
+        factory.account(role="delegate"), committee=ecosoc, school=school, country="France"
+    )
+
+    body = client.get("/api/advisor/delegates", headers=advisor_headers).json()
+
+    assert body["total"] == 2
+    assert body["delegates"][0]["doubleDelegation"] is True
+
+
 def test_the_roster_carries_paper_status_and_grade(
     client, factory, advisor_headers, school, committee
 ):

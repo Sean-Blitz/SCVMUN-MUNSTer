@@ -278,8 +278,11 @@ class Factory:
     def headers(self, account: Account, **kwargs) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token(account, **kwargs)}"}
 
-    def committee(self, name: str = "DISEC") -> Committees:
-        committee = Committees(committee_name=name)
+    def committee(self, name: str = "DISEC", *, double_delegation: bool = False) -> Committees:
+        """A committee row. The flag defaults to single delegation, like the column."""
+        committee = Committees(
+            committee_name=name, double_delegation=double_delegation
+        )
         self.db.add(committee)
         self.db.commit()
         return committee

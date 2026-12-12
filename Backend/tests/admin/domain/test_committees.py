@@ -78,6 +78,23 @@ def test_a_name_is_enough(db):
     assert detail.committee_name == "UNSC"
     assert detail.committee_type is None
     assert detail.topic is None
+    # A committee created before the setting existed (or without ticking it) is a single
+    # delegation: the column's default is what keeps production data unchanged.
+    assert detail.double_delegation is False
+
+
+def test_double_delegation_can_be_enabled_at_creation(db):
+    detail = committees.create_committee(
+        db,
+        name="UNSC",
+        committee_type=None,
+        topic=None,
+        double_delegation=True,
+        actor="admin:1",
+    )
+
+    assert detail.double_delegation is True
+    assert db.get(Committees, "UNSC").double_delegation is True
 
 
 def test_a_duplicate_name_is_refused(db):
@@ -133,6 +150,31 @@ def test_type_and_topic_can_be_set_and_cleared(db, committee):
 def test_an_empty_change_set_is_refused(db, committee):
     with pytest.raises(NoChanges):
         committees.update_committee(db, "DISEC", changes={}, actor="admin:1")
+
+
+def test_double_delegation_can_be_toggled(db, committee):
+    enabled = committees.update_committee(
+        db, "DISEC", changes={"double_delegation": True}, actor="admin:1"
+    )
+    assert enabled.double_delegation is True
+
+    disabled = committees.update_committee(
+        db, "DISEC", changes={"double_delegation": False}, actor="admin:1"
+    )
+    assert disabled.double_delegation is False
+
+
+def test_renaming_keeps_the_double_delegation_setting(db, committee):
+    """The rename inserts a new row, so the flag has to be carried across explicitly."""
+    committee.double_delegation = True
+    db.commit()
+
+    detail = committees.update_committee(
+        db, "DISEC", changes={"committee_name": "DISEC II"}, actor="admin:1"
+    )
+
+    assert detail.double_delegation is True
+    assert db.get(Committees, "DISEC II").double_delegation is True
 
 
 def test_renaming_repoints_every_child(db, factory, committee, school):

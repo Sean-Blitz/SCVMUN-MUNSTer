@@ -91,6 +91,24 @@ def test_type_and_topic_are_stored(client, admin_headers):
     assert response.json()["topic"] == "Maritime security"
 
 
+def test_double_delegation_is_off_unless_ticked(client, admin_headers):
+    body = client.post(
+        "/api/admin/committees", json={"committee_name": "UNSC"}, headers=admin_headers
+    ).json()
+
+    assert body["double_delegation"] is False
+
+
+def test_double_delegation_can_be_set_on_create(client, admin_headers):
+    body = client.post(
+        "/api/admin/committees",
+        json={"committee_name": "UNSC", "double_delegation": True},
+        headers=admin_headers,
+    ).json()
+
+    assert body["double_delegation"] is True
+
+
 def test_a_duplicate_name_is_409(client, admin_headers):
     client.post(
         "/api/admin/committees", json={"committee_name": "UNSC"}, headers=admin_headers
@@ -173,6 +191,23 @@ def test_type_and_topic_can_be_edited(client, admin_headers, committee):
     assert response.json()["topic"] == "Cyber norms"
 
 
+def test_double_delegation_can_be_toggled(client, admin_headers, committee):
+    enabled = client.patch(
+        "/api/admin/committees/DISEC",
+        json={"double_delegation": True},
+        headers=admin_headers,
+    )
+    assert enabled.status_code == 200
+    assert enabled.json()["double_delegation"] is True
+
+    disabled = client.patch(
+        "/api/admin/committees/DISEC",
+        json={"double_delegation": False},
+        headers=admin_headers,
+    )
+    assert disabled.json()["double_delegation"] is False
+
+
 def test_an_empty_patch_is_400(client, admin_headers, committee):
     response = client.patch(
         "/api/admin/committees/DISEC", json={}, headers=admin_headers
@@ -226,6 +261,22 @@ def test_renaming_onto_a_taken_name_is_409(client, factory, admin_headers, commi
 
     assert response.status_code == 409
     assert response.json() == {"message": "A committee named 'UNSC' already exists."}
+
+
+def test_renaming_keeps_double_delegation(client, admin_headers, committee):
+    client.patch(
+        "/api/admin/committees/DISEC",
+        json={"double_delegation": True},
+        headers=admin_headers,
+    )
+
+    body = client.patch(
+        "/api/admin/committees/DISEC",
+        json={"committee_name": "DISEC II"},
+        headers=admin_headers,
+    ).json()
+
+    assert body["double_delegation"] is True
 
 
 def test_renaming_to_a_blank_name_is_400(client, admin_headers, committee):

@@ -157,8 +157,35 @@ def test_the_overview_counts_only_the_chairs_own_committee(
     assert body["delegatesRegistered"] == 1
     assert body["papersGraded"] == 1
     assert body["totalPapersSubmitted"] == 2
+    assert body["doubleDelegation"] is False
     assert body["chairName"] == "Chair Person"
     assert body["committeeName"] == "DISEC"
+
+
+def test_double_delegation_doubles_the_delegate_counters(
+    client, factory, school, make_chair
+):
+    ecosoc = factory.committee("ECOSOC", double_delegation=True)
+    chair = make_chair(ecosoc)
+    factory.delegate(
+        factory.account(
+            role="delegate", password_hash=core.security.hash_password("Passw0rd!x")
+        ),
+        committee=ecosoc,
+        school=school,
+        country="Argentina",
+        paper_status="submitted",
+    )
+    factory.new_delegate(ecosoc, school, country="France")
+
+    body = client.get(
+        "/api/chair/committee/overview", headers=factory.headers(chair)
+    ).json()
+
+    assert body["doubleDelegation"] is True
+    assert body["totalDelegates"] == 4
+    assert body["delegatesRegistered"] == 2
+    assert body["totalPapersSubmitted"] == 1
 
 
 def test_the_timeline_is_split_by_phase_and_sorted_by_time(

@@ -68,8 +68,24 @@ def test_the_stats_count_delegates_per_committee(client, factory, admin_headers,
 
     assert body["totalDelegates"] == 3
     assert body["committeeCounts"] == [
-        {"committee": "DISEC", "count": 2},
-        {"committee": "UNSC", "count": 1},
+        {"committee": "DISEC", "count": 2, "doubleDelegation": False},
+        {"committee": "UNSC", "count": 1, "doubleDelegation": False},
+    ]
+
+
+def test_double_delegation_is_reflected_in_the_stats(
+    client, factory, admin_headers, committee, school
+):
+    ecosoc = factory.committee("ECOSOC", double_delegation=True)
+    factory.new_delegate(committee, school, country="France")
+    factory.new_delegate(ecosoc, school, country="Spain")
+
+    body = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()
+
+    assert body["totalDelegates"] == 3
+    assert body["committeeCounts"] == [
+        {"committee": "DISEC", "count": 1, "doubleDelegation": False},
+        {"committee": "ECOSOC", "count": 2, "doubleDelegation": True},
     ]
 
 

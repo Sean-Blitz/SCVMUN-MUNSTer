@@ -183,6 +183,23 @@ def test_the_stats_count_delegates_per_committee(db, factory, committee, school)
     ]
 
 
+def test_double_delegation_committees_count_each_row_as_two_people(db, factory, school):
+    """The rows are sign-ins for pairs, so the dashboard has to report people, not rows."""
+    double = factory.committee("ECOSOC", double_delegation=True)
+    single = factory.committee("UNSC")
+    factory.new_delegate(double, school, country="France")
+    factory.new_delegate(double, school, country="Spain")
+    factory.new_delegate(single, school, country="Italy")
+
+    stats = interface.get_dashboard_stats(db)
+
+    assert stats.totalDelegates == 5
+    assert [
+        (entry.committee, entry.count, entry.doubleDelegation)
+        for entry in stats.committeeCounts
+    ] == [("ECOSOC", 4, True), ("UNSC", 1, False)]
+
+
 def test_an_empty_database_reports_zero_delegates(db, monkeypatch, tmp_path):
     """``LOG_DIR`` is redirected so "no downtime" means a fresh install, not a lucky order."""
     monkeypatch.setenv("LOG_DIR", str(tmp_path))

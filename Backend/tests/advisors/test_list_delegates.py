@@ -186,6 +186,27 @@ def test_total_matches_the_delegates_returned(db, factory, advisor, school, comm
     assert roster.total == len(roster.delegates) == 3
 
 
+def test_total_counts_people_in_a_double_delegation_committee(
+    db, factory, advisor, school
+):
+    """A double-delegation row is one sign-in for two delegates, so it counts as two."""
+    ecosoc = factory.committee("ECOSOC", double_delegation=True)
+    unsc = factory.committee("UNSC")
+    factory.delegate(
+        factory.account(role="delegate"), committee=ecosoc, school=school, country="France"
+    )
+    factory.delegate(
+        factory.account(role="delegate"), committee=unsc, school=school, country="Spain"
+    )
+
+    roster = domain.list_delegates(db, advisor.id)
+
+    assert roster.total == 3
+    assert {
+        entry.country: entry.doubleDelegation for entry in roster.delegates
+    } == {"France": True, "Spain": False}
+
+
 def test_the_roster_does_not_carry_the_account_name(
     db, factory, advisor, school, committee
 ):

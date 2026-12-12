@@ -91,6 +91,34 @@ def test_an_empty_committee_reports_zeroes_rather_than_nulls(db, chair):
     ) == (0, 0, 0, 0)
 
 
+def test_a_double_delegation_committee_doubles_the_delegate_counters(
+    db, factory, make_chair, school
+):
+    """One row is a pair sharing a sign-in, so both delegate counters count people.
+
+    Paper counters stay as they are: the pair submits and grades one paper.
+    """
+    ecosoc = factory.committee("ECOSOC", double_delegation=True)
+    chair = make_chair(ecosoc)
+    factory.delegate(
+        factory.account(
+            role="delegate", password_hash=core.security.hash_password("Passw0rd!x")
+        ),
+        committee=ecosoc,
+        school=school,
+        country="Argentina",
+        paper_status="submitted",
+    )
+    factory.new_delegate(ecosoc, school, country="France")
+
+    overview = domain.get_committee_overview(db, chair.id)
+
+    assert overview.doubleDelegation is True
+    assert overview.delegatesRegistered == 2
+    assert overview.totalDelegates == 4
+    assert overview.totalPapersSubmitted == 1
+
+
 # --- the timeline ----------------------------------------------------------------------
 
 
