@@ -98,6 +98,7 @@ def committee_detail(db: Session, committee: Committees) -> CommitteeDetailRespo
         committee_name=committee.committee_name,
         committee_type=committee.committee_type,
         topic=committee.topic,
+        double_delegation=committee.double_delegation,
         chairs=_committee_chairs(db, committee.committee_name),
         delegates=_committee_delegates(db, committee.committee_name),
     )
@@ -116,7 +117,13 @@ def get_committee_detail(db: Session, committee_name: str) -> CommitteeDetailRes
 
 
 def create_committee(
-    db: Session, *, name: str, committee_type: str | None, topic: str | None, actor: str
+    db: Session,
+    *,
+    name: str,
+    committee_type: str | None,
+    topic: str | None,
+    double_delegation: bool = False,
+    actor: str,
 ) -> CommitteeDetailResponse:
     """Create a committee. Its name is the primary key, so a duplicate is a conflict."""
     name = name.strip()
@@ -130,6 +137,7 @@ def create_committee(
         committee_name=name,
         committee_type=(committee_type or "").strip() or None,
         topic=(topic or "").strip() or None,
+        double_delegation=bool(double_delegation),
     )
     db.add(committee)
     db.commit()
@@ -141,7 +149,7 @@ def create_committee(
 def update_committee(
     db: Session, committee_name: str, *, changes: dict, actor: str
 ) -> CommitteeDetailResponse:
-    """Rename a committee and/or edit its type and topic.
+    """Rename a committee and/or edit its type, topic and double-delegation setting.
 
     The rename inserts the new row, repoints `delegates`, `chairs` and `broadcasts`, then
     removes the old row - one transaction, so a failure anywhere leaves everything as it was.
@@ -162,6 +170,11 @@ def update_committee(
         if field in changes and changes[field] is not None:
             changes[field] = changes[field].strip() or None
 
+    # A checkbox sends true/false; `null` is treated as "unticked" rather than as a change
+    # to the column's meaning, so the UI cannot leave the flag in an unknown state.
+    if "double_delegation" in changes:
+        changes["double_delegation"] = bool(changes["double_delegation"])
+
     old_name = committee.committee_name
     renaming = new_name != old_name
 
@@ -174,6 +187,9 @@ def update_committee(
                 committee_name=new_name,
                 committee_type=changes.get("committee_type", committee.committee_type),
                 topic=changes.get("topic", committee.topic),
+                double_delegation=changes.get(
+                    "double_delegation", committee.double_delegation
+                ),
             )
         )
         db.flush()  # the children's new FK value must exist before they are repointed
@@ -205,6 +221,8 @@ def update_committee(
             committee.committee_type = changes["committee_type"]
         if "topic" in changes:
             committee.topic = changes["topic"]
+        if "double_delegation" in changes:
+            committee.double_delegation = changes["double_delegation"]
 
     db.commit()
 

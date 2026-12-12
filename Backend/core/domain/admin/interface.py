@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 import core.audit
 import core.monitor
-from crud.database_schema import Base, Delegates
+from crud.database_schema import Base, Committees, Delegates
 from schemas.response_models import (
     AdminDashboardStatsResponse,
     CommitteeCount,
@@ -99,14 +99,30 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
     times are pre-formatted display strings in UTC (the view re-formats them for the time
     zone it is showing) and durations are display strings; an empty list is meaningful: it
     renders the "100% Uptime" message, which is also what a fresh install shows.
-    """
-    total_delegates = db.scalar(select(func.count()).select_from(Delegates)) or 0
 
+    The delegate counts are counts of *people*: a committee with the `double_delegation`
+    setting stores one row per pair sharing a sign-in, so each of its rows counts as two.
+    """
     counts = db.execute(
-        select(Delegates.committee, func.count())
-        .group_by(Delegates.committee)
+        select(Delegates.committee, func.count(), Committees.double_delegation)
+        .join(Committees, Committees.committee_name == Delegates.committee)
+        .group_by(Delegates.committee, Committees.double_delegation)
         .order_by(Delegates.committee)
     ).all()
+
+    # A double-delegation committee stores one row per *pair* of delegates (they share a
+    # sign-in), so its count is doubled to report the number of people. `totalDelegates` is
+    # the sum of those weighted counts rather than a separate raw count, so the badge and the
+    # total can never disagree.
+    committee_counts = [
+        CommitteeCount(
+            committee=committee,
+            count=count * (2 if doubled else 1),
+            doubleDelegation=bool(doubled),
+        )
+        for committee, count, doubled in counts
+    ]
+    total_delegates = sum(entry.count for entry in committee_counts)
 
     try:
         usage = shutil.disk_usage(STORAGE_PATH)
@@ -119,9 +135,7 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
 
     return AdminDashboardStatsResponse(
         totalDelegates=total_delegates,
-        committeeCounts=[
-            CommitteeCount(committee=committee, count=count) for committee, count in counts
-        ],
+        committeeCounts=committee_counts,
         storage=storage,
         downtimeEvents=[
             DowntimeEvent(

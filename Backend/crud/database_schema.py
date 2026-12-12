@@ -87,12 +87,21 @@ class Committees(Base):
     crisis committee, and what it is debating. The legacy CLI sent a per-delegate
     `committeeType` that had no column to land in; this is where that value belongs, once per
     committee rather than once per delegate.
+
+    `double_delegation` says every delegation in this committee is a pair of delegates
+    sharing one sign-in. The `delegates` table still has one row per *delegation*, not per
+    person: the flag is what tells every delegate count that each row represents two people.
+    It defaults to false so committees created before the setting existed keep reading as
+    single delegations (the migration also adds the column with that default).
     """
     __tablename__ = "committees"
 
     committee_name: Mapped[str] = mapped_column(String(100), primary_key=True)
     committee_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     topic: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    double_delegation: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     chairs = relationship("Chairs", backref="committee", cascade="all, delete-orphan")
     delegates = relationship("Delegates", backref="committee_record", cascade="all, delete-orphan")
 

@@ -27,6 +27,7 @@ from core.domain.errors import (
 from crud.database_schema import (
     Account,
     ChecklistProgress,
+    Committees,
     ConferenceChecklist,
     Delegates,
     School,
@@ -64,12 +65,15 @@ def _delegates_for_school(
 
     One query joins each delegate profile to its account, because both the login hash
     (`identifier`) and the registered flag (`password_hash IS NOT NULL`, set by
-    /auth/register) live on accounts rather than on the profile. Ordered by committee
-    then country so the list is stable between requests.
+    /auth/register) live on accounts rather than on the profile. The committee row comes
+    along for its `double_delegation` flag: one delegate row is one *delegation*, which is
+    two people in a double-delegation committee. Ordered by committee then country so the
+    list is stable between requests.
     """
     rows = db.execute(
-        select(Delegates, Account)
+        select(Delegates, Account, Committees.double_delegation)
         .join(Account, Account.id == Delegates.account_id)
+        .join(Committees, Committees.committee_name == Delegates.committee)
         .where(Delegates.school_id == school.account_id)
         .order_by(Delegates.committee, Delegates.country)
     ).all()
@@ -91,7 +95,9 @@ def _delegates_for_school(
             .where(
                 WaiverForm.active.is_(True),
                 WaiverForm.audience.in_(("delegate", "both")),
-                WaiverSignature.account_id.in_([delegate.account_id for delegate, _ in rows]),
+                WaiverSignature.account_id.in_(
+                    [delegate.account_id for delegate, _, _ in rows]
+                ),
             )
             .group_by(WaiverSignature.account_id)
         ).all()
@@ -108,15 +114,20 @@ def _delegates_for_school(
             paperGrade=delegate.paper_grade,
             hash=account.identifier if reveal_hashes else MASKED_HASH,
             registered=account.password_hash is not None,
+            doubleDelegation=bool(doubled),
             waivers=AdvisorWaiverSummary(
                 signed=int(signed_by_account.get(delegate.account_id, 0)),
                 total=int(total_forms),
             ),
         )
-        for delegate, account in rows
+        for delegate, account, doubled in rows
     ]
 
-    return AdvisorDelegatesResponse(delegates=delegates, total=len(delegates))
+    # `total` counts people, not sign-ins: a double-delegation row is two delegates.
+    return AdvisorDelegatesResponse(
+        delegates=delegates,
+        total=sum(2 if doubled else 1 for _, _, doubled in rows),
+    )
 
 
 def list_delegates(db: Session, account_id: int) -> AdvisorDelegatesResponse:

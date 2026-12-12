@@ -528,6 +528,7 @@ def create_committee(
             name=payload.committee_name,
             committee_type=payload.committee_type,
             topic=payload.topic,
+            double_delegation=payload.double_delegation,
             actor=core.audit.actor(user),
         )
     except domain_errors.DomainError as exc:
@@ -555,7 +556,7 @@ def update_committee(
     db: Session = Depends(get_db),
 ) -> CommitteeDetailResponse:
     """
-        Rename a committee and/or edit its type and topic.
+        Rename a committee and/or edit its type, topic and double-delegation setting.
 
         Renaming is the delicate part: `delegates.committee`, `chairs.committee_name` and
         `broadcasts.committee_name` all reference this primary key and none of them cascade on

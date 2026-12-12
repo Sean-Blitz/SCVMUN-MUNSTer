@@ -117,19 +117,29 @@ class DelegateUpdateRequest(BaseModel):
 
 
 class CommitteeRequest(BaseModel):
-    """A new committee. Only the name is required; type and topic can be filled in later."""
+    """A new committee. Only the name is required; type and topic can be filled in later.
+
+    `double_delegation` opts the whole committee into pairs of delegates sharing one
+    sign-in; it is off unless the admin ticks it.
+    """
 
     committee_name: Annotated[str, Field(max_length=100)]
     committee_type: Annotated[str | None, Field(max_length=50)] = None
     topic: Annotated[str | None, Field(max_length=200)] = None
+    double_delegation: bool = False
 
 
 class CommitteeUpdateRequest(BaseModel):
-    """Partial edit of a committee. `null` clears `committee_type` or `topic`."""
+    """Partial edit of a committee. `null` clears `committee_type` or `topic`.
+
+    `double_delegation` is a plain boolean: omit it to leave the setting alone, or send
+    `false` to turn it back into a single delegation.
+    """
 
     committee_name: Annotated[str | None, Field(max_length=100)] = None
     committee_type: Annotated[str | None, Field(max_length=50)] = None
     topic: Annotated[str | None, Field(max_length=200)] = None
+    double_delegation: bool | None = None
 
 
 class ChairRequest(BaseModel):

@@ -88,6 +88,9 @@ class AdvisorDelegate(BaseModel):
     paperGrade: str | None = None
     hash: str
     registered: bool
+    # True when the committee is double delegation: this row is one sign-in for two
+    # delegates, so the advisor's total counts it twice.
+    doubleDelegation: bool = False
     waivers: AdvisorWaiverSummary = AdvisorWaiverSummary()
 
 
@@ -148,6 +151,9 @@ class CommitteeOverviewResponse(BaseModel):
     # view prints them as they are and falls back to its own wording when they are empty.
     committeeType: str = ""
     topic: str = ""
+    # True when every delegation in this committee is a pair sharing one sign-in. The two
+    # delegate counters below are already doubled when it is set.
+    doubleDelegation: bool = False
     delegatesRegistered: int
     totalDelegates: int
     papersGraded: int
@@ -234,7 +240,10 @@ class AwardDelegate(BaseModel):
 
 class CommitteeCount(BaseModel):
     committee: str
+    # Already multiplied by 2 for a double-delegation committee: this is the number of
+    # delegate people in the committee, not the number of sign-ins.
     count: int
+    doubleDelegation: bool = False
 
 
 class StorageUsage(BaseModel):
@@ -448,6 +457,7 @@ class CommitteeDetailResponse(BaseModel):
     committee_name: str
     committee_type: str | None = None
     topic: str | None = None
+    double_delegation: bool = False
     chairs: list[CommitteeChairEntry] = []
     delegates: list[CommitteeDelegateEntry] = []
 

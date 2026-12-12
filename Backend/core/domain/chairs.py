@@ -150,9 +150,19 @@ def get_committee_overview(db: Session, account_id: int) -> CommitteeOverviewRes
     point in time rather than a flag - the frontend compares it with the clock, which is
     why the lists come back in ascending time order and why each timestamp carries an
     explicit UTC offset.
+
+    The delegate counters are counts of people: in a double-delegation committee each row
+    is a pair sharing one sign-in, so both the registered and the total count are doubled.
+    Paper counters are not doubled - a pair submits and grades one paper.
     """
     chair = _chair_for(db, account_id)
     committee = chair.committee_name
+
+    # The topic and type are properties of the committee, so they come from its row rather
+    # than from the chair: a chair profile only carries the committee's name. The row also
+    # carries the double-delegation setting that weights the counters below.
+    committee_row = db.get(Committees, committee)
+    multiplier = 2 if committee_row is not None and committee_row.double_delegation else 1
 
     total_delegates = db.scalar(
         select(func.count()).select_from(Delegates).where(Delegates.committee == committee)
@@ -179,10 +189,6 @@ def get_committee_overview(db: Session, account_id: int) -> CommitteeOverviewRes
         )
     )
 
-    # The topic and type are properties of the committee, so they come from its row rather
-    # than from the chair: a chair profile only carries the committee's name.
-    committee_row = db.get(Committees, committee)
-
     events = db.scalars(
         select(TimelineEvent).order_by(TimelineEvent.starts_at, TimelineEvent.id)
     ).all()
@@ -204,8 +210,9 @@ def get_committee_overview(db: Session, account_id: int) -> CommitteeOverviewRes
         committeeName=committee,
         committeeType=(committee_row.committee_type or "") if committee_row else "",
         topic=(committee_row.topic or "") if committee_row else "",
-        delegatesRegistered=delegates_registered or 0,
-        totalDelegates=total_delegates or 0,
+        doubleDelegation=bool(committee_row and committee_row.double_delegation),
+        delegatesRegistered=(delegates_registered or 0) * multiplier,
+        totalDelegates=(total_delegates or 0) * multiplier,
         papersGraded=papers_graded or 0,
         totalPapersSubmitted=papers_submitted or 0,
         timeline=timeline,
