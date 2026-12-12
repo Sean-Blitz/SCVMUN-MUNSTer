@@ -25,6 +25,9 @@
     <!-- STATS SUMMARY -->
     <div class="stats-bar">
       <span>Total Delegates: <strong>{{ totalDelegates }}</strong></span>
+      <span v-if="doubleDelegationCount" class="stats-note">
+        Includes double-delegation committees (two delegates per sign-in).
+      </span>
     </div>
 
     <!-- DELEGATE LIST CONTAINER -->
@@ -49,7 +52,12 @@
         <!-- Assignment -->
         <div class="col-cell">
           <strong class="primary-text">{{ delegate.country }}</strong>
-          <span class="sub-text">{{ delegate.committee }}</span>
+          <span class="sub-text">
+            {{ delegate.committee }}
+            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
+              ×2
+            </span>
+          </span>
         </div>
 
         <!-- Position Paper Status -->
@@ -155,6 +163,12 @@ const toastStore = useToastStore()
 const totalDelegates = ref(0)
 const delegates = ref([])
 const hashesRevealed = ref(false)
+
+// `total` already counts people (a double-delegation row is two), so this only decides
+// whether the explanatory note is shown and which rows carry the ×2 chip.
+const doubleDelegationCount = computed(
+  () => delegates.value.filter((delegate) => delegate.doubleDelegation).length
+)
 
 // Modal State
 const showPasswordModal = ref(false)
@@ -362,6 +376,15 @@ onMounted(async () => {
   font-variant-numeric: tabular-nums;
 }
 
+/* The bar itself is uppercase micro-copy; the explanation reads as a sentence instead. */
+.stats-bar .stats-note {
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--muted);
+}
+
 /* ============================================================== LIST ===== */
 .list-container {
   display: flex;
@@ -439,6 +462,20 @@ onMounted(async () => {
   text-overflow: ellipsis;
   color: var(--muted);
   font-size: 0.9em;
+}
+
+/* Marks the rows whose committee gives each sign-in to two delegates. */
+.double-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
 }
 
 .grade-text {

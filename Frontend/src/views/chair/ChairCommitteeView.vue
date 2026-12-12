@@ -62,6 +62,9 @@
               <span class="metric-value fraction">
                 <strong>{{ delegatesRegistered }}</strong> / {{ totalDelegates }}
               </span>
+              <span v-if="doubleDelegation" class="metric-hint">
+                Double delegation — each sign-in represents two delegates.
+              </span>
             </div>
 
             <div class="metric-card">
@@ -147,6 +150,7 @@ const committeeTopic = ref('')
 const committeeName = ref('')
 const delegatesRegistered = ref(0)
 const totalDelegates = ref(0)
+const doubleDelegation = ref(false)
 const papersGraded = ref(0)
 const totalPapersSubmitted = ref(0)
 
@@ -195,6 +199,7 @@ onMounted(async () => {
     committeeTopic.value = response.data.topic || ''
     delegatesRegistered.value = response.data.delegatesRegistered
     totalDelegates.value = response.data.totalDelegates
+    doubleDelegation.value = Boolean(response.data.doubleDelegation)
     papersGraded.value = response.data.papersGraded
     totalPapersSubmitted.value = response.data.totalPapersSubmitted
 
@@ -443,6 +448,13 @@ onMounted(async () => {
 
 .graded-count {
   color: var(--green) !important;
+}
+
+/* Explains why the delegate fraction counts each sign-in twice. */
+.metric-hint {
+  font-size: 0.86em;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 /* ========================================================== TIMELINE ==== */

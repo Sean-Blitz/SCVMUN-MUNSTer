@@ -112,7 +112,7 @@
       <!-- RIGHT COLUMN (CHECKLIST PANEL) -->
       <div class="right-column">
         <section class="panel full-height-panel">
-          <h2 class="panel-title">Conference Action Checklist</h2>
+          <h2 class="panel-title">Conference Reminders & Info</h2>
 
           <div class="checklist-container">
             <div

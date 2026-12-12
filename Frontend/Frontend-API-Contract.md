@@ -264,6 +264,7 @@ Field notes:
       "paperGrade": "string | null",
       "hash": "string",
       "registered": true,
+      "doubleDelegation": false,
       "waivers": { "signed": 2, "total": 3 }
     }
   ],
@@ -272,8 +273,12 @@ Field notes:
 ```
 
 Field notes:
-- `total` is shown in the stats bar; `delegates` drives the list.
+- `total` is shown in the stats bar; `delegates` drives the list. It counts **people**, not
+  sign-ins: a row whose committee is double delegation is two delegates, so it adds 2.
 - `hash` is masked as `••••••••` until hashes are revealed via §3.3.
+- `doubleDelegation` is `true` when the delegate's committee has the double-delegation setting
+  (§8.10). The view marks the row `×2`; the row is still one sign-in and one hash, because the
+  pair shares it.
 - `paperStatus` must be one of the three literals: it selects the badge style and disables the
   download button when `"unsubmitted"`.
 - `paperGrade` displays as `"N/A"` when falsy.
@@ -353,6 +358,7 @@ Field notes:
   "committeeName": "string",
   "committeeType": "General Assembly | Crisis | ...",
   "topic": "string",
+  "doubleDelegation": false,
   "delegatesRegistered": 10,
   "totalDelegates": 15,
   "papersGraded": 4,
@@ -383,6 +389,11 @@ Field notes:
   decoration. Both lists arrive sorted by time ascending, because the view uses the next event's
   time as the end of the current window.
 - Counts render as `delegatesRegistered / totalDelegates` and `papersGraded / totalPapersSubmitted`.
+- `doubleDelegation` mirrors the committee's setting (§8.10). It is `true` when every
+  delegation in the committee is a pair sharing one sign-in. `delegatesRegistered` and
+  `totalDelegates` are **counts of people** and are already doubled in that case; the paper
+  counters are not, because a pair submits one paper. The view shows a note explaining the
+  doubled delegate counts.
 
 ---
 
@@ -582,7 +593,7 @@ Response: body is not read.
 {
   "totalDelegates": 128,
   "committeeCounts": [
-    { "committee": "DISEC", "count": 42 }
+    { "committee": "DISEC", "count": 42, "doubleDelegation": false }
   ],
   "storage": {
     "usedGb": 12.4,
@@ -602,6 +613,9 @@ Response: body is not read.
 
 Field notes:
 - `committeeCounts[].committee` is the list key and the displayed committee name.
+- `totalDelegates` and `committeeCounts[].count` count **people**, not sign-ins. A committee
+  with double delegation (§8.10) stores one row per pair sharing a sign-in, so its count is
+  doubled; `doubleDelegation` says which rows were doubled and the view marks them.
 - `storage` is the filesystem the API runs on (`STORAGE_PATH`, default `/`), as used/total
   GiB rounded to one decimal — the same numbers `df -h` shows, so they can be compared with a
   terminal. An unreadable path reports `0`/`0`, which renders the bar at `0%`, rather than
@@ -715,7 +729,9 @@ Field notes:
 - A `(committee, country)` pair that already has an account is rejected with `409`
   ("regenerate" is the intended way to reissue). Double-delegation partners share one
   account, so two rows naming the same committee and country mint **one** account and
-  **one** hash; both rows are still echoed back, with the same `hash` value.
+  **one** hash; both rows are still echoed back, with the same `hash` value. Whether the
+  committee as a whole is double delegation is its own setting (§8.10) and only affects how
+  the delegate counts are reported.
 
 Response `201`:
 
@@ -1210,14 +1226,22 @@ The same rule applies when §8.9.3 moves a delegate to another committee.
 A committee has two optional descriptive fields besides its name: `committee_type` (e.g.
 "General Assembly", up to 50 chars) and `topic` (e.g. "Nuclear disarmament", up to 200).
 
+It also has one setting, `double_delegation` (boolean, default `false`). When it is on, every
+delegation in the committee is a pair of delegates that shares one sign-in, and every delegate
+count for the committee is doubled to count people: the admin Diagnostics counts (§8.1), the
+advisor roster total (§3.1), and the chair overview's registered/total counters (§5.1). The
+`delegates` table still holds one row (and one hash) per delegation; the flag is what tells
+the counts that each row represents two people. Turning it on or off changes every count
+immediately, and does not touch stored delegates or papers.
+
 #### 8.10.1 `POST /admin/committees`
 
 ```json
-{ "committee_name": "DISEC", "committee_type": "General Assembly", "topic": "Nuclear disarmament" }
+{ "committee_name": "DISEC", "committee_type": "General Assembly", "topic": "Nuclear disarmament", "double_delegation": false }
 ```
 
 Response `201`: the detail shape of §8.10.2. `400` blank name, `409` name taken (the name is
-the primary key), `422` over-long.
+the primary key), `422` over-long. `double_delegation` may be omitted; it defaults to `false`.
 
 #### 8.10.2 `GET /admin/committees/{committee_name}`
 
@@ -1226,6 +1250,7 @@ the primary key), `422` over-long.
   "committee_name": "DISEC",
   "committee_type": "General Assembly",
   "topic": "Nuclear disarmament",
+  "double_delegation": false,
   "chairs": [
     { "account_id": 4, "name": "Alex Chair", "email": "alex@lhs.edu", "hash": "f2be0f1a16e7d084" }
   ],
@@ -1245,14 +1270,16 @@ ordered by name. `404` for an unknown committee.
 
 #### 8.10.3 `PATCH /admin/committees/{committee_name}`
 
-Body: any subset of `committee_name`, `committee_type`, `topic` (`null` clears the two
-optional ones). Response `200`: the detail shape after the change.
+Body: any subset of `committee_name`, `committee_type`, `topic`, `double_delegation` (`null`
+clears the two optional text fields; `false` turns double delegation off). Response `200`: the
+detail shape after the change.
 
 - `409` when renaming to a taken name, `400` blank, `422` over-long.
 - **Renaming repoints every child in one transaction**: the delegates in it, its chairs, and
   any announcement scoped to it (`broadcasts.committee_name`). Nothing in the schema cascades
   on update, so the order is: insert the new row, update the three child tables, delete the
-  old row. A failure anywhere leaves the old name intact.
+  old row. A failure anywhere leaves the old name intact. The new row carries
+  `double_delegation` across, so a rename never silently resets the setting.
 
 #### 8.10.4 `POST /admin/committees/{committee_name}/chairs`
 

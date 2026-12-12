@@ -19,6 +19,13 @@
       <label class="field-label" for="new-committee-topic">Topic (optional)</label>
       <input id="new-committee-topic" v-model="newCommittee.topic" class="text-input" type="text" placeholder="e.g. Nuclear disarmament" />
     </div>
+    <div class="field-pair field-pair-wide">
+      <span class="field-label">Delegation</span>
+      <label class="checkbox-label" for="new-committee-double">
+        <input id="new-committee-double" v-model="newCommittee.double_delegation" type="checkbox" />
+        <span>Double delegation — each sign-in represents two delegates</span>
+      </label>
+    </div>
   </div>
   <div class="row-actions">
     <button class="btn-refresh" :disabled="creatingCommittee" @click="createCommittee">
@@ -63,6 +70,16 @@
     <div class="field-pair">
       <label class="field-label" for="edit-committee-topic">Topic</label>
       <input id="edit-committee-topic" v-model="committeeDraft.topic" class="text-input" type="text" />
+    </div>
+    <div class="field-pair field-pair-wide">
+      <span class="field-label">Delegation</span>
+      <label class="checkbox-label" for="edit-committee-double">
+        <input id="edit-committee-double" v-model="committeeDraft.double_delegation" type="checkbox" />
+        <span>
+          Double delegation — each sign-in represents two delegates. The delegate counts on
+          Diagnostics, the chair dashboard and advisor rosters double when this is ticked.
+        </span>
+      </label>
     </div>
   </div>
 </div>
@@ -190,7 +207,7 @@ const selectedCommittee = ref('')
 const committeeDetail = ref(null)
 const committeeDraft = ref(null)
 const chairDrafts = ref([])
-const newCommittee = ref({ committee_name: '', committee_type: '', topic: '' })
+const newCommittee = ref({ committee_name: '', committee_type: '', topic: '', double_delegation: false })
 const creatingCommittee = ref(false)
 const savingCommittee = ref(false)
 const newChair = ref({ name: '', email: '' })
@@ -208,7 +225,8 @@ const applyCommitteeDetail = (detail) => {
   committeeDraft.value = {
     committee_name: detail.committee_name,
     committee_type: detail.committee_type || '',
-    topic: detail.topic || ''
+    topic: detail.topic || '',
+    double_delegation: Boolean(detail.double_delegation)
   }
   chairDrafts.value = (detail.chairs || []).map((chair) => ({ ...chair }))
 }
@@ -242,9 +260,15 @@ const createCommittee = async () => {
     const response = await apiClient.post('/admin/committees', {
       committee_name: name,
       committee_type: newCommittee.value.committee_type.trim() || null,
-      topic: newCommittee.value.topic.trim() || null
+      topic: newCommittee.value.topic.trim() || null,
+      double_delegation: newCommittee.value.double_delegation
     })
-    newCommittee.value = { committee_name: '', committee_type: '', topic: '' }
+    newCommittee.value = {
+      committee_name: '',
+      committee_type: '',
+      topic: '',
+      double_delegation: false
+    }
     await loadCommitteeNames()
     selectedCommittee.value = response.data.committee_name
     applyCommitteeDetail(response.data)
@@ -261,7 +285,8 @@ const committeeDirty = computed(() => {
   return (
     committeeDraft.value.committee_name.trim() !== committeeDetail.value.committee_name ||
     (committeeDraft.value.committee_type || '') !== (committeeDetail.value.committee_type || '') ||
-    (committeeDraft.value.topic || '') !== (committeeDetail.value.topic || '')
+    (committeeDraft.value.topic || '') !== (committeeDetail.value.topic || '') ||
+    Boolean(committeeDraft.value.double_delegation) !== Boolean(committeeDetail.value.double_delegation)
   )
 })
 
@@ -276,6 +301,9 @@ const saveCommittee = async () => {
   }
   if ((committeeDraft.value.topic || '') !== (committeeDetail.value.topic || '')) {
     changes.topic = committeeDraft.value.topic.trim() || null
+  }
+  if (Boolean(committeeDraft.value.double_delegation) !== Boolean(committeeDetail.value.double_delegation)) {
+    changes.double_delegation = Boolean(committeeDraft.value.double_delegation)
   }
 
   savingCommittee.value = true

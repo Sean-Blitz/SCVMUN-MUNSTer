@@ -347,6 +347,28 @@
   font-weight: bold;
 }
 
+/* Explains why a committee's count is twice the number of rows in its roster. */
+.admin-dashboard .count-note {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #5b6b7d;
+}
+
+.admin-dashboard .double-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 /* STORAGE BAR */
 .admin-dashboard .storage-info {
   display: flex;
@@ -827,6 +849,35 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+/* A setting that applies to the whole row rather than one column: the double-delegation
+   checkbox spans the form's auto-fit grid. */
+.admin-dashboard .field-pair-wide {
+  grid-column: 1 / -1;
+}
+
+.admin-dashboard .checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid #e8c604;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #00007e;
+  font-size: 0.98rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.admin-dashboard .checkbox-label input[type='checkbox'] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: #009ddb;
+  cursor: pointer;
 }
 
 .admin-dashboard .school-list {

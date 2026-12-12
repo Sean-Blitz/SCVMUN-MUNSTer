@@ -27,13 +27,20 @@
       <span>Total Delegates</span>
       <strong>{{ totalDelegates }}</strong>
     </div>
+    <p v-if="hasDoubleDelegation" class="count-note">
+      Double-delegation committees are counted per person: each sign-in represents two
+      delegates.
+    </p>
     <div class="committee-list">
       <div
         v-for="item in committeeCounts"
         :key="item.committee"
         class="committee-item"
       >
-        <span class="committee-name">{{ item.committee }}</span>
+        <span class="committee-name">
+          {{ item.committee }}
+          <span v-if="item.doubleDelegation" class="double-badge">Double</span>
+        </span>
         <span class="committee-count">{{ item.count }} delegates</span>
       </div>
     </div>
@@ -163,6 +170,12 @@ const DOWNTIME_DISPLAY_LIMIT = 10
 
 const visibleDowntimeEvents = computed(() =>
   downtimeEvents.value.slice(0, DOWNTIME_DISPLAY_LIMIT)
+)
+
+// The API already reports counts of people, doubling double-delegation committees. This
+// only decides whether the explanatory note is shown.
+const hasDoubleDelegation = computed(() =>
+  committeeCounts.value.some((entry) => entry.doubleDelegation)
 )
 
 const hiddenDowntimeCount = computed(() =>
