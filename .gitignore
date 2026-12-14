@@ -255,3 +255,5 @@ WAIVERS_PLAN.md
 
 # If SCVMUN_BACKUP_DIR points inside the repository instead of /var/backups.
 /backups/
+SECURITY_AUDIT_AND_REMEDIATION_PLAN.md
+TRAFFIC_TRACKING_PLAN.md

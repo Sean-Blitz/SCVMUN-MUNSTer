@@ -324,6 +324,9 @@ class WaiverForm(Base):
     # 'delegate' | 'advisor' | 'both' - assignment is by role only.
     audience: Mapped[str] = mapped_column(String(20), nullable=False, default="delegate")
     questions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    # Ordered signature slots: [{"id": "sig_...", "label": "Parent signature"}]. A form with
+    # no slots (rows created before this feature) reads as one label, "Signature".
+    signature_slots: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     versions: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     # A date, not a timestamp: "due 2026-12-05" means the same thing in every timezone.
@@ -363,6 +366,9 @@ class WaiverSignature(Base):
     answers: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     form_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     signature_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    # [{"id": "sig_...", "label": "Parent signature", "name": "Dana Rivera"}], in form order.
+    # Empty on rows signed before this feature; the reading code falls back to signature_name.
+    signatures: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     signed_at: Mapped[datetime] = mapped_column(nullable=False)
     amended_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
     amendments: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)

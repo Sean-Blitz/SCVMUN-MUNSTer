@@ -520,6 +520,17 @@ class WaiverQuestion(BaseModel):
     required: bool
 
 
+class WaiverSignatureSlot(BaseModel):
+    id: str
+    label: str
+
+
+class WaiverSignatureValue(BaseModel):
+    id: str
+    label: str
+    name: str
+
+
 class WaiverVersion(BaseModel):
     """One snapshot of a form, for the admin's version switcher and the signed view.
 
@@ -533,6 +544,7 @@ class WaiverVersion(BaseModel):
     title: str = ""
     description: str = ""
     agreement: str = ""
+    signatures: list[WaiverSignatureSlot] = []
     questions: list[WaiverQuestion] = []
     isCurrent: bool = False
 
@@ -559,6 +571,7 @@ class WaiverFormView(BaseModel):
     title: str
     description: str
     agreement: str = ""  # shown above the signature
+    signatures: list[WaiverSignatureSlot] = []
     version: int
     dueAt: str | None = None
     overdue: bool = False
@@ -570,6 +583,7 @@ class WaiverSignatureView(BaseModel):
     id: int
     formId: int
     signatureName: str
+    signatures: list[WaiverSignatureValue] = []
     signedAt: str
     amendedAt: str | None = None
     formVersion: int
@@ -592,6 +606,7 @@ class WaiverFormSummary(BaseModel):
     version: int
     questionCount: int
     signatureCount: int
+    signatures: list[WaiverSignatureSlot] = []
     overdue: bool = False
 
 
@@ -613,6 +628,7 @@ class WaiverSignatureRow(BaseModel):
     role: str
     person: str
     signatureName: str
+    signatures: list[WaiverSignatureValue] = []
     signedAt: str
     amendedAt: str | None = None
     formVersion: int

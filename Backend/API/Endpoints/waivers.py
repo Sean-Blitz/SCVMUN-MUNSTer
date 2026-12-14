@@ -147,6 +147,7 @@ def sign_waiver(
             user.id,
             user.role,
             signature_name=payload.signatureName,
+            signatures=payload.signatures,
             answers=payload.answers,
             actor=core.audit.actor(user),
         )

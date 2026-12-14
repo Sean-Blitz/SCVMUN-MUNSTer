@@ -46,6 +46,8 @@ from schemas.response_models import (
     WaiverQuestion,
     WaiverSignatureDetail,
     WaiverSignatureRow,
+    WaiverSignatureSlot,
+    WaiverSignatureValue,
     WaiverSignatureView,
     WaiverSignResponse,
     WaiverVersion,
@@ -54,6 +56,8 @@ from schemas.response_models import (
 AUDIENCES = ("delegate", "advisor", "both")
 QUESTION_TYPES = ("short", "long")
 MAX_QUESTIONS = 30
+MAX_SIGNATURES = 10
+SIGNATURE_DEFAULT = [{"id": "signature", "label": "Signature"}]
 SHORT_MAX = 2000
 LONG_MAX = 20000
 MAX_AMENDMENTS = 10
@@ -97,6 +101,61 @@ def _question_payload(questions) -> list[dict]:
     ]
 
 
+def _signature_slots(value) -> list[dict]:
+    """Stored slots, or the original single line for forms created before multiple signatures."""
+    rows = value.get("signatures") if isinstance(value, dict) else getattr(value, "signature_slots", None)
+    if not rows:
+        return list(SIGNATURE_DEFAULT)
+    return [{"id": str(row.get("id")), "label": str(row.get("label"))} for row in rows]
+
+
+def _clean_signature_slots(items) -> list[dict]:
+    """Validate signature lines; ids are kept on edit and minted when missing."""
+    if not items:
+        return list(SIGNATURE_DEFAULT)
+    if len(items) > MAX_SIGNATURES:
+        raise WaiverQuestionInvalid(f"A form can hold at most {MAX_SIGNATURES} signatures.")
+    cleaned: list[dict] = []
+    seen: set[str] = set()
+    for index, item in enumerate(items, start=1):
+        label = (item.label or "").strip()
+        if not label:
+            raise WaiverQuestionInvalid(f"Signature {index} has no label.")
+        if len(label) > 120:
+            raise WaiverQuestionInvalid(f"Signature {index}'s label is too long.")
+        slot_id = (item.id or "").strip() or f"sig_{secrets.token_hex(4)}"
+        if slot_id in seen:
+            raise WaiverQuestionInvalid(f"Signature ids must be unique; {slot_id!r} repeats.")
+        seen.add(slot_id)
+        cleaned.append({"id": slot_id, "label": label})
+    return cleaned
+
+
+def _slot_models(slots) -> list[WaiverSignatureSlot]:
+    return [WaiverSignatureSlot(**row) for row in _signature_slots({"signatures": slots})]
+
+
+def _signature_values(signature, slots) -> list[WaiverSignatureValue]:
+    """The typed names for each slot, with labels as they were when signed."""
+    stored = signature.signatures or []
+    if stored:
+        return [
+            WaiverSignatureValue(
+                id=str(row.get("id")),
+                label=str(row.get("label", "Signature")),
+                name=str(row.get("name", "")),
+            )
+            for row in stored
+        ]
+    # Older single-signature rows: attach the existing name to the first current slot.
+    first = _signature_slots({"signatures": slots})[0]
+    return [
+        WaiverSignatureValue(
+            id=first["id"], label=first["label"], name=signature.signature_name
+        )
+    ]
+
+
 def _questions_out(questions) -> list[WaiverQuestion]:
     return [WaiverQuestion(**_question_payload([item])[0]) for item in (questions or [])]
 
@@ -110,6 +169,7 @@ def _versions_out(form: WaiverForm) -> list[WaiverVersion]:
             title=str(item.get("title", "")),
             description=str(item.get("description", "")),
             agreement=str(item.get("agreement", "")),
+            signatures=_slot_models(item.get("signatures") or SIGNATURE_DEFAULT),
             questions=_questions_out(item.get("questions")),
             isCurrent=int(item.get("version", 1)) == form.version,
         )
@@ -117,13 +177,13 @@ def _versions_out(form: WaiverForm) -> list[WaiverVersion]:
     ]
 
 
-def _content(value) -> list:
+def _content(value, slots=None) -> list:
     """Everything a signer reads, so any change to it is a new version.
 
-    Title, description and the agreement wording count: a signer could reasonably say they
-    agreed to the text they were shown. `due_at` is deliberately absent - moving a deadline
-    does not change what anyone consented to, and treating it as a version would make every
-    extension look like a content change.
+    Title, description, the agreement wording and the signature labels count: a signer could
+    reasonably say they agreed to the text they were shown. `due_at` is deliberately absent -
+    moving a deadline does not change what anyone consented to, and treating it as a version
+    would make every extension look like a content change.
     """
     # The form row holds dicts (JSONB); the request model holds objects. One shape for both.
     questions = []
@@ -133,12 +193,14 @@ def _content(value) -> list:
         else:
             questions.append([item.id, item.type, bool(item.required), item.label])
 
+    slot_rows = slots if slots is not None else _signature_slots(value)
     return [
         (value.title or "").strip(),
         value.description or "",
         value.agreement or "",
         value.audience,
         questions,
+        [[row["id"], row["label"]] for row in _signature_slots({"signatures": slot_rows})],
     ]
 
 
@@ -211,11 +273,12 @@ def _form_or_404(db: Session, form_id: int) -> WaiverForm:
     return form
 
 
-def _signature_view(signature: WaiverSignature) -> WaiverSignatureView:
+def _signature_view(signature: WaiverSignature, slots=None) -> WaiverSignatureView:
     return WaiverSignatureView(
         id=signature.id,
         formId=signature.form_id,
         signatureName=signature.signature_name,
+        signatures=_signature_values(signature, slots or []),
         signedAt=_iso(signature.signed_at),
         amendedAt=_iso(signature.amended_at) if signature.amended_at else None,
         formVersion=signature.form_version,
@@ -234,6 +297,7 @@ def _summary(form: WaiverForm, signature_count: int) -> WaiverFormSummary:
         version=form.version,
         questionCount=len(form.questions or []),
         signatureCount=signature_count,
+        signatures=_slot_models(form.signature_slots),
         overdue=_is_overdue(form.due_at),
     )
 
@@ -286,6 +350,7 @@ def get_form_for_signing(db: Session, form_id: int, role: str) -> WaiverFormView
         title=form.title,
         description=form.description,
         agreement=form.agreement or "",
+        signatures=_slot_models(form.signature_slots),
         version=form.version,
         dueAt=_date_text(form.due_at),
         overdue=_is_overdue(form.due_at),
@@ -303,7 +368,8 @@ def get_my_signature(db: Session, form_id: int, account_id: int) -> WaiverSignat
     ).first()
     if signature is None:
         raise WaiverSignatureNotFound()
-    return _signature_view(signature)
+    form = db.get(WaiverForm, form_id)
+    return _signature_view(signature, form.signature_slots if form else None)
 
 
 def sign_waiver(
@@ -312,7 +378,8 @@ def sign_waiver(
     account_id: int,
     role: str,
     *,
-    signature_name: str,
+    signature_name: str = "",
+    signatures: dict | None = None,
     answers: dict,
     actor: str,
 ) -> WaiverSignResponse:
@@ -321,11 +388,29 @@ def sign_waiver(
     if not form.active or not _matches_audience(form.audience, role):
         raise WaiverNotFound()
 
-    name = (signature_name or "").strip()
-    if not name:
-        raise WaiverAnswerInvalid("A signature name is required.")
-    if len(name) > 120:
-        raise WaiverAnswerInvalid("That signature name is too long.")
+    slots = _signature_slots(form)
+    supplied = {str(key): str(value) for key, value in (signatures or {}).items()}
+    if supplied:
+        unknown = sorted(set(supplied) - {row["id"] for row in slots})
+        if unknown:
+            raise WaiverAnswerInvalid(f"Unknown signature id: {', '.join(unknown)}.")
+    else:
+        # Legacy single-signature client: its name fills the only slot.
+        supplied = {slots[0]["id"]: signature_name or ""}
+
+    signatures_value: list[dict] = []
+    missing_signatures: list[str] = []
+    for slot in slots:
+        name = (supplied.get(slot["id"]) or "").strip()
+        if not name:
+            missing_signatures.append(slot["label"])
+            continue
+        if len(name) > 120:
+            raise WaiverAnswerInvalid(f"“{slot['label']}” is longer than 120 characters.")
+        signatures_value.append({"id": slot["id"], "label": slot["label"], "name": name})
+    if missing_signatures:
+        raise WaiverAnswerInvalid(f"Signature required: {', '.join(missing_signatures)}.")
+    name = signatures_value[0]["name"]
 
     cleaned = _clean_answers(form.questions, answers)
 
@@ -347,6 +432,7 @@ def sign_waiver(
             # signer never saw.
             form_version=form.version,
             signature_name=name,
+            signatures=signatures_value,
             signed_at=now,
             amendments=[],
         )
@@ -358,11 +444,13 @@ def sign_waiver(
                 "answers": dict(existing.answers or {}),
                 "formVersion": existing.form_version,
                 "signatureName": existing.signature_name,
+                "signatures": list(existing.signatures or []),
                 "signedAt": _iso(existing.signed_at),
             }
         )
         existing.answers = cleaned
         existing.signature_name = name
+        existing.signatures = signatures_value
         existing.form_version = form.version
         existing.amended_at = now
         # Enough for a validity audit without unbounded growth.
@@ -425,6 +513,7 @@ def get_form_detail(db: Session, form_id: int) -> WaiverFormDetail:
 
 def create_form(db: Session, payload: WaiverFormInput, *, actor: str) -> WaiverFormDetail:
     questions = _clean_questions(payload.questions)
+    signature_slots = _clean_signature_slots(payload.signatures)
     now = utcnow()
     form = WaiverForm(
         title=payload.title.strip(),
@@ -432,6 +521,7 @@ def create_form(db: Session, payload: WaiverFormInput, *, actor: str) -> WaiverF
         agreement=payload.agreement or "",
         audience=payload.audience,
         questions=questions,
+        signature_slots=signature_slots,
         version=1,
         versions=[
             {
@@ -442,6 +532,7 @@ def create_form(db: Session, payload: WaiverFormInput, *, actor: str) -> WaiverF
                 "description": payload.description or "",
                 "agreement": payload.agreement or "",
                 "audience": payload.audience,
+                "signatures": signature_slots,
                 "questions": questions,
             }
         ],
@@ -463,7 +554,13 @@ def update_form(
 ) -> WaiverFormDetail:
     form = _form_or_404(db, form_id)
     questions = _clean_questions(payload.questions)
-    changed = _content(form) != _content(payload)
+    # Omitted signatures on an update keep the form's existing lines.
+    signature_slots = (
+        _clean_signature_slots(payload.signatures)
+        if payload.signatures
+        else _signature_slots(form)
+    )
+    changed = _content(form) != _content(payload, signature_slots)
 
     if changed:
         count = _signature_count(db, form_id)
@@ -476,6 +573,7 @@ def update_form(
     if changed:
         form.version += 1
         form.questions = questions
+        form.signature_slots = signature_slots
         form.versions = [
             *(form.versions or []),
             {
@@ -486,6 +584,7 @@ def update_form(
                 "description": payload.description or "",
                 "agreement": payload.agreement or "",
                 "audience": payload.audience,
+                "signatures": signature_slots,
                 "questions": questions,
             },
         ]
@@ -494,6 +593,8 @@ def update_form(
     form.description = payload.description or ""
     form.agreement = payload.agreement or ""
     form.audience = payload.audience
+    if payload.signatures:
+        form.signature_slots = signature_slots
     form.due_at = payload.dueAt
     form.updated_at = now
     form.updated_by = actor
@@ -555,6 +656,7 @@ def list_signatures(
             WaiverSignature,
             WaiverForm.title,
             WaiverForm.due_at,
+            WaiverForm.signature_slots,
             Account.role,
             Account.name,
             Delegates.country,
@@ -576,7 +678,7 @@ def list_signatures(
         statement = statement.where(School.school_name == school)
 
     rows: list[WaiverSignatureRow] = []
-    for signature, title, due_at, role, name, country, committee, school_name in db.execute(
+    for signature, title, due_at, slots, role, name, country, committee, school_name in db.execute(
         statement
     ).all():
         label = f"{country} ({committee})" if country and committee else (name or "Unknown")
@@ -589,6 +691,23 @@ def list_signatures(
                 role=role,
                 person=label,
                 signatureName=signature.signature_name,
+                signatures=[
+                    WaiverSignatureValue(
+                        id=str(row.get("id")),
+                        label=str(row.get("label", "Signature")),
+                        name=str(row.get("name", "")),
+                    )
+                    for row in (
+                        signature.signatures
+                        or [
+                            {
+                                "id": _signature_slots({"signatures": slots})[0]["id"],
+                                "label": _signature_slots({"signatures": slots})[0]["label"],
+                                "name": signature.signature_name,
+                            }
+                        ]
+                    )
+                ],
                 signedAt=_iso(signature.signed_at),
                 amendedAt=_iso(signature.amended_at) if signature.amended_at else None,
                 formVersion=signature.form_version,
@@ -605,7 +724,7 @@ def get_signature_detail(db: Session, signature_id: int) -> WaiverSignatureDetai
         raise WaiverSignatureNotFound()
     form = _form_or_404(db, signature.form_id)
     return WaiverSignatureDetail(
-        signature=_signature_view(signature),
+        signature=_signature_view(signature, form.signature_slots),
         form=_summary(form, _signature_count(db, form.id)),
         versions=_versions_out(form),
     )

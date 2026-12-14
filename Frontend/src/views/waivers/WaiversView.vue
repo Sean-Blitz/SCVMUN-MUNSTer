@@ -101,16 +101,20 @@
         </div>
 
         <div class="signature-block">
-          <label for="waiver-signature" class="field-label">Signature — type your full name</label>
-          <input
-            id="waiver-signature"
-            v-model="signatureName"
-            type="text"
-            class="field-input"
-            maxlength="120"
-            autocomplete="name"
-            placeholder="Full name"
-          />
+          <div v-for="slot in form.signatures" :key="slot.id" class="signature-row">
+            <label :for="`waiver-signature-${slot.id}`" class="field-label signature-label">
+              {{ slot.label }}
+            </label>
+            <input
+              :id="`waiver-signature-${slot.id}`"
+              v-model="signatureNames[slot.id]"
+              type="text"
+              class="field-input"
+              maxlength="120"
+              autocomplete="name"
+              placeholder="Full name"
+            />
+          </div>
           <span class="signature-hint">
             Your name, the time and the form version are recorded with your answers.
           </span>
@@ -132,8 +136,14 @@
         <div class="signed-banner">
           <strong>Signed {{ formatDate(signature.signedAt) }}</strong>
           <span v-if="signature.amendedAt"> · last amended {{ formatDate(signature.amendedAt) }}</span>
-          <span> as “{{ signature.signatureName }}”</span>
           <span> · v{{ signature.formVersion }}</span>
+        </div>
+
+        <div class="signature-block signed-signatures">
+          <div v-for="slot in signedSignatures" :key="slot.id" class="signature-row">
+            <span class="field-label signature-label">{{ slot.label }}</span>
+            <span class="signed-signature-name">{{ slot.name }}</span>
+          </div>
         </div>
 
         <div v-if="signedAgreement" class="agreement-block">
@@ -180,7 +190,7 @@ const mode = ref('list') // 'list' | 'fill' | 'view' | 'amend'
 const form = ref(null)
 const signature = ref(null)
 const answers = ref({})
-const signatureName = ref('')
+const signatureNames = ref({})
 const saving = ref(false)
 const errors = ref([])
 const errorSummary = ref(null)
@@ -209,6 +219,12 @@ const signedDescription = computed(
 const signedAgreement = computed(
   () => signedVersion.value?.agreement || form.value?.agreement || ''
 )
+
+const signedSignatures = computed(() => {
+  const stored = signature.value?.signatures || []
+  if (stored.length) return stored
+  return [{ id: 'signature', label: 'Signature', name: signature.value?.signatureName || '' }]
+})
 
 const formChangedSinceSigning = computed(
   () => signature.value && form.value && signature.value.formVersion !== form.value.version
@@ -242,7 +258,7 @@ async function openWaiver(waiver) {
       mode.value = 'view'
     } else {
       answers.value = {}
-      signatureName.value = ''
+      signatureNames.value = {}
       mode.value = 'fill'
     }
   } catch (error) {
@@ -252,7 +268,12 @@ async function openWaiver(waiver) {
 
 function startAmend() {
   answers.value = { ...(signature.value?.answers || {}) }
-  signatureName.value = signature.value?.signatureName || ''
+  signatureNames.value = Object.fromEntries(
+    (signature.value?.signatures || []).map((slot) => [slot.id, slot.name])
+  )
+  if (!Object.keys(signatureNames.value).length && form.value?.signatures?.length) {
+    signatureNames.value = { [form.value.signatures[0].id]: signature.value?.signatureName || '' }
+  }
   errors.value = []
   mode.value = 'amend'
 }
@@ -270,7 +291,10 @@ function validate() {
     .filter((question) => question.required && !String(answers.value[question.id] || '').trim())
     .map((question) => question.label)
   const found = []
-  if (!signatureName.value.trim()) found.push('Signature name is required.')
+  const missingSignatures = (form.value.signatures || [])
+    .filter((slot) => !String(signatureNames.value[slot.id] || '').trim())
+    .map((slot) => slot.label)
+  if (missingSignatures.length) found.push(`Signature required: ${missingSignatures.join(', ')}.`)
   if (missing.length) found.push(`Answer: ${missing.join(', ')}.`)
   errors.value = found
   if (found.length) {
@@ -288,7 +312,13 @@ async function submit() {
   try {
     const result = (
       await apiClient.post(`/waivers/${form.value.id}/sign`, {
-        signatureName: signatureName.value.trim(),
+        signatureName: String(signatureNames.value[form.value.signatures[0]?.id] || '').trim(),
+        signatures: Object.fromEntries(
+          (form.value.signatures || []).map((slot) => [
+            slot.id,
+            String(signatureNames.value[slot.id] || '').trim()
+          ])
+        ),
         answers: { ...answers.value }
       })
     ).data
@@ -598,8 +628,40 @@ onMounted(load)
 .signature-block {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 12px;
   margin-top: 24px;
+}
+
+/* Each label sits to the left of its signature line; phones stack them. */
+.signature-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.signature-label {
+  flex: 0 0 30%;
+  min-width: 0;
+}
+
+.signed-signature-name {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #d8dee8);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .signature-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .signature-label {
+    flex-basis: auto;
+  }
 }
 
 .field-label {

@@ -97,8 +97,13 @@
               <span class="role-chip" :class="row.role">{{ row.role }}</span>
             </span>
             <span class="sig-form">{{ row.formTitle }}</span>
-            <span class="sig-name">
-              signed as <strong>{{ row.signatureName }}</strong>
+            <span
+              v-for="sig in rowSignatures(row)"
+              :key="sig.id"
+              class="sig-name"
+            >
+              <span class="sig-label">{{ sig.label }}</span>
+              <strong>{{ sig.name }}</strong>
             </span>
             <span class="sig-meta">
               {{ formatDate(row.signedAt) }}
@@ -157,6 +162,41 @@
           </div>
 
           <div class="questions-head">
+            <span class="field-label">Signatures</span>
+            <button
+              class="btn-mini"
+              :disabled="draft.signatures.length >= 10"
+              @click="addSignature"
+            >
+              + Add signature
+            </button>
+          </div>
+          <p class="section-desc">
+            Each line is typed by the signer. Its label appears to the left of the signature.
+          </p>
+          <div
+            v-for="(signature, index) in draft.signatures"
+            :key="signature.id"
+            class="question-row"
+          >
+            <input
+              v-model="signature.label"
+              class="text-input q-label"
+              type="text"
+              maxlength="120"
+              placeholder="Signature label (e.g. Parent signature)"
+            />
+            <button
+              class="btn-mini btn-danger-mini"
+              :disabled="draft.signatures.length === 1"
+              :title="draft.signatures.length === 1 ? 'A form needs at least one signature' : 'Remove this signature'"
+              @click="removeSignatureSlot(index)"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="questions-head">
             <span class="field-label">Questions</span>
             <button class="btn-mini" @click="addQuestion">+ Add question</button>
           </div>
@@ -208,8 +248,7 @@
           <div>
             <h2>{{ detail.signature.person }}</h2>
             <span class="sheet-sub">
-              {{ detail.signature.school }} · {{ detail.form.title }} ·
-              signed as “{{ detail.signature.signatureName }}”
+              {{ detail.signature.school }} · {{ detail.form.title }}
             </span>
           </div>
           <button class="btn-close" @click="closeDetail">✕</button>
@@ -252,6 +291,17 @@
             {{ versionLabel(detail.signature.formVersion) }}.
           </div>
 
+          <div class="detail-signatures">
+            <div
+              v-for="sig in detail.signature.signatures"
+              :key="sig.id"
+              class="detail-signature"
+            >
+              <span class="sig-label">{{ sig.label }}</span>
+              <strong>{{ sig.name }}</strong>
+            </div>
+          </div>
+
           <div class="answers">
             <div v-for="question in selectedQuestions" :key="question.id" class="answer-row">
               <span class="answer-label">{{ question.label }}</span>
@@ -280,6 +330,11 @@ import { useToastStore } from '@/stores/toast'
 
 const audienceLabel = (audience) =>
   ({ delegate: 'Delegates', advisor: 'Advisors', both: 'Delegates & advisors' }[audience] || audience)
+
+const rowSignatures = (row) =>
+  row.signatures?.length
+    ? row.signatures
+    : [{ id: 'signature', label: 'Signature', name: row.signatureName }]
 
 // The server's own message ("3 people have already signed…") is the useful one.
 const apiMessage = (error, fallback) => error?.response?.data?.message || fallback
@@ -336,7 +391,13 @@ const filteredSignatures = computed(() => {
   return signatures.value.filter((row) => {
     if (formFilter.value && row.formId !== Number(formFilter.value)) return false
     if (!term) return true
-    return [row.school, row.person, row.signatureName, row.formTitle]
+    return [
+      row.school,
+      row.person,
+      row.formTitle,
+      ...(row.signatures || []).flatMap((sig) => [sig.label, sig.name]),
+      row.signatureName
+    ]
       .join(' ')
       .toLowerCase()
       .includes(term)
@@ -355,6 +416,7 @@ const contentKey = (meta, questions) =>
     meta.description,
     meta.agreement,
     meta.audience,
+    (meta.signatures || []).map((sig) => [sig.id, sig.label]),
     (questions || []).map((q) => [q.id, q.label, q.type, q.required])
   ])
 
@@ -391,6 +453,18 @@ const changeSummary = computed(() => {
     if (meta.description !== draft.value.description) changes.push('Description changed')
     if ((meta.agreement || '') !== (draft.value.agreement || '')) changes.push('Agreement wording changed')
     if (meta.audience !== draft.value.audience) changes.push('Audience changed')
+    const beforeSlots = new Map((meta.signatures || []).map((sig) => [sig.id, sig]))
+    for (const signature of draft.value.signatures || []) {
+      const old = beforeSlots.get(signature.id)
+      if (!old) changes.push(`Signature line added: “${signature.label}”`)
+      else if (old.label !== signature.label)
+        changes.push(`Signature line renamed to “${signature.label}”`)
+    }
+    const afterSlotIds = new Set((draft.value.signatures || []).map((sig) => sig.id))
+    for (const old of meta.signatures || []) {
+      if (!afterSlotIds.has(old.id))
+        changes.push(`Signature line removed: “${old.label}” — its names stay on existing signatures`)
+    }
   }
   return changes.length ? changes : ['No change detected']
 })
@@ -407,6 +481,7 @@ function createForm() {
     audience: 'delegate',
     dueAt: '',
     questions: [newQuestion()],
+    signatures: [newSignature()],
     signatureCount: 0
   }
 }
@@ -419,7 +494,8 @@ async function editForm(id) {
     title: form.title,
     description: form.description,
     agreement: form.agreement || '',
-    audience: form.audience
+    audience: form.audience,
+    signatures: JSON.parse(JSON.stringify(form.signatures || []))
   }
   draft.value = {
     isNew: false,
@@ -430,9 +506,26 @@ async function editForm(id) {
     audience: form.audience,
     dueAt: form.dueAt || '',
     questions: JSON.parse(JSON.stringify(form.questions)),
+    signatures: JSON.parse(JSON.stringify(form.signatures || [])),
     signatureCount: form.signatureCount,
     version: form.version
   }
+}
+
+function newSignature() {
+  return {
+    id: `sig_${Math.random().toString(36).slice(2, 8)}`,
+    label: 'Signature'
+  }
+}
+
+function addSignature() {
+  draft.value.signatures.push(newSignature())
+}
+
+function removeSignatureSlot(index) {
+  if (draft.value.signatures.length <= 1) return
+  draft.value.signatures.splice(index, 1)
 }
 
 function newQuestion() {
@@ -472,6 +565,13 @@ async function save() {
   }
   if (draft.value.questions.some((question) => !question.label.trim())) {
     editorError.value = 'Every question needs text.'
+    return
+  }
+  if (
+    !draft.value.signatures.length ||
+    draft.value.signatures.some((signature) => !signature.label.trim())
+  ) {
+    editorError.value = 'Every signature line needs a label.'
     return
   }
   saving.value = true
@@ -806,6 +906,27 @@ onMounted(load)
 }
 
 .sig-form,
+.sig-label {
+  margin-right: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.detail-signatures {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.detail-signature {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .sig-name {
   font-size: 0.8rem;
   color: var(--muted);

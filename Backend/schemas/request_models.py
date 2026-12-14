@@ -376,6 +376,13 @@ class WaiverQuestionInput(BaseModel):
     required: bool = False
 
 
+class WaiverSignatureSlotInput(BaseModel):
+    """One signature line. `id` is kept on edit so stored names stay attached to their line."""
+
+    id: Annotated[str | None, Field(max_length=40)] = None
+    label: Annotated[str, Field(min_length=1, max_length=120)]
+
+
 class WaiverFormInput(BaseModel):
     title: Annotated[str, Field(min_length=1, max_length=120)]
     description: Annotated[str, Field(max_length=1000)] = ""
@@ -383,6 +390,8 @@ class WaiverFormInput(BaseModel):
     audience: Annotated[str, Field(pattern="^(delegate|advisor|both)$")] = "delegate"
     dueAt: date | None = None
     questions: Annotated[list[WaiverQuestionInput], Field(min_length=1, max_length=30)]
+    # Omitted means "one signature labelled Signature" on create, and "keep existing" on update.
+    signatures: Annotated[list[WaiverSignatureSlotInput], Field(max_length=10)] = []
 
 
 class WaiverFormUpdate(WaiverFormInput):
@@ -392,7 +401,10 @@ class WaiverFormUpdate(WaiverFormInput):
 
 
 class WaiverSignRequest(BaseModel):
-    signatureName: Annotated[str, Field(min_length=1, max_length=120)]
+    # `signatureName` is the single-signature shorthand kept for older clients; `signatures`
+    # maps each form signature slot id to the typed name.
+    signatureName: Annotated[str, Field(max_length=120)] = ""
+    signatures: dict[str, str] = {}
     answers: dict[str, str] = {}
 
 

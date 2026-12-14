@@ -587,3 +587,115 @@ def test_signing_and_amending_reach_the_business_log(db, delegate):
     written = core.audit.read("business")[len(before):]
     assert "waiver.signed" in written
     assert "waiver.amended" in written
+
+
+# ----------------------------------------------------------------- multi-signature forms
+
+
+def test_signature_slots_default_to_one_signature_line(db):
+    form = _create(db)
+
+    assert [s.label for s in form.signatures] == ["Signature"]
+
+
+def test_a_form_can_have_multiple_labelled_signatures(db, delegate):
+    form = waivers.create_form(
+        db,
+        WaiverFormInput(
+            title="Permission slip",
+            description="",
+            audience="delegate",
+            signatures=[
+                {"label": "Parent signature"},
+                {"label": "Student signature"},
+            ],
+            questions=QUESTIONS,
+        ),
+        actor="admin:1",
+    )
+    slots = {slot.label: slot.id for slot in form.signatures}
+
+    result = waivers.sign_waiver(
+        db,
+        form.id,
+        delegate.account_id,
+        "delegate",
+        signatures={
+            slots["Parent signature"]: "Dana Rivera",
+            slots["Student signature"]: "Alex Rivera",
+        },
+        answers=_full_answers(form),
+        actor="delegate:1",
+    )
+
+    assert result.resubmitted is False
+    stored = waivers.get_my_signature(db, form.id, delegate.account_id)
+    assert [(s.label, s.name) for s in stored.signatures] == [
+        ("Parent signature", "Dana Rivera"),
+        ("Student signature", "Alex Rivera"),
+    ]
+    assert stored.signatureName == "Dana Rivera"
+
+
+def test_every_signature_line_is_required(db, delegate):
+    form = waivers.create_form(
+        db,
+        WaiverFormInput(
+            title="Permission slip",
+            description="",
+            audience="delegate",
+            signatures=[{"label": "Parent signature"}, {"label": "Student signature"}],
+            questions=QUESTIONS,
+        ),
+        actor="admin:1",
+    )
+
+    with pytest.raises(WaiverAnswerInvalid, match="Student signature"):
+        waivers.sign_waiver(
+            db,
+            form.id,
+            delegate.account_id,
+            "delegate",
+            signatures={form.signatures[0].id: "Dana Rivera"},
+            answers=_full_answers(form),
+            actor="delegate:1",
+        )
+
+
+def test_changing_signature_labels_creates_a_version_and_needs_the_count(db, delegate):
+    form = waivers.create_form(
+        db,
+        WaiverFormInput(
+            title="Permission slip",
+            description="",
+            audience="delegate",
+            signatures=[{"label": "Parent signature"}],
+            questions=QUESTIONS,
+        ),
+        actor="admin:1",
+    )
+    _sign(db, form.id, delegate.account_id, answers=_full_answers(form))
+
+    def update(label, confirm=None):
+        return waivers.update_form(
+            db,
+            form.id,
+            WaiverFormUpdate(
+                title=form.title,
+                description="",
+                audience="delegate",
+                questions=QUESTIONS,
+                signatures=[{"id": form.signatures[0].id, "label": label}],
+                confirmSigned=confirm,
+            ),
+            actor="admin:1",
+        )
+
+    with pytest.raises(WaiverConfirmationMismatch):
+        update("Guardian signature")
+    updated = update("Guardian signature", confirm=1)
+    assert updated.version == 2
+    assert updated.signatures[0].label == "Guardian signature"
+    # The stored signature keeps the label it was signed under.
+    stored = waivers.get_my_signature(db, form.id, delegate.account_id)
+    assert stored.signatures[0].label == "Parent signature"

@@ -362,3 +362,57 @@ def test_the_advisor_roster_carries_the_waiver_counts(
     entry = client.get("/api/advisor/delegates", headers=advisor_headers).json()["delegates"][0]
 
     assert entry["waivers"] == {"signed": 1, "total": 1}
+
+
+# ----------------------------------------------------------------- multiple signatures
+
+
+def test_a_form_accepts_multiple_labelled_signatures(client, admin_headers, delegate_headers):
+    form = _form(
+        client,
+        admin_headers,
+        title="Permission slip",
+        signatures=[{"label": "Parent signature"}, {"label": "Student signature"}],
+    )
+    slots = {slot["label"]: slot["id"] for slot in form["signatures"]}
+
+    response = client.post(
+        f"/api/waivers/{form['id']}/sign",
+        json={
+            "signatures": {
+                slots["Parent signature"]: "Dana Rivera",
+                slots["Student signature"]: "Alex Rivera",
+            },
+            "answers": _answers(form),
+        },
+        headers=delegate_headers,
+    )
+
+    assert response.status_code == 200, response.text
+    stored = client.get(
+        f"/api/waivers/{form['id']}/signature", headers=delegate_headers
+    ).json()
+    assert [(row["label"], row["name"]) for row in stored["signatures"]] == [
+        ("Parent signature", "Dana Rivera"),
+        ("Student signature", "Alex Rivera"),
+    ]
+
+    listed = client.get("/api/admin/waivers/signatures", headers=admin_headers).json()
+    assert [(row["label"], row["name"]) for row in listed[0]["signatures"]] == [
+        ("Parent signature", "Dana Rivera"),
+        ("Student signature", "Alex Rivera"),
+    ]
+
+
+def test_an_old_form_still_signs_with_one_signature_name(client, admin_headers, delegate_headers):
+    form = _form(client, admin_headers)
+
+    assert form["signatures"] == [{"id": "signature", "label": "Signature"}]
+    assert _sign(client, form["id"], delegate_headers, answers=_answers(form)).status_code == 200
+    stored = client.get(
+        f"/api/waivers/{form['id']}/signature", headers=delegate_headers
+    ).json()
+    assert stored["signatureName"] == "Alex Rivera"
+    assert stored["signatures"] == [
+        {"id": "signature", "label": "Signature", "name": "Alex Rivera"}
+    ]
