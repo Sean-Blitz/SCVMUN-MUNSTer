@@ -221,7 +221,7 @@ def test_storage_is_reported_in_gib(db):
 
 
 def test_a_recorded_outage_reaches_the_stats(db):
-    """Outages are inferred from heartbeat gaps; the dashboard shows the last seven days.
+    """Outages are inferred from probe gaps; the dashboard shows the last seven days.
 
     The reason is unique to this test: ``downtime.log`` accumulates for the whole session
     (nothing truncates it between tests), so the assertions are scoped to this line.

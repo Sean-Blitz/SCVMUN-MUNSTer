@@ -85,8 +85,9 @@ It prints the admin access code; claim it with "First-Time Register" on the logi
 
 ## Docker Usage
 
-The whole platform runs as three containers — nginx serving the built SPA and terminating
-TLS, the FastAPI backend, and PostgreSQL:
+The whole platform runs as four containers — nginx serving the built SPA and terminating
+TLS, the FastAPI backend, PostgreSQL, and the availability monitor that records downtime
+when the published HTTP/HTTPS entrypoints stop reaching a healthy API and database:
 
 ```bash
 cp .env.example .env          # set POSTGRES_PASSWORD at minimum

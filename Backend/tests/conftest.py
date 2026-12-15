@@ -213,9 +213,8 @@ def client():
     """The FastAPI app behind Starlette's TestClient.
 
     Deliberately *not* used as a context manager: entering ``with TestClient(app)`` runs
-    the app's lifespan hook, which starts the heartbeat thread and writes to ``LOG_DIR``
-    for the duration of the suite. Tests that need startup behaviour can opt in
-    explicitly.
+    the app's lifespan hook. Tests that need startup behaviour can opt in explicitly; the
+    availability monitor is a separate process and is not started by the tests.
     """
     test_client = TestClient(app)
     try:

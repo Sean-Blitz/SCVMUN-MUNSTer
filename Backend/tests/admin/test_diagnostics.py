@@ -1,4 +1,4 @@
-"""API tests for the admin diagnostics and export routes (§8.1–§8.3).
+"""API tests for the admin diagnostics and export routes (§8.1–§8.2).
 
 These are the routes that answer "is the conference healthy, and what do I take away with
 me". Each has a non-obvious contract:
@@ -102,7 +102,7 @@ def test_storage_is_reported_in_gib(client, admin_headers):
 def test_no_recorded_outage_reads_as_full_uptime(
     client, admin_headers, monkeypatch, tmp_path
 ):
-    """An empty list is the "100% Uptime" state, including on a fresh install.
+    """An empty list is the "No downtime" state, including on a fresh install.
 
     ``LOG_DIR`` is redirected so this really is a fresh install: ``downtime.log`` accumulates
     for the whole session, and other tests legitimately record outages in it.
@@ -115,7 +115,7 @@ def test_no_recorded_outage_reads_as_full_uptime(
 
 
 def test_a_recorded_outage_reaches_the_dashboard(client, admin_headers):
-    """The monitor infers outages from heartbeat gaps; the dashboard reports the last week.
+    """The monitor infers outages from probe gaps; the dashboard reports the last week.
 
     The reason is unique to this test because ``downtime.log`` accumulates for the session.
     """

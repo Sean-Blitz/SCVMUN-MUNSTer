@@ -14,7 +14,7 @@ What it does, in order, explaining each step as it goes:
      asking you about each group and validating the answers.
   3. Puts a TLS certificate in `tls/`: either one you were issued (it assembles and
      verifies the chain) or a self-signed one for testing.
-  4. Builds and starts the three containers, waiting until each reports healthy.
+  4. Builds and starts the four containers, waiting until each reports healthy.
   5. Creates the database schema and the first admin, and prints the admin access code.
 
 It is safe to run twice. Existing values become the defaults, `.env` is backed up before
@@ -269,7 +269,8 @@ def render_env(values: "dict[str, str]") -> str:
         "# Image tag for both builds. A version or git sha makes rollbacks one-line.",
         f"SCVMUN_TAG={values.get('SCVMUN_TAG') or DEFAULTS['SCVMUN_TAG']}",
         "",
-        "# Host ports to publish. 80 redirects to 443, so both are needed for a public site.",
+        "# Host ports to publish. 80 redirects to 443, so both are needed for a public site;",
+        "# the availability monitor probes both published ports through /healthz.",
         f"WEB_PORT={values.get('WEB_PORT') or DEFAULTS['WEB_PORT']}",
         f"WEB_TLS_PORT={values.get('WEB_TLS_PORT') or DEFAULTS['WEB_TLS_PORT']}",
         "",
@@ -1120,11 +1121,12 @@ def step_containers(values: "dict[str, str]") -> None:
     headline(3, "Building and starting the containers")
 
     info(
-        "Three containers are created:\n"
+        "Four containers are created:\n"
         "\n"
-        "  db    PostgreSQL 18.6, holding the conference data (not reachable from outside)\n"
-        "  api   FastAPI, the application logic (not reachable from outside)\n"
-        "  web   nginx: serves the built frontend, terminates TLS, proxies /api to the api\n"
+        "  db       PostgreSQL 18.6, holding the conference data (not reachable from outside)\n"
+        "  api      FastAPI, the application logic (not reachable from outside)\n"
+        "  web      nginx: serves the built frontend, terminates TLS, proxies /api to the api\n"
+        "  monitor  probes the published HTTP/HTTPS ports and records downtime\n"
         "\n"
         "The first build compiles both images and takes a few minutes. Later runs reuse\n"
         "the cached layers, so they take seconds."
@@ -1147,7 +1149,7 @@ def step_containers(values: "dict[str, str]") -> None:
         state = run(["docker", "compose", "ps", "-a"])
         say((state.stdout or "") + (state.stderr or ""))
 
-        broken = [service for service in ("db", "api", "web")
+        broken = [service for service in ("db", "api", "web", "monitor")
                   if container_health(service) not in ("healthy", "running")]
         for service in broken:
             info(f"Recent logs from {service}:")
@@ -1171,10 +1173,10 @@ def step_containers(values: "dict[str, str]") -> None:
         die("Could not start the containers.", hint)
 
     if OPTIONS.dry_run:
-        info("[dry-run] would wait for db, api and web to report healthy")
+        info("[dry-run] would wait for db, api, web and monitor to report healthy")
         return
 
-    for service in ("db", "api", "web"):
+    for service in ("db", "api", "web", "monitor"):
         if not wait_for_health(service):
             say()
             info(f"Recent logs from {service}:")
@@ -1188,7 +1190,7 @@ def step_containers(values: "dict[str, str]") -> None:
             )
 
     say()
-    info("All three containers are healthy:")
+    info("All four containers are healthy:")
     status = run(["docker", "compose", "ps"])
     say((status.stdout or "") + (status.stderr or ""))
 
@@ -1295,6 +1297,7 @@ def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
     info("Everyday commands, from this directory:")
     bullet("docker compose ps                    what is running and how healthy it is")
     bullet("docker compose logs -f web           follow nginx (the place to look first)")
+    bullet("docker compose logs -f monitor       follow the availability monitor")
     bullet("docker compose restart web           reload configuration or a new certificate")
     bullet("docker compose down                  stop everything (data is kept)")
     say()
@@ -1303,7 +1306,7 @@ def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
     if values.get("ADMIN_API_KEY"):
         bullet("ADMIN_API_KEY                       CLI/integration login without Turnstile")
     bullet(f"{values.get('TLS_DIR') or DEFAULTS['TLS_DIR']}/  fullchain.pem and privkey.pem")
-    bullet("volume app-data                       uploaded papers, audit logs, heartbeat")
+    bullet("volume app-data                       uploaded papers, audit logs, availability logs")
     bullet("volume db-data                        the conference database")
     bullet("Both volumes survive `docker compose down`; only `down -v` deletes them.")
     say()

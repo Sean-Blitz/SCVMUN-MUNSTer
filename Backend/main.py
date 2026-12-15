@@ -24,7 +24,6 @@ from API.endpoints import api_router
 import core.admin_key
 import core.audit
 import core.captcha
-import core.monitor
 from crud.db import get_db
 
 API_PREFIX = "/api"
@@ -32,10 +31,11 @@ API_PREFIX = "/api"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Run the downtime monitor for exactly as long as the API is serving.
+    """Report startup configuration problems, then serve.
 
-    Started here rather than at import so tests do not spawn threads or write heartbeat
-    files, and stopped on shutdown so --reload does not leave one behind.
+    Availability monitoring is deliberately not started here: it runs in its own container
+    (the `monitor` compose service) so an API restart cannot be mistaken for site downtime
+    and an nginx/TLS outage is observed even while the API is healthy.
     """
     if not core.captcha.enabled():
         # Not fatal - development and the test suite run this way - but a deployment that
@@ -62,11 +62,7 @@ async def lifespan(app: FastAPI):
             hint="ADMIN_API_KEY can log in as admin and skip the human check",
         )
 
-    core.monitor.start()
-    try:
-        yield
-    finally:
-        core.monitor.stop()
+    yield
 
 
 app = FastAPI(

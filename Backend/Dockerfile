@@ -32,7 +32,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 FROM python:3.14-slim AS runtime
 
 # The app's own configuration. Everything that must survive a rebuild is under
-# /data: uploaded papers, both audit logs and the heartbeat files. Without these
+# /data: uploaded papers, both audit logs and the availability files. Without these
 # three variables the app falls back to paths inside the image, and a redeploy
 # silently discards the audit trail and every submitted paper.
 # App stores naive UTC time, so container's timezone is UTC.
@@ -78,9 +78,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 STOPSIGNAL SIGTERM
 
-# --workers 1 is deliberate, not a default left in place: the audit handlers, the
-# heartbeat thread and the module-level rubric state in core/controls.py are all
-# per-process. More workers would duplicate heartbeats and split the audit log.
+# --workers 1 is deliberate, not a default left in place: the audit handlers and the
+# module-level rubric state in core/controls.py are per-process. More workers would split
+# the audit log and the in-memory rubric state.
 # FORWARDED_ALLOW_IPS (above) is what makes request.client.host the real caller
 # behind the web container rather than the proxy's address.
 CMD ["uvicorn", "main:app", \

@@ -94,11 +94,12 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
 
     Storage is the filesystem the app runs on (`STORAGE_PATH`), as used/total GiB.
 
-    `downtimeEvents` comes from the heartbeat monitor (core.monitor): outages are inferred
-    from gaps between beats, because nothing can report an outage while it is down. The
-    times are pre-formatted display strings in UTC (the view re-formats them for the time
-    zone it is showing) and durations are display strings; an empty list is meaningful: it
-    renders the "100% Uptime" message, which is also what a fresh install shows.
+    `downtimeEvents` comes from the availability monitor (core.monitor): outages are
+    inferred from gaps between successful probes of the published HTTP and HTTPS
+    entrypoints, because nothing can report an outage while the host is down. The times
+    are pre-formatted display strings in UTC (the view re-formats them for the time zone it
+    is showing) and durations are display strings; an empty list is meaningful: it renders
+    the "No downtime" message, which is also what a fresh install shows.
 
     The delegate counts are counts of *people*: a committee with the `double_delegation`
     setting stores one row per pair sharing a sign-in, so each of its rows counts as two.

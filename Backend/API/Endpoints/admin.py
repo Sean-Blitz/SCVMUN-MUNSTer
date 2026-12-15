@@ -40,7 +40,7 @@ from schemas.response_models import (
     AdminDashboardStatsResponse, AwardsOverviewResponse, BroadcastEntry,
     BroadcastListResponse, CommitteeChairEntry, CommitteeDetailResponse,
     ConferenceChecklistResponse, DelegateRemovedResponse, HashEntry, HashListResponse,
-    BulkChecklistProgressResponse, PasswordResetResponse, PortHealth, SchoolChecklistResponse,
+    BulkChecklistProgressResponse, PasswordResetResponse, SchoolChecklistResponse,
     SchoolDelegateEntry,
     SchoolDetailResponse, RubricResponse, SchoolDeletedResponse, SchoolEntry, SchoolListResponse,
     TimelineListResponse,
@@ -49,7 +49,7 @@ from schemas.response_models import (
 
 router = APIRouter(prefix="/admin",tags=["admin"],dependencies=[Depends(require_roles("admin"))])
 
-# --- Dashboard, diagnostics & exports (§8.1 – §8.3) ---
+# --- Dashboard, diagnostics & exports (§8.1 – §8.2) ---
 # The data lives in core.domain.interface; these routes pick a media type and a name.
 
 
@@ -63,28 +63,13 @@ def get_dashboard_stats(
 
         Storage is the filesystem the app runs on (`STORAGE_PATH`), as used/total GiB.
 
-        `downtimeEvents` comes from the heartbeat monitor (core.monitor): outages are inferred
-        from gaps between beats, because nothing can report an outage while it is down. The
-        times and durations are pre-formatted display strings in UTC - the frontend renders
-        them verbatim - and an empty list is meaningful: it renders the "100% Uptime" message,
-        which is also what a fresh install with no heartbeat data shows."""
+        `downtimeEvents` comes from the availability monitor (core.monitor): outages are
+        inferred from gaps between successful reachability probes, because nothing can report
+        an outage while the host is down. The times and durations are pre-formatted display
+        strings in UTC - the frontend renders them verbatim - and an empty list is meaningful:
+        it renders the "No downtime" message, which is also what a fresh install with no probe
+        data shows."""
     return interface_domain.get_dashboard_stats(db)
-
-
-@router.get("/ports/health", response_model=list[PortHealth])
-def check_port_health(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-) -> list[PortHealth]:
-    """
-        Probe the configured service ports and report whether each is reachable.
-
-        `status` is exactly "healthy" or "unreachable" - the view treats anything else as
-        unreachable - and the ports are unique because the frontend uses them as the list key.
-
-        The probes run concurrently so the worst case is one timeout rather than one per port,
-        and the result is deliberately not written to the audit log: this is a read that the
-        dashboard triggers on every load, and it would bury the real events."""
-    return interface_domain.check_port_health()
 
 
 def _log_response(kind: str, download_name: str) -> Response:

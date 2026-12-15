@@ -1,35 +1,50 @@
-"""Heartbeat-based downtime monitoring.
+"""External availability monitoring for the published web entrypoints.
 
-There is no uptime service to ask, so the application keeps its own evidence: a beat is
-appended every `HEARTBEAT_SECONDS`, and the next beat decides whether the previous one was
-too long ago.
+The API being alive is not the same thing as the site being reachable. The monitor therefore
+runs as its own container (the `monitor` service in compose.yaml), not inside the API: the
+API staying up while nginx, TLS, or the published ports are down is exactly the outage the
+dashboard must not hide.
 
-    LOG_DIR/heartbeat.log   the last few beats, trimmed - used only to answer "when was the
-                            last beat?" so it never grows.
-    LOG_DIR/downtime.log    one line per detected outage, appended and never trimmed.
-                            Outages are rare, so this stays tiny, and it is the file the
-                            admin dashboard reads for its "past 7 days" report. Deriving
-                            the report from heartbeat.log instead would lose an incident a
-                            few beats after it ended.
+Every cycle it probes the URLs in `MONITOR_TARGETS`. In the Compose deployment those are the
+host-published HTTP and HTTPS ports, both requested at `/healthz`, which nginx proxies to the
+API. That endpoint checks the database, so a healthy cycle means nginx + API + database all
+answered through the public ports. A beat is written only when every target answers; an
+outage is inferred from the gap between successful beats, because nothing can report an
+outage while the host itself is down.
 
-An outage is inferred, not observed: nothing runs while the process is down. The evidence
-is only that the gap between two beats is longer than `GAP_THRESHOLD_SECONDS`, which is why
-that threshold is set above the interval - a normal `systemctl restart` or one starved
-thread must not be recorded as downtime. The record says when the heartbeat stopped and
-when it came back, which for a reboot is the honest answer: the API was unavailable.
+    LOG_DIR/heartbeat.log     the last few successful beats, trimmed - used only to answer
+                              "when was the last success?" so it never grows.
+    LOG_DIR/downtime.log      one line per detected outage, appended and never trimmed.
+                              Outages are rare, so this stays tiny, and it is the file the
+                              admin dashboard reads for its "past 7 days" report. Deriving
+                              the report from heartbeat.log instead would lose an incident a
+                              few beats after it ended.
+    LOG_DIR/monitor.liveness  the end of the latest probe loop, healthy or not. The monitor
+                              container's healthcheck reads its mtime, so a site being down
+                              (no beats) is not mistaken for a dead monitor process.
+
+An outage is inferred, not observed: when the host is down nothing runs. The evidence is the
+gap between successful probes, and the record says when the last success was and when the
+first success afterwards arrived. The threshold is two intervals, so one missed probe is a
+hiccup, not an outage. The first success after startup is labelled `monitoring restarted`
+(the monitor was not running, so the site's state during that window is unknown); a gap
+found mid-run is labelled `site unreachable` (the probes were failing while it ran).
 
 Timestamps here are ISO-8601 with an explicit offset rather than the naive UTC the database
 columns use. These files are read by a human and by this module only, so the ambiguity is
 worth paying a few bytes to avoid.
 """
 
+import http.client
 import os
-import threading
+import ssl
+import time
+import urllib.request
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Generator, Iterator, TextIO
+from typing import Generator, TextIO
 
 from core.audit import log_dir
 
@@ -40,11 +55,22 @@ except ImportError:  # pragma: no cover - Windows only
 
 HEARTBEAT_FILE = "heartbeat.log"
 DOWNTIME_FILE = "downtime.log"
+LIVENESS_FILE = "monitor.liveness"
 
-# How often to beat, and how long a gap has to be before it counts as downtime. The
-# threshold is two intervals: one missed beat is a hiccup, two is an outage.
+TARGETS_ENV = "MONITOR_TARGETS"
+DEFAULT_TARGETS = (
+    "http://127.0.0.1:80/healthz",
+    "https://127.0.0.1:443/healthz",
+)
+
+# How often to probe, and how long a gap has to be before it counts as downtime. The
+# threshold is two intervals: one missed probe is a hiccup, two is an outage.
 HEARTBEAT_SECONDS = 30.0
 GAP_THRESHOLD_SECONDS = 60.0
+
+# A probe that has not answered in this long is a failure. The monitor runs one cycle at a
+# time, so a target that hangs delays the next cycle but cannot stall the loop forever.
+PROBE_TIMEOUT_SECONDS = 5.0
 
 # Only the last few beats are kept: gap detection reads the final line and nothing else.
 KEEP_BEATS = 5
@@ -52,9 +78,6 @@ KEEP_BEATS = 5
 # A gap this large is a clock jump (NTP stepping, a restored snapshot), not an outage, and
 # recording a three-week downtime would poison the dashboard.
 MAX_PLAUSIBLE_GAP = timedelta(days=30)
-
-_thread: threading.Thread | None = None
-_stop = threading.Event()
 
 
 @dataclass(frozen=True)
@@ -79,14 +102,30 @@ def downtime_path() -> Path:
     return log_dir() / DOWNTIME_FILE
 
 
+def liveness_path() -> Path:
+    return log_dir() / LIVENESS_FILE
+
+
+def monitored_targets() -> tuple[str, ...]:
+    """The URLs this monitor probes, from `MONITOR_TARGETS` or the defaults.
+
+    A deployment can point this at its own public URLs; the Compose service points it at the
+    host-published ports (the ones Docker exposes), which is what outside traffic reaches.
+    Empty entries are ignored so a trailing comma is harmless.
+    """
+    raw = os.getenv(TARGETS_ENV, "")
+    targets = tuple(url.strip() for url in raw.split(",") if url.strip())
+    return targets or DEFAULT_TARGETS
+
+
 @contextmanager
 def _exclusive(path: Path) -> Generator[TextIO]:
     """Hold an exclusive lock on `path` while reading and rewriting it.
 
-    Every uvicorn worker runs its own heartbeat thread, and the trim step rewrites the
-    file, so writers and readers have to be kept apart. The same handle is used to read,
-    truncate and rewrite - rather than writing a temporary file and renaming it - because
-    swapping the inode would leave the lock guarding a file nobody writes to any more.
+    Every writer and reader of the heartbeat/downtime files has to be kept apart; the trim
+    step rewrites heartbeat.log. The same handle is used to read, truncate and rewrite -
+    rather than writing a temporary file and renaming it - because swapping the inode would
+    leave the lock guarding a file nobody writes to any more.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = open(path, "a+", encoding="utf-8")
@@ -120,13 +159,55 @@ def record_outage(start: datetime, end: datetime, reason: str) -> None:
         handle.write(f"{_stamp(start)} {_stamp(end)} {reason}\n")
 
 
-def beat(*, startup: bool = False, now: datetime | None = None) -> datetime | None:
-    """Record one heartbeat, and record an outage if the previous beat is too old.
+def probe_url(url: str, timeout: float = PROBE_TIMEOUT_SECONDS) -> bool:
+    """True when `url` answers with a 2xx response within `timeout`.
 
-    Returns the beat's timestamp, or None when nothing was written because another worker
-    beat within the last half-interval. `startup` marks the first beat after the process
-    started, which is what distinguishes "the service was not running" from "this thread
-    stalled while the service was up".
+    The TLS context deliberately does not verify the certificate: the monitor connects to
+    the host-published port by loopback, while the certificate names the public hostname.
+    A TLS handshake failure still fails the probe. Certificate expiry is the web container
+    healthcheck's separate job (see Frontend/Dockerfile).
+    """
+    context = None
+    if url.lower().startswith("https://"):
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+
+    try:
+        with urllib.request.urlopen(url, timeout=timeout, context=context) as response:
+            return 200 <= response.status < 300
+    except (OSError, ValueError, http.client.HTTPException):
+        # Connection refused/reset, DNS failure, TLS failure, timeout, a malformed response,
+        # or a non-2xx response (which urllib raises as HTTPError) all mean the endpoint is
+        # not healthy.
+        return False
+
+
+def targets_reachable(targets: tuple[str, ...] | None = None) -> bool:
+    """True only when every monitored target answers. Both published ports are required."""
+    urls = monitored_targets() if targets is None else targets
+    return all(probe_url(url) for url in urls)
+
+
+def _mark_liveness(moment: datetime) -> None:
+    """Record that a probe cycle finished, whether or not the site was reachable."""
+    try:
+        path = liveness_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{_stamp(moment)}\n", encoding="utf-8")
+    except OSError:
+        # The Docker healthcheck will notice, but this swallow keeps a full disk from taking
+        # the monitor loop down.
+        pass
+
+
+def beat(*, startup: bool = False, now: datetime | None = None) -> datetime | None:
+    """Record one successful probe, and record an outage if the previous beat is too old.
+
+    Returns the beat's timestamp, or None when nothing was written because another monitor
+    process beat within the last half-interval. `startup` marks the first probe attempt
+    after the process started, which is what distinguishes a monitor restart from probes
+    failing while the monitor was running.
     """
     moment = now or datetime.now(timezone.utc)
 
@@ -136,8 +217,8 @@ def beat(*, startup: bool = False, now: datetime | None = None) -> datetime | No
 
         last = _parse(beats[-1]) if beats else None
 
-        # Another worker of the same deployment may have beaten a moment ago; several
-        # threads feeding one file would shorten its useful lookback for no gain.
+        # Duplicate monitor processes feeding one file would shorten its useful lookback for
+        # no gain. A single deployment runs one, but this is cheap protection.
         if last is not None and (moment - last).total_seconds() < HEARTBEAT_SECONDS / 2:
             return None
 
@@ -147,7 +228,7 @@ def beat(*, startup: bool = False, now: datetime | None = None) -> datetime | No
                 record_outage(
                     last,
                     moment,
-                    "service restart" if startup else "heartbeat gap",
+                    "monitoring restarted" if startup else "site unreachable",
                 )
 
         beats.append(_stamp(moment))
@@ -158,11 +239,38 @@ def beat(*, startup: bool = False, now: datetime | None = None) -> datetime | No
     return moment
 
 
+def check_once(*, startup: bool = False, now: datetime | None = None) -> bool:
+    """Probe every target once, mark liveness, and record a beat on success.
+
+    Exposed separately from the loop so tests can drive a cycle without sleeping.
+    """
+    moment = now or datetime.now(timezone.utc)
+    healthy = targets_reachable()
+    _mark_liveness(moment)
+    if healthy:
+        beat(startup=startup, now=moment)
+    return healthy
+
+
+def run_forever(interval: float = HEARTBEAT_SECONDS) -> None:
+    """Probe forever, once per interval. This is what the monitor container runs."""
+    first = True
+    while True:
+        try:
+            check_once(startup=first)
+        except Exception:
+            # A monitor that can take the site down is worse than no monitor. Note this
+            # swallows everything on purpose, including a full disk.
+            pass
+        first = False
+        time.sleep(interval)
+
+
 def recent_outages(days: int = 7) -> list[Outage]:
     """Outages that started within the last `days`, newest first.
 
     A missing or unreadable file is not an error: it means nothing has been recorded, which
-    is what a fresh install looks like and what the dashboard renders as 100% uptime.
+    is what a fresh install looks like and what the dashboard renders as "No downtime".
     """
     try:
         lines = downtime_path().read_text(encoding="utf-8").splitlines()
@@ -184,36 +292,5 @@ def recent_outages(days: int = 7) -> list[Outage]:
     return list(reversed(outages))
 
 
-def _run(interval: float) -> None:
-    first = True
-    while not _stop.is_set():
-        try:
-            beat(startup=first)
-        except Exception:
-            # A monitor that can take the API down is worse than no monitor. Note this
-            # swallows everything on purpose, including a full disk.
-            pass
-        first = False
-        if _stop.wait(interval):
-            return
-
-
-def start(interval: float = HEARTBEAT_SECONDS) -> None:
-    """Start the heartbeat thread. Idempotent, and a no-op if one is already running."""
-    global _thread
-    if _thread is not None and _thread.is_alive():
-        return
-    _stop.clear()
-    _thread = threading.Thread(
-        target=_run, args=(interval,), name="scvmun-heartbeat", daemon=True
-    )
-    _thread.start()
-
-
-def stop(timeout: float = 2.0) -> None:
-    """Ask the heartbeat thread to finish, so shutdown and --reload are clean."""
-    global _thread
-    _stop.set()
-    if _thread is not None:
-        _thread.join(timeout)
-        _thread = None
+if __name__ == "__main__":
+    run_forever()

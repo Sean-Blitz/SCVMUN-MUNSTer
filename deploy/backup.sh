@@ -6,7 +6,7 @@
 #
 #   /var/backups/scvmun/scvmun-20261203-033000/
 #     db.dump            pg_dump -Fc of the conference database
-#     app-data.tar.gz    the app-data volume: papers, audit logs, heartbeat
+#     app-data.tar.gz    the app-data volume: papers, audit logs, availability logs
 #     env                a copy of .env (mode 600 - it holds secrets)
 #     manifest.txt       what, when, sizes
 #     SHA256SUMS         integrity check for the two archives

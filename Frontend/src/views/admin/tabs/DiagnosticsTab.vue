@@ -96,7 +96,7 @@
 <!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
 <div class="section-card">
   <div class="card-header-action downtime-head">
-    <h2>Server Downtime Log (Past 7 Days)</h2>
+    <h2>Site Downtime Log (Past 7 Days)</h2>
     <select
       v-if="downtimeEvents.length"
       v-model="selectedTimeZone"
@@ -109,7 +109,9 @@
     </select>
   </div>
   <p class="section-desc">
-    Health checks that timed out or reported the server as offline are listed here.
+    Periods when the published HTTP or HTTPS entrypoint did not reach a healthy API and
+    database are listed here. "Monitoring restarted" means the monitor itself was not
+    running, so the site's state for that window is unknown.
   </p>
 
   <div v-if="downtimeEvents.length === 0" class="no-downtime">
@@ -119,7 +121,7 @@
 
   <template v-else>
     <!-- Only the most recent incidents are rendered: this is a read of the log, not the
-         log itself, which stays complete on disk and in the downloadable copy. -->
+         log itself, which stays complete on disk. -->
     <p v-if="hiddenDowntimeCount > 0" class="downtime-note">
       Only the {{ DOWNTIME_DISPLAY_LIMIT }} most recent incidents are shown, out of
       {{ downtimeEvents.length }} recorded in the past 7 days.

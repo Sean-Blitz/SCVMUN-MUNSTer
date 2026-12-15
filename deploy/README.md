@@ -156,7 +156,7 @@ Startup tells you which state you are in, in the technical log:
 
 ## Self-hosting with Docker Compose
 
-The supported deployment is three containers, defined in [`compose.yaml`](../compose.yaml)
+The supported deployment is four containers, defined in [`compose.yaml`](../compose.yaml)
 at the repository root:
 
 | Container | What it runs | Published |
@@ -164,9 +164,18 @@ at the repository root:
 | `web` | nginx, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
 | `api` | FastAPI + uvicorn | nothing |
 | `db` | PostgreSQL 18.6 | nothing |
+| `monitor` | probes the published HTTP/HTTPS entrypoints | nothing |
 
 Only `web` is reachable from outside. Because the SPA and the API share an origin through
 nginx, CORS is not exercised in this topology.
+
+The `monitor` service is separate from the API on purpose: an API restart must not be
+reported as site downtime, and nginx/TLS outages must still be observed while the API is
+healthy. Every 30 seconds it requests `/healthz` over both published ports (the host ports
+from `WEB_PORT` and `WEB_TLS_PORT`); nginx proxies that to the API, which checks the
+database. A successful cycle means nginx + API + database all answered publicly. A gap of
+more than 60 seconds between successful cycles is recorded in the downtime log, which the
+Admin Diagnostics tab reads.
 
 ### 1. Configure
 
@@ -218,8 +227,10 @@ must not run again on every restart. `seed.py` creates the tables and the pinned
 ```bash
 curl -sI https://your.hostname/ | head -3          # 200, and Strict-Transport-Security
 curl -s  https://your.hostname/api/conference      # JSON from the API
+curl -s  https://your.hostname/healthz              # {"status":"ok"} through nginx + API + DB
 curl -sI http://your.hostname/ | grep -i location  # 301 -> https
 docker compose logs -f web
+docker compose logs -f monitor
 ```
 
 ### Upgrading
@@ -254,7 +265,7 @@ code or a JSONB document needs no migration at all. Keep the directory in
 filename order — the prefix is the date — and never edit a migration that has already been run
 on a deployment.
 
-The database and `/data` (papers, audit logs, heartbeat) must be backed up together:
+The database and `/data` (papers, audit logs, availability logs) must be backed up together:
 `position_papers` stores a relative path, so restoring one without the other gives broken
 downloads.
 
@@ -285,15 +296,16 @@ produces a confusing symptom when ignored.
 - **The driver must be spelled out** in `DATABASE_URL`: `postgresql+psycopg2://…`. A bare
   `postgresql://` makes SQLAlchemy load psycopg 3, which is not installed, and the API
   container dies at import.
-- **One worker.** The audit handlers, the heartbeat thread and the module state in
-  `core/controls.py` are per-process, so `--workers` above 1 duplicates heartbeats and
-  splits the audit log.
-- **`/data` is where the state lives** — papers, both audit logs, the heartbeat files. It is
-  the `app-data` volume. Delete it and the audit trail is gone even though the database
-  survives.
+- **One worker.** The audit handlers and the module state in `core/controls.py` are
+  per-process, so `--workers` above 1 splits the audit log and the in-memory rubric state.
+- **`/data` is where the state lives** — papers, both audit logs, the availability files
+  (`heartbeat.log`, `downtime.log`, `monitor.liveness`). It is the `app-data` volume. Delete
+  it and the audit trail is gone even though the database survives.
 - **The healthchecks mean something.** `api`'s runs `SELECT 1`, so it reports unhealthy when
   the API is up but the database is not. `web`'s checks the SPA *and* the certificate's
-  remaining lifetime — it goes unhealthy about 30 days before expiry.
+  remaining lifetime — it goes unhealthy about 30 days before expiry. `monitor`'s checks that
+  the probe loop is still cycling, not that the site is up: a site outage is the downtime log's
+  job, not a reason to restart the observing container.
 - **PostgreSQL 18 moved `PGDATA`.** The volume mounts `/var/lib/postgresql`, not the pre-18
   `/var/lib/postgresql/data`. Mounting the old path silently puts the cluster in the
   container's writable layer.

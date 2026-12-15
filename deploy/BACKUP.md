@@ -13,7 +13,7 @@ copy that directory off the host (§5) or a dead disk takes the snapshots with i
 ```
 /var/backups/scvmun/scvmun-20261203-033000/
   db.dump            pg_dump -Fc of the conference database
-  app-data.tar.gz    the app-data volume: papers, audit logs, heartbeat
+  app-data.tar.gz    the app-data volume: papers, audit logs, availability logs
   env                a copy of .env (mode 600 — it holds the database password)
   manifest.txt       when, where, sizes
   SHA256SUMS         integrity check for the two archives
@@ -123,8 +123,8 @@ offsite copy holds the longer history.
 
 ## 6. Restore
 
-Stop the API first so nothing writes while the database is being replaced, and keep the same
-deployment (same `.env`, same volume names).
+Stop the API and the availability monitor first so nothing writes while the database and
+volume are being replaced, and keep the same deployment (same `.env`, same volume names).
 
 ```bash
 cd /opt/scvmun
@@ -133,8 +133,8 @@ SNAP=/var/backups/scvmun/latest
 # 0. If .env was lost, put it back (it is the only copy of the Turnstile keys).
 sudo install -m 600 "$SNAP/env" .env
 
-# 1. Stop the writers.
-docker compose stop api
+# 1. Stop the writers (the monitor also writes the availability files in the volume).
+docker compose stop api monitor
 
 # 2. Database. --clean drops the existing objects first; --no-owner avoids role mismatches.
 docker compose exec -T db sh -c \
@@ -146,7 +146,7 @@ docker run --rm -v scvmun_app-data:/data -v "$SNAP":/backup alpine:3 \
   sh -c 'rm -rf /data/* /data/.[!.]*; tar xzf /backup/app-data.tar.gz -C /data'
 
 # 4. Back online, and check the API can reach the database.
-docker compose start api
+docker compose start api monitor
 curl -k https://localhost/healthz
 ```
 

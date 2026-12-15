@@ -623,26 +623,33 @@ Field notes:
 - `startTime`, `endTime`, and `duration` are pre-formatted display strings: `"Oct 13, 05:59 UTC"`
   and `"12m 30s"` / `"1h 1m"` / `"2d 7h"`. UTC is stated explicitly because the server does not
   know the browser's timezone and these are read by whoever is on call.
-- An empty `downtimeEvents` array renders the "100% Uptime" message. That is also what a fresh
-  install shows before the monitor has any data.
+- An empty `downtimeEvents` array renders the "No downtime incidents" message. That is also what
+  a fresh install shows before the monitor has any data.
 
-**Where downtime comes from.** There is no uptime service to ask, so the API keeps its own
-evidence (see `core/monitor.py`): a heartbeat every 30 s, and an outage inferred when the next
-heartbeat arrives more than 60 s after the last one. Two files under `LOG_DIR`:
+**Where downtime comes from.** There is no uptime service to ask, so a separate `monitor`
+service keeps the evidence (see `core/monitor.py` and `compose.yaml`). Every 30 s it requests
+`/healthz` over **both** the published HTTP and HTTPS ports. nginx proxies that path to the
+API, whose `/healthz` checks the database, so a successful probe means nginx + API + database
+all answered through the public ports. A beat is written only when both targets answer; an
+outage is inferred when the next successful beat arrives more than 60 s after the last. Files
+under `LOG_DIR`:
 
 | file | written | read by |
 | --- | --- | --- |
-| `heartbeat.log` | a timestamp every beat, trimmed to the last 5 lines | gap detection only |
+| `heartbeat.log` | a timestamp on every successful cycle, trimmed to the last 5 lines | gap detection only |
 | `downtime.log` | one line per detected outage, appended, never trimmed | this endpoint's 7-day report |
+| `monitor.liveness` | the end of every probe cycle, successful or not | the monitor container healthcheck only |
 
 Design points worth knowing when reading the dashboard:
-- The threshold is **two intervals**, so a normal `systemctl restart` or one starved thread is
-  not recorded as downtime; anything a human would notice is.
-- The reason distinguishes the two cases: `"service restart"` when the gap was found by the
-  first beat after startup (the process was not running — crash, reboot, deploy), `"heartbeat
-  gap"` when it was found mid-run (the process was up but the thread stalled).
-- An outage is **inferred**: nothing can report an outage while it is down, so `endTime` is when
-  the API came back, not necessarily when the machine did.
+- The threshold is **two intervals**, so one missed probe is not recorded; a longer failure is.
+- The reason distinguishes the two cases: `"monitoring restarted"` when the gap was found by
+  startup's first successful beat (the monitor itself was not running, so the site's state during
+  that window is unknown), `"site unreachable"` when probes failed mid-run.
+- An outage is **inferred**: nothing can report an outage while the host is down, so `endTime` is
+  when the monitor came back, not necessarily when the site did.
+- The HTTPS probe completes a TLS handshake but does not verify the certificate's trust or
+  hostname (the monitor reaches the published port by loopback); certificate expiry remains the
+  web container healthcheck's separate check.
 - A gap over 30 days is treated as a clock jump (NTP step, restored snapshot) and ignored rather
   than recorded as a month-long outage.
 - History is kept in `downtime.log` rather than derived from `heartbeat.log`, because the
