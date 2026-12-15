@@ -4,9 +4,7 @@ These are the routes that answer "is the conference healthy, and what do I take 
 me". Each has a non-obvious contract:
 
 * ``dashboard-stats`` counts delegates per committee and reports storage as GiB; an empty
-  ``downtimeEvents`` is meaningful (it renders "100% Uptime");
-* ``ports/health`` reports exactly ``healthy`` or ``unreachable``, on unique ports, and the
-  result is never audited because the dashboard calls it on every load;
+  ``downtimeEvents`` is meaningful (it renders "No downtime");
 * the two log downloads are **always** ``text/plain`` - a JSON error body would be saved into
   the .txt file - and a log that was never written is an empty file, not a 404;
 * the CSV export is a full dump (access codes included) and records the download in the
@@ -22,7 +20,6 @@ import core.monitor
 
 DIAGNOSTIC_ROUTES = [
     ("get", "/api/admin/dashboard-stats", {}),
-    ("get", "/api/admin/ports/health", {}),
     ("get", "/api/admin/logs/business.txt", {}),
     ("get", "/api/admin/logs/technology.txt", {}),
     ("get", "/api/admin/export/database.csv", {}),
@@ -133,28 +130,6 @@ def test_a_recorded_outage_reaches_the_dashboard(client, admin_headers):
     assert len(events) == 1
     # Pre-formatted display strings: the view renders them verbatim.
     assert {"id", "startTime", "endTime", "duration", "reason"} == set(events[0])
-
-
-# ---------------------------------------------------------------------------
-# GET /admin/ports/health
-# ---------------------------------------------------------------------------
-
-
-def test_the_port_probe_covers_the_monitored_services(client, admin_headers):
-    """Three ports, unique, each with a status the view understands.
-
-    The status is asserted by membership rather than by value: whether sshd or nginx is
-    listening depends on the machine the suite runs on.
-    """
-    body = client.get("/api/admin/ports/health", headers=admin_headers).json()
-
-    assert [(entry["port"], entry["name"]) for entry in body] == [
-        (22, "SSH"),
-        (80, "HTTP"),
-        (443, "HTTPS"),
-    ]
-    assert len({entry["port"] for entry in body}) == 3
-    assert all(entry["status"] in {"healthy", "unreachable"} for entry in body)
 
 
 # ---------------------------------------------------------------------------

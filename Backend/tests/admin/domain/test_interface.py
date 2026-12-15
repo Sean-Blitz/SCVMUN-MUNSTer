@@ -1,4 +1,4 @@
-"""Domain tests for ``core.domain.admin.interface`` (§8.1–§8.3).
+"""Domain tests for ``core.domain.admin.interface`` (§8.1–§8.2).
 
 This module is mostly *formatting*, and formatting is where the dashboard silently goes wrong:
 
@@ -8,12 +8,8 @@ This module is mostly *formatting*, and formatting is where the dashboard silent
 * a duration is at most two units ("12m 30s", "3h 12m", "2d 4h");
 * a CSV cell renders NULL as empty, a datetime as ISO-8601 with an offset, and JSONB as
   compact, sorted JSON - which is what makes two exports of an unchanged database identical.
-
-``_probe_port`` is tested against a real listening socket, because a probe that always said
-"unreachable" would look exactly like a healthy dashboard.
 """
 
-import socket
 from datetime import datetime, timedelta, timezone
 
 import core.monitor
@@ -129,38 +125,6 @@ def test_log_file_is_none_until_it_exists(db, monkeypatch, tmp_path):
     (tmp_path / "business.log").write_text("a line\n", encoding="utf-8")
 
     assert interface.log_file("business") == tmp_path / "business.log"
-
-
-# ---------------------------------------------------------------------------
-# Ports
-# ---------------------------------------------------------------------------
-
-
-def test_a_listening_port_probes_healthy():
-    """A real socket, because a probe that always failed would look like a healthy dashboard."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
-        server.bind(("127.0.0.1", 0))
-        server.listen(1)
-        port = server.getsockname()[1]
-
-        assert interface._probe_port(port) is True
-
-
-def test_a_closed_port_probes_unreachable():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    # The socket is closed, so nothing is listening on that port any more.
-
-    assert interface._probe_port(port) is False
-
-
-def test_the_health_report_covers_the_configured_ports():
-    report = interface.check_port_health()
-
-    assert [(entry.port, entry.name) for entry in report] == list(interface.MONITORED_PORTS)
-    assert len({entry.port for entry in report}) == len(interface.MONITORED_PORTS)
-    assert all(entry.status in {"healthy", "unreachable"} for entry in report)
 
 
 # ---------------------------------------------------------------------------

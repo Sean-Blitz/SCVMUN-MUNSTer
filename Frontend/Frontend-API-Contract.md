@@ -655,20 +655,7 @@ Design points worth knowing when reading the dashboard:
 - History is kept in `downtime.log` rather than derived from `heartbeat.log`, because the
   heartbeat file only holds a couple of minutes of beats.
 
-### 8.2 `GET /admin/ports/health`
-
-```json
-[
-  { "name": "Backend API", "port": 8000, "status": "healthy" },
-  { "name": "Database", "port": 5432, "status": "unreachable" }
-]
-```
-
-Field notes:
-- Top-level array; `port` is the list key and must be unique.
-- `status` must be exactly `"healthy"` or `"unreachable"`; any other value renders as unreachable.
-
-### 8.3 File downloads
+### 8.2 File downloads
 
 | Endpoint | Response |
 | --- | --- |
@@ -1696,56 +1683,55 @@ untouched. `404` for an unknown id.
 | 18 | Chair | GET | `/chair/awards/delegates` | delegate array |
 | 19 | Chair | POST | `/chair/awards/{id}` | (ignored) |
 | 20 | Admin | GET | `/admin/dashboard-stats` | stats object |
-| 21 | Admin | GET | `/admin/ports/health` | port array |
-| 22 | Admin | GET | `/admin/logs/business.txt` | blob text |
-| 23 | Admin | GET | `/admin/logs/technology.txt` | blob text |
-| 24 | Admin | GET | `/admin/export/database.csv` | blob CSV |
-| 25 | Admin | POST | `/admin/hashes` | `{hashes[]}` |
-| 26 | Admin | POST | `/admin/hashes/regenerate/delegate` | `{name, hash}` |
-| 27 | Admin | GET | `/admin/hashes?schoolName=` | `{hashes[]}` |
-| 28 | Admin | GET | `/admin/awards` | `{committees[]}` |
-| 29 | Admin | GET | `/admin/broadcasts?kind=` | `{broadcasts[]}` |
-| 30 | Admin | POST | `/admin/broadcasts` | broadcast entry |
-| 31 | Admin | PATCH | `/admin/broadcasts/{id}` | broadcast entry |
-| 32 | Admin | DELETE | `/admin/broadcasts/{id}` | (204, no body) |
-| 33 | Admin | GET | `/admin/committees` | `[string]` |
-| 34 | Admin | GET | `/admin/schools` | `{schools[]}` |
-| 35 | Admin | POST | `/admin/schools` | school entry incl. `advisor_hash` |
-| 36 | Admin | GET | `/admin/checklist` | `{items[]}` |
-| 37 | Admin | PUT | `/admin/checklist` | `{items[]}` |
-| 38 | Admin | GET | `/admin/schools/{id}/checklist` | `{school_id, school_name, items[]}` |
-| 39 | Admin | PATCH | `/admin/schools/{id}/checklist` | same as `GET` |
-| 40 | Admin | GET | `/admin/timeline` | `{events[]}` |
-| 41 | Admin | PUT | `/admin/timeline` | `{events[]}` |
-| 42 | Admin | GET | `/admin/schools/{id}` | school detail + delegates |
-| 43 | Admin | PATCH | `/admin/schools/{id}` | same as `GET` |
-| 44 | Admin | PATCH | `/admin/schools/{id}/delegates/{aid}` | delegate entry |
-| 45 | Admin | DELETE | `/admin/schools/{id}?confirm=` | deletion summary |
-| 46 | Admin | POST | `/admin/committees` | committee detail |
-| 47 | Admin | GET | `/admin/committees/{name}` | committee detail |
-| 48 | Admin | PATCH | `/admin/committees/{name}` | committee detail |
-| 49 | Admin | POST | `/admin/committees/{name}/chairs` | chair entry + hash |
-| 50 | Admin | PATCH | `/admin/committees/{name}/chairs/{aid}` | chair entry |
-| 51 | Admin | DELETE | `/admin/committees/{name}/chairs/{aid}` | (204, no body) |
-| 52 | Admin | DELETE | `/admin/committees/{name}/delegates/{aid}` | removal summary |
-| 53 | Admin | POST | `/admin/hashes/regenerate/chair` | `{name, hash}` |
-| 54 | Admin | PUT | `/admin/rubrics` | both rubrics |
-| 55 | Admin | POST | `/admin/accounts/{id}/reset-password` | `{name, role, hash}` |
-| 56 | Admin | PATCH | `/admin/checklist/progress` | `{schools, lines}` |
-| 57 | Public | GET | `/conference` | `{label, starts_at}` |
-| 58 | Delegate/Advisor | GET | `/waivers` | list, no answers |
-| 59 | Delegate/Advisor | GET | `/waivers/{id}` | form + versions |
-| 60 | Delegate/Advisor | GET | `/waivers/{id}/signature` | own answers |
-| 61 | Delegate/Advisor | POST | `/waivers/{id}/sign` | `{resubmitted, signedAt, amendedAt}` |
-| 62 | Admin | GET | `/admin/waivers` | form summaries |
-| 63 | Admin | POST | `/admin/waivers` | form detail (201) |
-| 64 | Admin | GET | `/admin/waivers/{id}` | form detail |
-| 65 | Admin | PUT | `/admin/waivers/{id}` | form detail |
-| 66 | Admin | PATCH | `/admin/waivers/{id}` | form detail |
-| 67 | Admin | DELETE | `/admin/waivers/{id}` | (204, no body) |
-| 68 | Admin | GET | `/admin/waivers/signatures` | rows by school |
-| 69 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
-| 70 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
+| 21 | Admin | GET | `/admin/logs/business.txt` | blob text |
+| 22 | Admin | GET | `/admin/logs/technology.txt` | blob text |
+| 23 | Admin | GET | `/admin/export/database.csv` | blob CSV |
+| 24 | Admin | POST | `/admin/hashes` | `{hashes[]}` |
+| 25 | Admin | POST | `/admin/hashes/regenerate/delegate` | `{name, hash}` |
+| 26 | Admin | GET | `/admin/hashes?schoolName=` | `{hashes[]}` |
+| 27 | Admin | GET | `/admin/awards` | `{committees[]}` |
+| 28 | Admin | GET | `/admin/broadcasts?kind=` | `{broadcasts[]}` |
+| 29 | Admin | POST | `/admin/broadcasts` | broadcast entry |
+| 30 | Admin | PATCH | `/admin/broadcasts/{id}` | broadcast entry |
+| 31 | Admin | DELETE | `/admin/broadcasts/{id}` | (204, no body) |
+| 32 | Admin | GET | `/admin/committees` | `[string]` |
+| 33 | Admin | GET | `/admin/schools` | `{schools[]}` |
+| 34 | Admin | POST | `/admin/schools` | school entry incl. `advisor_hash` |
+| 35 | Admin | GET | `/admin/checklist` | `{items[]}` |
+| 36 | Admin | PUT | `/admin/checklist` | `{items[]}` |
+| 37 | Admin | GET | `/admin/schools/{id}/checklist` | `{school_id, school_name, items[]}` |
+| 38 | Admin | PATCH | `/admin/schools/{id}/checklist` | same as `GET` |
+| 39 | Admin | GET | `/admin/timeline` | `{events[]}` |
+| 40 | Admin | PUT | `/admin/timeline` | `{events[]}` |
+| 41 | Admin | GET | `/admin/schools/{id}` | school detail + delegates |
+| 42 | Admin | PATCH | `/admin/schools/{id}` | same as `GET` |
+| 43 | Admin | PATCH | `/admin/schools/{id}/delegates/{aid}` | delegate entry |
+| 44 | Admin | DELETE | `/admin/schools/{id}?confirm=` | deletion summary |
+| 45 | Admin | POST | `/admin/committees` | committee detail |
+| 46 | Admin | GET | `/admin/committees/{name}` | committee detail |
+| 47 | Admin | PATCH | `/admin/committees/{name}` | committee detail |
+| 48 | Admin | POST | `/admin/committees/{name}/chairs` | chair entry + hash |
+| 49 | Admin | PATCH | `/admin/committees/{name}/chairs/{aid}` | chair entry |
+| 50 | Admin | DELETE | `/admin/committees/{name}/chairs/{aid}` | (204, no body) |
+| 51 | Admin | DELETE | `/admin/committees/{name}/delegates/{aid}` | removal summary |
+| 52 | Admin | POST | `/admin/hashes/regenerate/chair` | `{name, hash}` |
+| 53 | Admin | PUT | `/admin/rubrics` | both rubrics |
+| 54 | Admin | POST | `/admin/accounts/{id}/reset-password` | `{name, role, hash}` |
+| 55 | Admin | PATCH | `/admin/checklist/progress` | `{schools, lines}` |
+| 56 | Public | GET | `/conference` | `{label, starts_at}` |
+| 57 | Delegate/Advisor | GET | `/waivers` | list, no answers |
+| 58 | Delegate/Advisor | GET | `/waivers/{id}` | form + versions |
+| 59 | Delegate/Advisor | GET | `/waivers/{id}/signature` | own answers |
+| 60 | Delegate/Advisor | POST | `/waivers/{id}/sign` | `{resubmitted, signedAt, amendedAt}` |
+| 61 | Admin | GET | `/admin/waivers` | form summaries |
+| 62 | Admin | POST | `/admin/waivers` | form detail (201) |
+| 63 | Admin | GET | `/admin/waivers/{id}` | form detail |
+| 64 | Admin | PUT | `/admin/waivers/{id}` | form detail |
+| 65 | Admin | PATCH | `/admin/waivers/{id}` | form detail |
+| 66 | Admin | DELETE | `/admin/waivers/{id}` | (204, no body) |
+| 67 | Admin | GET | `/admin/waivers/signatures` | rows by school |
+| 68 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
+| 69 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

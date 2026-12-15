@@ -406,59 +406,6 @@
   text-align: right;
 }
 
-/* PORTS GRID */
-.admin-dashboard .ports-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.admin-dashboard .port-card {
-  background-color: #f5fafd;
-  border: 1px solid #e8c604;
-  border-radius: 6px;
-  padding: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.admin-dashboard .port-card.unreachable {
-  border-color: #ef4444;
-}
-
-.admin-dashboard .port-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.admin-dashboard .port-name {
-  font-weight: bold;
-  font-size: 0.98rem;
-}
-
-.admin-dashboard .port-number {
-  font-size: 0.9rem;
-  color: #6b7c8d;
-}
-
-.admin-dashboard .status-badge {
-  font-size: 0.94rem;
-  font-weight: bold;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.admin-dashboard .status-badge.healthy {
-  color: #166534;
-  background-color: #dcfce7;
-}
-
-.admin-dashboard .status-badge.unreachable {
-  color: #991b1b;
-  background-color: #fee2e2;
-}
-
 /* DOWNTIME TIMELINE */
 .admin-dashboard .no-downtime {
   display: flex;
@@ -1314,8 +1261,7 @@
 
 @media (max-width: 900px) {
   .action-buttons-grid,
-  .metrics-grid,
-  .admin-dashboard .ports-grid {
+  .metrics-grid {
     grid-template-columns: 1fr;
 }
 

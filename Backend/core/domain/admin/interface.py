@@ -1,4 +1,4 @@
-"""Admin interface data: dashboard stats, service ports, and the three exports.
+"""Admin interface data: dashboard stats and the three exports.
 
 This is the "interface" side of the admin area rather than a business domain: what the
 dashboard shows about the server, and the files an administrator downloads. It still
@@ -12,8 +12,6 @@ import io
 import json
 import os
 import shutil
-import socket
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -29,7 +27,6 @@ from schemas.response_models import (
     AdminDashboardStatsResponse,
     CommitteeCount,
     DowntimeEvent,
-    PortHealth,
     StorageUsage,
 )
 
@@ -39,18 +36,6 @@ from schemas.response_models import (
 STORAGE_PATH = os.getenv("STORAGE_PATH", "/")
 
 DOWNTIME_WINDOW_DAYS = 7
-
-# The services the port monitor probes, as (port, display name). A tuple rather than a
-# dict so the display order is the order written here; ports must be unique because the
-# frontend keys the list by port. Loopback, because these are the ports this server has
-# open - 80/443 are nginx, 22 is sshd.
-MONITORED_PORTS: tuple[tuple[int, str], ...] = ((22, "SSH"), (80, "HTTP"), (443, "HTTPS"))
-
-PORT_PROBE_HOST = "127.0.0.1"
-
-# Kept short: a refused connection returns immediately, but a filtered one waits this long,
-# and the admin dashboard runs this check on every load.
-PORT_PROBE_TIMEOUT_SECONDS = 1.0
 
 
 def _gib(value: int) -> float:
@@ -151,47 +136,7 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
     )
 
 
-# --- Service ports (§8.2) ---------------------------------------------------------------
-
-
-def _probe_port(port: int) -> bool:
-    """True when something is accepting TCP connections on `port`.
-
-    A bare TCP handshake - no protocol is spoken - so it is the same test for SSH, HTTP
-    and HTTPS. A closed port answers with a refusal at once; a filtered one stalls until
-    the timeout, which is why the callers probe concurrently.
-    """
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.settimeout(PORT_PROBE_TIMEOUT_SECONDS)
-        try:
-            return probe.connect_ex((PORT_PROBE_HOST, port)) == 0
-        except OSError:
-            # Bad address family or similar: report unreachable rather than a 500.
-            return False
-
-
-def check_port_health() -> list[PortHealth]:
-    """Probe the configured service ports and report whether each is reachable.
-
-    `status` is exactly "healthy" or "unreachable" - the view treats anything else as
-    unreachable - and the ports are unique because the frontend uses them as the list key.
-
-    The probes run concurrently so the worst case is one timeout rather than one per port,
-    and the result is deliberately not written to the audit log: this is a read that the
-    dashboard triggers on every load, and it would bury the real events.
-    """
-    ports = [port for port, _ in MONITORED_PORTS]
-
-    with ThreadPoolExecutor(max_workers=len(ports)) as pool:
-        reachable = list(pool.map(_probe_port, ports))
-
-    return [
-        PortHealth(name=name, port=port, status="healthy" if ok else "unreachable")
-        for (port, name), ok in zip(MONITORED_PORTS, reachable)
-    ]
-
-
-# --- Exports (§8.3) ---------------------------------------------------------------------
+# --- Exports (§8.2) ---------------------------------------------------------------------
 
 
 def log_file(kind: str) -> Path | None:

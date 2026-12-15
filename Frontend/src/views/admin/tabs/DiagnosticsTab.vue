@@ -66,33 +66,6 @@
   </div>
 </div>
 
-<!-- PORT HEALTH MONITOR -->
-<div class="section-card">
-  <div class="card-header-action">
-    <h2>Port Health Monitor</h2>
-    <button class="btn-refresh" :disabled="checkingPorts" @click="fetchPortHealth">
-      <AppIcon name="refresh" />
-      <span>{{ checkingPorts ? 'Checking...' : 'Check Port Health' }}</span>
-    </button>
-  </div>
-
-  <div class="ports-grid">
-    <div
-      v-for="port in ports"
-      :key="port.port"
-      :class="['port-card', port.status]"
-    >
-      <div class="port-info">
-        <span class="port-name">{{ port.name }}</span>
-        <span class="port-number">Port {{ port.port }}</span>
-      </div>
-      <span :class="['status-badge', port.status]">
-        {{ port.status === 'healthy' ? 'Healthy' : 'Unreachable' }}
-      </span>
-    </div>
-  </div>
-</div>
-
 <!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
 <div class="section-card">
   <div class="card-header-action downtime-head">
@@ -160,14 +133,11 @@ const toastStore = useToastStore()
 const totalDelegates = ref(0)
 const committeeCounts = ref([])
 const storage = ref({ usedGb: 0, totalGb: 0 })
-const ports = ref([])
 const downtimeEvents = ref([])
-const checkingPorts = ref(false)
 
 // How many incidents the timeline renders. The API returns the whole 7-day window newest
 // first (core.monitor.recent_outages reverses the log), so the first N are the last N.
-// This is a display limit only: downtime.log keeps every incident, and the download in the
-// card above still contains all of them.
+// This is a display limit only: downtime.log keeps every incident on disk.
 const DOWNTIME_DISPLAY_LIMIT = 10
 
 const visibleDowntimeEvents = computed(() =>
@@ -267,21 +237,7 @@ const downloadFile = async (endpoint, fileName) => {
   }
 }
 
-const fetchPortHealth = async () => {
-  checkingPorts.value = true
-
-  try {
-    const response = await apiClient.get('/admin/ports/health')
-    ports.value = response.data
-  } catch (error) {
-    // Errors automatically pop up via global toast interceptor
-  } finally {
-    checkingPorts.value = false
-  }
-}
-
-// Loaded once, not on every tab entry: the stats only change when the data does, and the
-// port check already has its own button.
+// Loaded once, not on every tab entry: the stats only change when the data does.
 onMounted(async () => {
   try {
     const response = await apiClient.get('/admin/dashboard-stats')
@@ -290,8 +246,6 @@ onMounted(async () => {
     committeeCounts.value = response.data.committeeCounts
     storage.value = response.data.storage
     downtimeEvents.value = response.data.downtimeEvents
-
-    await fetchPortHealth()
   } catch (error) {
     // Backend errors will automatically pop up via your global toast store!
   }

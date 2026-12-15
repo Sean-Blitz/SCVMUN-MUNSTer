@@ -266,12 +266,6 @@ class AdminDashboardStatsResponse(BaseModel):
     downtimeEvents: list[DowntimeEvent] = []
 
 
-class PortHealth(BaseModel):
-    name: str
-    port: int
-    status: str  # 'healthy' | 'unreachable'
-
-
 # --- Admin: hash management & award reporting ---
 # Shapes for the routes ported from the legacy CLI app (administrator.py). The CLI
 # returned ad-hoc dicts (some with tuple values); on the platform they are modelled
