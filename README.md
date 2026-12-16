@@ -1,6 +1,6 @@
 # SCVMUN-MUNSTer
 
-**Status: Internal Alpha Testing**
+**Status: Deployed at scvmun.esuhsd.org**
 
 An easily deployable, full-stack monolith web application using FastAPI and Vue, designed to serve MUN conferences for position papers
 and final grading.
@@ -112,7 +112,7 @@ npm run dev
 ```
 
 ## Roadmap
-- [ ] First release and conference use at SCVMUN LVI
+- [X] First release and conference use at SCVMUN LVI
 - [ ] Additional test suites and migration scripts
 - [ ] Server hosting and expansion to other conferences
 
