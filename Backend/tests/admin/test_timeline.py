@@ -21,7 +21,6 @@ import pytest
 from crud.database_schema import TimelineEvent
 
 TIMELINE_ROUTES = [
-    ("get", "/api/admin/timeline", {}),
     ("put", "/api/admin/timeline", {"json": {"events": []}}),
 ]
 
@@ -72,12 +71,8 @@ def test_every_route_is_admin_only(client, delegate_headers, method, path, kwarg
 
 
 # ---------------------------------------------------------------------------
-# GET / PUT /admin/timeline
+# PUT /admin/timeline
 # ---------------------------------------------------------------------------
-
-
-def test_the_timeline_starts_empty(client, admin_headers):
-    assert client.get("/api/admin/timeline", headers=admin_headers).json() == {"events": []}
 
 
 def test_events_come_back_sorted_by_time(client, admin_headers):
@@ -108,8 +103,6 @@ def test_the_payload_replaces_the_whole_schedule(client, admin_headers):
 def test_the_conference_start_can_be_re_dated(client, factory, admin_headers):
     """Re-dating is the one edit the pinned row allows - it is how the countdown is set."""
     _pin_conference_start(factory)
-    pinned = client.get("/api/admin/timeline", headers=admin_headers).json()["events"][0]
-    assert pinned["pinned"] is True
 
     response = replace = _replace(
         client,

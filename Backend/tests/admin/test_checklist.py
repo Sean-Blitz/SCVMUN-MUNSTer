@@ -20,9 +20,7 @@ import pytest
 from crud.database_schema import ChecklistProgress, ConferenceChecklist
 
 CHECKLIST_ROUTES = [
-    ("get", "/api/admin/checklist", {}),
     ("put", "/api/admin/checklist", {"json": {"items": []}}),
-    ("get", "/api/admin/schools/1/checklist", {}),
     ("patch", "/api/admin/schools/1/checklist", {"json": {"items": []}}),
 ]
 
@@ -67,12 +65,8 @@ def test_every_route_is_admin_only(client, delegate_headers, method, path, kwarg
 
 
 # ---------------------------------------------------------------------------
-# GET / PUT /admin/checklist
+# PUT /admin/checklist
 # ---------------------------------------------------------------------------
-
-
-def test_the_checklist_starts_empty(client, admin_headers):
-    assert client.get("/api/admin/checklist", headers=admin_headers).json() == {"items": []}
 
 
 def test_putting_labels_assigns_ids_in_order(client, admin_headers):
@@ -188,35 +182,6 @@ def test_the_checklist_has_a_cap(client, admin_headers):
 
 
 # ---------------------------------------------------------------------------
-# GET /admin/schools/{id}/checklist
-# ---------------------------------------------------------------------------
-
-
-def test_a_school_checklist_joins_the_labels_with_its_ticks(
-    client, admin_headers, school
-):
-    _set_labels(client, admin_headers, "Pay the fee", "Book travel")
-
-    body = client.get(
-        f"/api/admin/schools/{school.account_id}/checklist", headers=admin_headers
-    ).json()
-
-    assert body["school_id"] == school.account_id
-    assert body["school_name"] == "Test High School"
-    assert [(item["label"], item["completed"]) for item in body["items"]] == [
-        ("Pay the fee", False),
-        ("Book travel", False),
-    ]
-
-
-def test_an_unknown_school_is_404(client, admin_headers):
-    response = client.get("/api/admin/schools/999999/checklist", headers=admin_headers)
-
-    assert response.status_code == 404
-    assert response.json() == {"message": "No school with id 999999."}
-
-
-# ---------------------------------------------------------------------------
 # PATCH /admin/schools/{id}/checklist
 # ---------------------------------------------------------------------------
 
@@ -324,8 +289,11 @@ def test_one_schools_tick_is_invisible_to_another(
 
     _ticks(client, admin_headers, school, [{"id": line["id"], "completed": True}])
 
-    rival_checklist = client.get(
-        f"/api/admin/schools/{rival_school.account_id}/checklist", headers=admin_headers
-    ).json()
+    body = client.get("/api/admin/displays", headers=admin_headers).json()
+    rival_checklist = next(
+        entry
+        for entry in body["schoolChecklists"]
+        if entry["school_id"] == rival_school.account_id
+    )
 
     assert rival_checklist["items"][0]["completed"] is False

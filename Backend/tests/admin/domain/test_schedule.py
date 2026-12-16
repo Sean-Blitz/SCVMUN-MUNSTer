@@ -168,32 +168,17 @@ def test_get_checklist_returns_labels_only(db):
 # ---------------------------------------------------------------------------
 
 
-def test_a_school_checklist_joins_labels_with_its_ticks(db, factory, school):
-    line = schedule.replace_checklist(db, items=[_Item("Pay the fee")], actor="admin:1").items[0]
-
-    before = schedule.get_school_checklist(db, school.account_id)
-    assert before.school_name == "Test High School"
-    assert [(item.label, item.completed) for item in before.items] == [("Pay the fee", False)]
-
-    schedule.update_school_checklist(
-        db, school.account_id, items=[_Progress(id=line.id, completed=True)], actor="admin:1"
-    )
-
-    after = schedule.get_school_checklist(db, school.account_id)
-    assert after.items[0].completed is True
-
-
 def test_a_tick_can_address_a_line_by_label(db, school):
     schedule.replace_checklist(db, items=[_Item("Pay the fee")], actor="admin:1")
 
-    schedule.update_school_checklist(
+    result = schedule.update_school_checklist(
         db,
         school.account_id,
         items=[_Progress(label="Pay the fee", completed=True)],
         actor="admin:1",
     )
 
-    assert schedule.get_school_checklist(db, school.account_id).items[0].completed is True
+    assert result.items[0].completed is True
 
 
 def test_lines_that_are_not_listed_keep_their_state(db, school):
@@ -204,11 +189,11 @@ def test_lines_that_are_not_listed_keep_their_state(db, school):
         db, school.account_id, items=[_Progress(id=items[0].id, completed=True)], actor="admin:1"
     )
 
-    schedule.update_school_checklist(
+    result = schedule.update_school_checklist(
         db, school.account_id, items=[_Progress(id=items[1].id, completed=True)], actor="admin:1"
     )
 
-    states = schedule.get_school_checklist(db, school.account_id).items
+    states = result.items
     assert [item.completed for item in states] == [True, True]
 
 
@@ -282,7 +267,7 @@ def test_an_unknown_label_carries_the_label(db, school):
 
 def test_an_unknown_school_carries_the_id(db):
     with pytest.raises(UnknownSchoolId) as raised:
-        schedule.get_school_checklist(db, 999_999)
+        schedule.update_school_checklist(db, 999_999, items=[], actor="admin:1")
 
     assert raised.value.school_id == 999_999
 
@@ -297,7 +282,12 @@ def test_a_bulk_tick_reaches_every_school_when_no_ids_are_given(db, factory, sch
     )
 
     assert (result.schools, result.lines) == (2, 1)
-    assert schedule.get_school_checklist(db, rival_school.account_id).items[0].completed is True
+    rival_state = next(
+        row
+        for row in schedule.get_all_school_checklists(db)
+        if row.school_id == rival_school.account_id
+    )
+    assert rival_state.items[0].completed is True
 
 
 def test_a_bulk_tick_with_a_bad_id_writes_nothing(db, factory, school):

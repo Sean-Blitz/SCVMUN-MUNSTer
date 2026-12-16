@@ -20,7 +20,6 @@ import pytest
 import core.audit
 
 BROADCAST_ROUTES = [
-    ("get", "/api/admin/broadcasts", {}),
     ("post", "/api/admin/broadcasts", {"json": {"kind": "announcement", "body": "x"}}),
     ("patch", "/api/admin/broadcasts/1", {"json": {"body": "x"}}),
     ("delete", "/api/admin/broadcasts/1", {}),
@@ -195,46 +194,6 @@ def test_publishing_is_audited(client, admin_headers):
     written = core.audit.read("business")[len(before):]
     assert "broadcast.published" in written
     assert "target=all" in written
-
-
-# ---------------------------------------------------------------------------
-# GET /admin/broadcasts
-# ---------------------------------------------------------------------------
-
-
-def test_the_editor_list_shows_expired_lines_too(client, admin_headers):
-    """This is the editor's view, not the delegate's: an expired line must be deletable."""
-    _announcement(
-        client,
-        admin_headers,
-        body="Expired",
-        starts_at="2026-01-01T00:00:00",
-        ends_at="2026-01-02T00:00:00",
-    )
-
-    body = client.get("/api/admin/broadcasts", headers=admin_headers).json()
-
-    assert [entry["body"] for entry in body["broadcasts"]] == ["Expired"]
-
-
-def test_the_list_can_be_filtered_by_kind(client, admin_headers):
-    _announcement(client, admin_headers, body="Notice")
-    _link(client, admin_headers, body="Handbook")
-
-    body = client.get(
-        "/api/admin/broadcasts", params={"kind": "link"}, headers=admin_headers
-    ).json()
-
-    assert [entry["kind"] for entry in body["broadcasts"]] == ["link"]
-
-
-def test_an_unknown_kind_filter_is_400(client, admin_headers):
-    response = client.get(
-        "/api/admin/broadcasts", params={"kind": "headline"}, headers=admin_headers
-    )
-
-    assert response.status_code == 400
-    assert response.json() == {"message": "kind must be one of: announcement, link."}
 
 
 # ---------------------------------------------------------------------------
