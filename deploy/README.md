@@ -2,18 +2,20 @@
 
 ## nginx: rate limits and body-size caps
 
-Three files here:
+Four files here:
 
 | file | goes to | why there |
 | --- | --- | --- |
 | `nginx/scvmun-zones.conf` | `/etc/nginx/scvmun-zones.conf`, included from `http{}` | `limit_req_zone` is only valid in the `http` context |
 | `nginx/scvmun-site.conf` | `/etc/nginx/sites-available/scvmun` (+ symlink into `sites-enabled`) | the `server{}` blocks |
 | `nginx/scvmun-proxy.conf` | `/etc/nginx/snippets/scvmun-proxy.conf` | the proxy headers, defined once for three locations |
+| `nginx/scvmun-security-headers.conf` | `/etc/nginx/snippets/scvmun-security-headers.conf` | CSP, HSTS and the other browser security headers |
 
 ```bash
 sudo cp deploy/nginx/scvmun-zones.conf /etc/nginx/scvmun-zones.conf
 sudo cp deploy/nginx/scvmun-site.conf  /etc/nginx/sites-available/scvmun
 sudo cp deploy/nginx/scvmun-proxy.conf /etc/nginx/snippets/scvmun-proxy.conf
+sudo cp deploy/nginx/scvmun-security-headers.conf /etc/nginx/snippets/scvmun-security-headers.conf
 sudo ln -s /etc/nginx/sites-available/scvmun /etc/nginx/sites-enabled/scvmun
 # add to /etc/nginx/nginx.conf, inside http{}:
 #   include /etc/nginx/scvmun-zones.conf;
@@ -225,7 +227,7 @@ must not run again on every restart. `seed.py` creates the tables and the pinned
 ### 5. Verify
 
 ```bash
-curl -sI https://your.hostname/ | head -3          # 200, and Strict-Transport-Security
+curl -sI https://your.hostname/ | grep -Ei 'content-security-policy|strict-transport-security'  # CSP + HSTS
 curl -s  https://your.hostname/api/conference      # JSON from the API
 curl -s  https://your.hostname/healthz              # {"status":"ok"} through nginx + API + DB
 curl -sI http://your.hostname/ | grep -i location  # 301 -> https

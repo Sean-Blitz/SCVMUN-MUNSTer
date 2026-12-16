@@ -149,20 +149,45 @@ def log_file(kind: str) -> Path | None:
     return path if path.is_file() else None
 
 
+# The characters a spreadsheet treats as the start of a formula. Tab/newline are included
+# because some importers strip them before deciding; prefixing makes the cell literal text.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def _escape_spreadsheet_formula(text: str) -> str:
+    """Neutralise a cell that a spreadsheet would otherwise execute."""
+    if text[:1] in _FORMULA_PREFIXES:
+        return "'" + text
+    # Importers may trim leading whitespace before checking for a formula.
+    if text.lstrip()[:1] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
 def _csv_cell(value: Any) -> Any:
     """Render one database value as a CSV cell.
 
     Timestamps are naive UTC in the database, so they go out ISO-8601 with an explicit
     offset rather than as a bare local-looking string; JSONB becomes compact JSON in one
     cell; NULL becomes an empty cell, which is the CSV convention.
+
+    Text that a spreadsheet would evaluate as a formula is prefixed with an apostrophe.
+    This matters because delegates choose values that reach this export - most directly
+    ``waiver_signatures.signature_name`` - and an admin may open the CSV in Excel.
     """
     if value is None:
         return ""
     if isinstance(value, datetime):
-        return value.replace(tzinfo=timezone.utc).isoformat(sep=" ", timespec="seconds")
+        return _escape_spreadsheet_formula(
+            value.replace(tzinfo=timezone.utc).isoformat(sep=" ", timespec="seconds")
+        )
     if isinstance(value, (dict, list)):
         # sort_keys so two exports of the same database are byte-identical.
-        return json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
+        return _escape_spreadsheet_formula(
+            json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
+        )
+    if isinstance(value, str):
+        return _escape_spreadsheet_formula(value)
     return value
 
 

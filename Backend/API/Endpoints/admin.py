@@ -359,6 +359,11 @@ def _broadcast_error(exc: domain_errors.DomainError) -> HTTPException:
         )
     if isinstance(exc, domain_errors.EmptyBroadcastBody):
         return HTTPException(status.HTTP_400_BAD_REQUEST, "body cannot be empty.")
+    if isinstance(exc, domain_errors.InvalidUrl):
+        return HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "A conference link must be an absolute http(s) URL.",
+        )
     if isinstance(exc, domain_errors.LinkNeedsUrl):
         return HTTPException(
             status.HTTP_400_BAD_REQUEST, "A conference link needs a url."
@@ -705,6 +710,11 @@ def _school_error(exc: domain_errors.DomainError) -> HTTPException:
         return HTTPException(
             status.HTTP_400_BAD_REQUEST,
             f"{exc.field.replace('_', ' ')} cannot be blank.",
+        )
+    if isinstance(exc, domain_errors.InvalidUrl):
+        return HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "The invoice URL must be an absolute http(s) URL.",
         )
     if isinstance(exc, domain_errors.DelegateLabelsTooLong):
         return HTTPException(

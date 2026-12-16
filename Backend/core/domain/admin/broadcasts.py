@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 import core.audit
 from core import controls
+from core.domain import urls
 from core.domain.admin.committees import require_committee
 from core.domain.errors import (
     AnnouncementHasUrl,
@@ -52,6 +53,10 @@ def _validate_broadcast(
         raise LinkNeedsUrl()
     if kind == "announcement" and url is not None:
         raise AnnouncementHasUrl()
+    if url is not None:
+        # The dashboard renders this value into an <a href>; a non-http(s) scheme would be
+        # run as script. An announcement with a URL is already refused above.
+        url = urls.validate_http_url(url)
 
     if committee_name is not None:
         committee_name = committee_name.strip() or None

@@ -43,8 +43,8 @@
                 class="link-box"
               >
                 <a
-                  v-if="link.url && link.text"
-                  :href="link.url"
+                  v-if="safeHref(link.url) && link.text"
+                  :href="safeHref(link.url)"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -212,6 +212,7 @@ import { ref, computed, onMounted } from 'vue'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
 import PlatformBar from '@/components/PlatformBar.vue'
+import { safeHref } from '@/utils/url'
 
 const toastStore = useToastStore()
 

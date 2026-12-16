@@ -88,8 +88,8 @@
             <div class="info-row">
               <span class="info-label">Invoice Link:</span>
               <a
-                v-if="billing.invoiceUrl"
-                :href="billing.invoiceUrl"
+                v-if="safeHref(billing.invoiceUrl)"
+                :href="safeHref(billing.invoiceUrl)"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="invoice-link"
@@ -137,6 +137,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
+import { safeHref } from '@/utils/url'
 
 const toastStore = useToastStore()
 const router = useRouter()

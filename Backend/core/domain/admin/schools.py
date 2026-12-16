@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 import core.audit
 import core.storage
 import crud.onboarding as onboarding
-from core.domain import papers
+from core.domain import papers, urls
 from core.domain.admin.committees import require_committee
 from core.domain.errors import (
     AccountMissing,
@@ -165,6 +165,8 @@ def create_school(db: Session, *, values: dict, actor: str) -> SchoolEntry:
     if values["payment_status"] not in onboarding.PAYMENT_STATUSES:
         raise InvalidPaymentStatus(tuple(onboarding.PAYMENT_STATUSES))
 
+    values["invoiceURL"] = urls.validate_http_url(values.get("invoiceURL"))
+
     school_name = values["school_name"].strip()
     if require_exists(db, school_name):
         # Not a hash-reissue: keeping the same school_name is what ties its delegates'
@@ -222,8 +224,10 @@ def update_school(db: Session, school_id: int, *, changes: dict, actor: str) -> 
     ):
         raise InvalidPaymentStatus(tuple(onboarding.PAYMENT_STATUSES))
 
-    if "invoiceURL" in changes and changes["invoiceURL"] is not None:
-        changes["invoiceURL"] = changes["invoiceURL"].strip() or None
+    if "invoiceURL" in changes:
+        # The advisor renders this into an <a href>; only http(s) is safe there. Blank
+        # clears it, a bad scheme is refused rather than stored.
+        changes["invoiceURL"] = urls.validate_http_url(changes["invoiceURL"])
 
     old_name = school.school_name
     new_name = changes.get("school_name", old_name)

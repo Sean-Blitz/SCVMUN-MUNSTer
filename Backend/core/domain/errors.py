@@ -15,6 +15,13 @@ class DomainError(Exception):
     """Base class for every failure a use case reports."""
 
 
+# --- shared link validation -------------------------------------------------------------
+
+
+class InvalidUrl(DomainError):
+    """A stored link is not an absolute http(s) URL."""
+
+
 # --- delegate use cases ----------------------------------------------------------------
 
 

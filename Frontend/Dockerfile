@@ -52,6 +52,8 @@ RUN apk add --no-cache openssl \
 # Goes into conf.d, which nginx.conf includes inside http{} - so the limit_req_zone
 # directives in it are valid, and the default server there is replaced by ours.
 COPY nginx/scvmun.conf /etc/nginx/conf.d/scvmun.conf
+# Browser security headers, included by that server block.
+COPY nginx/scvmun-security-headers.conf /etc/nginx/scvmun-security-headers.conf
 
 COPY --from=build /app/dist /usr/share/nginx/html
 
