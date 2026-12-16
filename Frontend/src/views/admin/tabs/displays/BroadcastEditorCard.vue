@@ -101,7 +101,7 @@
 </template>
 
 <script setup>
-import { onActivated, onDeactivated } from 'vue'
+import { onDeactivated } from 'vue'
 import { useBroadcasts } from '../../composables/useBroadcasts'
 
 // The form half of the delegate display. Its published-list twin reads the same singleton,
@@ -109,7 +109,6 @@ import { useBroadcasts } from '../../composables/useBroadcasts'
 const {
   broadcastKinds,
   broadcastKind,
-  broadcasts,
   committees,
   savingBroadcast,
   newBroadcast,
@@ -117,16 +116,10 @@ const {
   broadcastBodyPlaceholder,
   broadcastCapacity,
   targetFull,
-  loadBroadcasts,
   selectBroadcastKind,
   createBroadcast,
   editingId
 } = useBroadcasts()
-
-// Entry refresh, as the old ContentTab hook did: never refetch a list that is already loaded.
-onActivated(() => {
-  if (!broadcasts.value.length) loadBroadcasts()
-})
 
 // Leaving the tab cancels an in-progress row edit in the list card, which is what switchTab
 // used to do; the edit state lives in the shared composable, so it is cleared here.

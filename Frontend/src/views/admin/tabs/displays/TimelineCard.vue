@@ -84,45 +84,27 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
-import { onActivated, ref } from 'vue'
+import { ref } from 'vue'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
+import { useDisplaysOverview } from '../../composables/useDisplaysOverview'
 import { toLocalInput, toUtcIso } from '../../utils/datetime'
 
-// Self-contained: nothing else on the Displays tab reads the timeline, so its state stays
-// here rather than in a composable. It was its own tab until the displays were grouped by
-// role; the card and its behaviour are unchanged.
+// The timeline data itself lives in the tab's shared overview snapshot; only its save state
+// stays local.
 const toastStore = useToastStore()
 
 const timelinePhases = [
   { value: 'preConference', label: 'Pre-conference' },
   { value: 'duringConference', label: 'During conference' }
 ]
-const timelineEvents = ref([])
-const loadingTimeline = ref(false)
+const { timelineEvents, timelineDirty, loading, loadDisplays } = useDisplaysOverview()
+const loadingTimeline = loading
 const savingTimeline = ref(false)
-const timelineDirty = ref(false)
 const maxTimelineEvents = 30 // mirrors MAX_TIMELINE_EVENTS in admin.py
 
-const loadTimeline = async () => {
-  loadingTimeline.value = true
-  try {
-    const response = await apiClient.get('/admin/timeline')
-    // Stored as naive UTC, edited as local wall-clock time.
-    timelineEvents.value = (response.data.events || []).map((event) => ({
-      id: event.id,
-      phase: event.phase,
-      label: event.label,
-      starts_at: toLocalInput(event.starts_at),
-      pinned: Boolean(event.pinned)
-    }))
-    timelineDirty.value = false
-  } catch (error) {
-    // Backend errors pop up via the global toast interceptor
-  } finally {
-    loadingTimeline.value = false
-  }
-}
+// The Reload button is the one deliberate way to replace an unsaved timeline draft.
+const loadTimeline = () => loadDisplays({ forceTimeline: true })
 
 const addTimelineEvent = () => {
   timelineEvents.value.push({
@@ -183,9 +165,4 @@ const saveTimeline = async () => {
     savingTimeline.value = false
   }
 }
-
-// Refreshed on entry, but never over unsaved edits - the same rule the old tab had.
-onActivated(() => {
-  if (!timelineDirty.value) loadTimeline()
-})
 </script>

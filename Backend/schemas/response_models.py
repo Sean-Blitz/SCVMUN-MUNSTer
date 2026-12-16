@@ -504,6 +504,22 @@ class TimelineListResponse(BaseModel):
     events: list[TimelineEntry] = []
 
 
+class DisplaysOverviewResponse(BaseModel):
+    """The read-only snapshot the Admin -> Displays tab needs.
+
+    `schoolChecklists` is one entry per school, sorted by school name; the tab's school
+    picker and summary derive their `{id, name}` rows from it instead of calling
+    GET /admin/schools. The advisor hash is intentionally absent: Displays only needs names,
+    while Schools Management still reads the full school list.
+    """
+
+    broadcasts: list[BroadcastEntry] = []
+    committees: list[str] = []
+    checklist: ConferenceChecklistResponse = ConferenceChecklistResponse()
+    schoolChecklists: list[SchoolChecklistResponse] = []
+    timeline: TimelineListResponse = TimelineListResponse()
+
+
 # --- Waivers ---------------------------------------------------------------------------
 
 

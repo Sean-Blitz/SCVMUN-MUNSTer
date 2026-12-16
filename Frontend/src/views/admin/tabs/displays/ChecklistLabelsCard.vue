@@ -51,7 +51,6 @@
 
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
-import { onActivated } from 'vue'
 import { useChecklistAdmin } from '../../composables/useChecklistAdmin'
 
 // The shared labels half. Saving them re-reads the progress card's ticks, which is why the
@@ -62,14 +61,8 @@ const {
   savingChecklist,
   checklistDirty,
   maxChecklistItems,
-  loadChecklist,
   addChecklistItem,
   removeChecklistItem,
   saveChecklist
 } = useChecklistAdmin()
-
-// Refreshed on entry, but never over an unsaved draft - the same rule the old tab had.
-onActivated(() => {
-  if (!checklistDirty.value) loadChecklist()
-})
 </script>

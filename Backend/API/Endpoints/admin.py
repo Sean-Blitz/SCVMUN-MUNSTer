@@ -21,6 +21,7 @@ import core.audit
 from core.domain.admin import awards as awards_domain
 from core.domain.admin import broadcasts as broadcasts_domain
 from core.domain.admin import committees as committees_domain
+from core.domain.admin import displays as displays_domain
 from core.domain import errors as domain_errors
 from core.domain.admin import hashes as hashes_domain
 from core.domain.admin import passwords as passwords_domain
@@ -38,9 +39,10 @@ from schemas.request_models import (
 )
 from schemas.response_models import (
     AdminDashboardStatsResponse, AwardsOverviewResponse, BroadcastEntry,
-    BroadcastListResponse, CommitteeChairEntry, CommitteeDetailResponse,
+    CommitteeChairEntry, CommitteeDetailResponse,
     ConferenceChecklistResponse, DelegateRemovedResponse, HashEntry, HashListResponse,
     BulkChecklistProgressResponse, PasswordResetResponse, SchoolChecklistResponse,
+    DisplaysOverviewResponse,
     SchoolDelegateEntry,
     SchoolDetailResponse, RubricResponse, SchoolDeletedResponse, SchoolEntry, SchoolListResponse,
     TimelineListResponse,
@@ -70,6 +72,20 @@ def get_dashboard_stats(
         it renders the "No downtime" message, which is also what a fresh install with no probe
         data shows."""
     return interface_domain.get_dashboard_stats(db)
+
+
+# --- Displays tab aggregate read ---
+# One request replaces the per-card reads and the per-school checklist fan-out. The writes
+# for these features stay on their own routes.
+
+
+@router.get("/displays", response_model=DisplaysOverviewResponse)
+def get_displays_overview(
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> DisplaysOverviewResponse:
+    """Everything the Admin -> Displays tab reads, in one response."""
+    return displays_domain.get_displays_overview(db)
 
 
 def _log_response(kind: str, download_name: str) -> Response:
@@ -370,19 +386,6 @@ def _broadcast_error(exc: domain_errors.DomainError) -> HTTPException:
             status.HTTP_404_NOT_FOUND, f"No broadcast with id {exc.broadcast_id}."
         )
     return HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal server error.")
-
-
-@router.get("/broadcasts", response_model=BroadcastListResponse)
-def list_broadcasts(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    kind: Annotated[str | None, Query(description="'announcement' or 'link'")] = None,
-    db: Session = Depends(get_db),
-) -> BroadcastListResponse:
-    """List every broadcast, expired ones included: this is the editor's view."""
-    try:
-        return broadcasts_domain.list_broadcasts(db, kind=kind)
-    except domain_errors.DomainError as exc:
-        raise _broadcast_error(exc) from exc
 
 
 @router.post("/broadcasts", response_model=BroadcastEntry, status_code=status.HTTP_201_CREATED)
@@ -860,15 +863,6 @@ def delete_school(
         raise _school_error(exc) from exc
 
 
-@router.get("/checklist", response_model=ConferenceChecklistResponse)
-def get_checklist(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    db: Session = Depends(get_db),
-) -> ConferenceChecklistResponse:
-    """The shared checklist labels, in display order. Ticks are per school (§8.7.4)."""
-    return schedule_domain.get_checklist(db)
-
-
 @router.put("/checklist", response_model=ConferenceChecklistResponse)
 def replace_checklist(
     payload: ChecklistUpdateRequest,
@@ -886,19 +880,6 @@ def replace_checklist(
         return schedule_domain.replace_checklist(
             db, items=payload.items, actor=core.audit.actor(user)
         )
-    except domain_errors.DomainError as exc:
-        raise _schedule_error(exc) from exc
-
-
-@router.get("/schools/{school_id}/checklist", response_model=SchoolChecklistResponse)
-def get_school_checklist(
-    school_id: int,
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    db: Session = Depends(get_db),
-) -> SchoolChecklistResponse:
-    """The shared labels with this school's ticks - what its advisor sees, plus the ids."""
-    try:
-        return schedule_domain.get_school_checklist(db, school_id)
     except domain_errors.DomainError as exc:
         raise _schedule_error(exc) from exc
 
@@ -1028,15 +1009,6 @@ def _schedule_error(exc: domain_errors.DomainError) -> HTTPException:
             "Change its time instead.",
         )
     return HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal server error.")
-
-
-@router.get("/timeline", response_model=TimelineListResponse)
-def get_timeline(
-    user: Annotated[CurrentUser, Depends(get_current_user)],
-    db: Session = Depends(get_db),
-) -> TimelineListResponse:
-    """The conference schedule, earliest first. Empty until an admin fills it in."""
-    return schedule_domain.get_timeline(db)
 
 
 @router.put("/timeline", response_model=TimelineListResponse)

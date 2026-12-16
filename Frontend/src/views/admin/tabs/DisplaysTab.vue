@@ -47,17 +47,24 @@
 </template>
 
 <script setup>
+import { onActivated } from 'vue'
 import BroadcastEditorCard from './displays/BroadcastEditorCard.vue'
 import BroadcastListCard from './displays/BroadcastListCard.vue'
 import ChecklistLabelsCard from './displays/ChecklistLabelsCard.vue'
 import ChecklistProgressCard from './displays/ChecklistProgressCard.vue'
 import TimelineCard from './displays/TimelineCard.vue'
+import { useDisplaysOverview } from '../composables/useDisplaysOverview'
 
 // The "Delegate Content" and "Timeline" tabs were the same job from three directions: what
 // one role sees on their own dashboard. Grouping them by role keeps the card behaviour and
-// the endpoints exactly as they were - only the addressing changed - and puts the editor that
-// publishes next to the list that shows what is live.
+// puts the editor that publishes next to the list that shows what is live.
 //
-// Each card owns its own state and its own entry refresh, so this component is layout only:
-// there is nothing here to keep in step when a card changes.
+// The cards keep their feature state, but the entry refresh belongs here: one onActivated
+// hook issues the single GET /admin/displays the whole tab reads. Draft flags in the shared
+// overview store decide which sections of the response may replace local edits.
+const { loadDisplays } = useDisplaysOverview()
+
+onActivated(() => {
+  loadDisplays()
+})
 </script>

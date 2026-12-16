@@ -205,9 +205,45 @@ def update_checklists_bulk(
     return BulkChecklistProgressResponse(schools=len(schools), lines=len(resolved))
 
 
-def get_school_checklist(db: Session, school_id: int) -> SchoolChecklistResponse:
-    """The shared labels with this school's ticks - what its advisor sees, plus the ids."""
-    return _school_checklist(db, require_school_by_id(db, school_id))
+def get_all_school_checklists(db: Session) -> list[SchoolChecklistResponse]:
+    """Every school's checklist, sorted by school name, in three queries total.
+
+    This is the batch version of `_school_checklist`: the Displays tab needs every school at
+    once, and a Python loop over the per-school helper would turn one fan-out into another -
+    the requests would be gone, but the database would still see N queries. Labels and
+    progress are read once and assembled in memory, so the query count stays constant as the
+    conference grows.
+    """
+    schools = list(
+        db.scalars(select(School).order_by(School.school_name, School.account_id)).all()
+    )
+    labels = _ordered_items(db)
+    progress = {
+        (school_id, item_id): bool(completed)
+        for school_id, item_id, completed in db.execute(
+            select(
+                ChecklistProgress.school_id,
+                ChecklistProgress.item_id,
+                ChecklistProgress.completed,
+            )
+        ).all()
+    }
+
+    return [
+        SchoolChecklistResponse(
+            school_id=school.account_id,
+            school_name=school.school_name,
+            items=[
+                SchoolChecklistItem(
+                    id=item.id,
+                    label=item.label,
+                    completed=progress.get((school.account_id, item.id), False),
+                )
+                for item in labels
+            ],
+        )
+        for school in schools
+    ]
 
 
 def _resolve_progress_items(db: Session, items: list) -> list[tuple[ConferenceChecklist, bool]]:

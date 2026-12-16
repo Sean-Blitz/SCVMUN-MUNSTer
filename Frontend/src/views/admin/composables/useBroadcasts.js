@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
+import { useDisplaysOverview } from './useDisplaysOverview'
 import { toLocalInput, toUtcIso } from '../utils/datetime'
 
 /**
@@ -18,6 +19,8 @@ import { toLocalInput, toUtcIso } from '../utils/datetime'
 
 // Mirror of core.controls.BROADCAST_LIMITS in the backend, used to show capacity.
 // The backend is still the authority: it returns 409 if a create would overflow.
+const { broadcasts, committees, loading, loadDisplays } = useDisplaysOverview()
+
 const broadcastLimits = {
   announcement: { global: 2, committee: 1 },
   link: { global: 2, committee: 3 }
@@ -29,9 +32,7 @@ const broadcastKinds = [
 ]
 
 const broadcastKind = ref('announcement')
-const broadcasts = ref([])
-const committees = ref([])
-const loadingBroadcasts = ref(false)
+const loadingBroadcasts = loading
 const savingBroadcast = ref(false)
 const editingId = ref(null)
 
@@ -167,21 +168,9 @@ const canMove = (row, delta) => {
 }
 
 // ---------- Actions ----------
-const loadBroadcasts = async () => {
-  loadingBroadcasts.value = true
-  try {
-    const [listResponse, committeeResponse] = await Promise.all([
-      apiClient.get('/admin/broadcasts'),
-      apiClient.get('/admin/committees')
-    ])
-    broadcasts.value = listResponse.data.broadcasts || []
-    committees.value = committeeResponse.data || []
-  } catch (error) {
-    // Backend errors pop up via the global toast interceptor
-  } finally {
-    loadingBroadcasts.value = false
-  }
-}
+// Refreshing broadcasts is the same single snapshot request the rest of the tab uses. The
+// list responds to every card's Reload button, which is why this remains as a named action.
+const loadBroadcasts = () => loadDisplays()
 
 const selectBroadcastKind = (kind) => {
   broadcastKind.value = kind
@@ -209,7 +198,7 @@ const createBroadcast = async () => {
     })
     newBroadcast.value = emptyBroadcast()
     toastStore.showToast('It is now live on the delegate dashboard.', 'success')
-    await loadBroadcasts()
+    await loadDisplays()
   } catch (error) {
     // 409 (target full) and validation errors pop up via the interceptor
   } finally {
@@ -246,7 +235,7 @@ const saveBroadcast = async (row) => {
     })
     cancelEdit()
     toastStore.showToast('The changes have been saved.', 'success')
-    await loadBroadcasts()
+    await loadDisplays()
   } catch (error) {
     // Backend errors pop up via the interceptor
   } finally {
@@ -270,7 +259,7 @@ const moveBroadcast = async (row, delta) => {
         apiClient.patch(`/admin/broadcasts/${entry.id}`, { position })
       )
     )
-    await loadBroadcasts()
+    await loadDisplays()
   } catch (error) {
     // Backend errors pop up via the interceptor
   } finally {
@@ -286,7 +275,7 @@ const deleteBroadcast = async (row) => {
   try {
     await apiClient.delete(`/admin/broadcasts/${row.id}`)
     toastStore.showToast('The line has been deleted.', 'success')
-    await loadBroadcasts()
+    await loadDisplays()
   } catch (error) {
     // Backend errors pop up via the interceptor
   } finally {

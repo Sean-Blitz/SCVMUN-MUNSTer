@@ -89,67 +89,59 @@
   </select>
 
   <template v-if="progressSchoolId !== null">
-    <p v-if="loadingProgress" class="section-desc">Loading progress…</p>
+    <p v-if="!progressItems.length" class="empty-state">
+      No checklist lines have been saved yet. Add them on the left first.
+    </p>
 
-    <template v-else>
-      <p v-if="!progressItems.length" class="empty-state">
-        No checklist lines have been saved yet. Add them on the left first.
-      </p>
+    <div v-for="item in progressItems" :key="item.id" class="checklist-row">
+      <input
+        v-model="item.completed"
+        type="checkbox"
+        :title="item.completed ? 'Done' : 'Outstanding'"
+        @change="progressDirty = true"
+      />
+      <span class="progress-label">{{ item.label }}</span>
+    </div>
 
-      <div v-for="item in progressItems" :key="item.id" class="checklist-row">
-        <input
-          v-model="item.completed"
-          type="checkbox"
-          :title="item.completed ? 'Done' : 'Outstanding'"
-          @change="progressDirty = true"
-        />
-        <span class="progress-label">{{ item.label }}</span>
-      </div>
-
-      <div class="row-actions">
-        <button
-          class="btn-refresh"
-          :disabled="savingProgress || !progressDirty"
-          @click="saveProgress"
-        >
-          {{ savingProgress ? 'Saving...' : 'Save progress' }}
-        </button>
-        <span v-if="progressDirty" class="capacity-warning">Unsaved changes</span>
-        <span class="capacity-note">{{ progressDone }}/{{ progressItems.length }} ticked</span>
-      </div>
-    </template>
+    <div class="row-actions">
+      <button
+        class="btn-refresh"
+        :disabled="savingProgress || !progressDirty"
+        @click="saveProgress"
+      >
+        {{ savingProgress ? 'Saving...' : 'Save progress' }}
+      </button>
+      <span v-if="progressDirty" class="capacity-warning">Unsaved changes</span>
+      <span class="capacity-note">{{ progressDone }}/{{ progressItems.length }} ticked</span>
+    </div>
   </template>
 </div>
 </template>
 
 <script setup>
-import { computed, onActivated, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useToastStore } from '@/stores/toast'
 import { useChecklistAdmin } from '../../composables/useChecklistAdmin'
-import { useSchools } from '../../composables/useSchools'
 
 const toastStore = useToastStore()
 
-// The per-school half. The school list is the shared one (useSchools), because Schools
-// Management creates those rows and the picker must see a new school without a reload.
+// The per-school half. Schools and their ticks come from the tab's one overview snapshot,
+// so selecting a school never sends another request.
 const {
   progressSchoolId,
   progressItems,
-  loadingProgress,
   savingProgress,
   progressDirty,
   progressDone,
   onProgressSchoolChange,
   saveProgress,
+  schools,
   allProgress,
   loadingAllProgress,
-  loadAllProgress,
   bulkSaving,
   applyToSchools,
   checklistItems
 } = useChecklistAdmin()
-
-const { schools, loadSchools } = useSchools()
 
 // ---------- Selection + bulk ticking ----------
 // The selection decides which schools a line checkbox applies to. It starts empty so nothing
@@ -218,12 +210,4 @@ const progressCount = (schoolId) => {
   const entry = allProgress.value[schoolId]
   return entry ? `${entry.done}/${entry.total}` : '—'
 }
-
-onActivated(async () => {
-  // Show the loading line straight away: the school list is usually warm, so without this
-  // the summary would flash "—" for every row while the fan-out is in flight.
-  loadingAllProgress.value = true
-  if (!schools.value.length) await loadSchools()
-  await loadAllProgress()
-})
 </script>
