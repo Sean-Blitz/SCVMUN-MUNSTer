@@ -101,6 +101,16 @@ def test_a_link_without_a_url_is_400(client, admin_headers):
     assert response.json() == {"message": "A conference link needs a url."}
 
 
+def test_a_javascript_link_is_400(client, admin_headers):
+    """The link becomes an <a href>; a script URL must never be stored."""
+    response = _link(client, admin_headers, url="javascript:alert(1)")
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "message": "A conference link must be an absolute http(s) URL."
+    }
+
+
 def test_an_announcement_cannot_carry_a_url(client, admin_headers):
     response = _announcement(client, admin_headers, url="https://example.test")
 

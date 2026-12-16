@@ -14,7 +14,8 @@ from datetime import datetime, timedelta, timezone
 
 import core.monitor
 from core.domain.admin import interface
-from crud.database_schema import Account, Base
+from crud.database_schema import Account, Base, WaiverForm, WaiverSignature
+from crud.db import utcnow
 
 
 # ---------------------------------------------------------------------------
@@ -74,6 +75,17 @@ def test_a_csv_cell_leaves_scalars_alone():
     assert interface._csv_cell(42) == 42
 
 
+def test_a_csv_cell_disarms_text_a_spreadsheet_would_run_as_a_formula():
+    """A delegate chooses their signature name; Excel must not evaluate it."""
+    assert interface._csv_cell("=1+1") == "'=1+1"
+    assert interface._csv_cell("+SUM(A1)") == "'+SUM(A1)"
+    assert interface._csv_cell("-2+3") == "'-2+3"
+    assert interface._csv_cell("@SUM(A1)") == "'@SUM(A1)"
+    assert interface._csv_cell("  =1+1") == "'  =1+1"
+    assert interface._csv_cell("\t=1+1") == "'\t=1+1"
+    assert interface._csv_cell("France") == "France"
+
+
 # ---------------------------------------------------------------------------
 # The database export
 # ---------------------------------------------------------------------------
@@ -109,6 +121,42 @@ def test_the_export_is_not_redacted(db, factory):
     account = factory.account(role="delegate", identifier="SECRET-CODE-1")
 
     assert account.identifier in interface.database_csv(db).payload
+
+
+def test_the_export_escapes_a_delegate_signature_name(db, factory):
+    """The signer-supplied name reaches the export, so it must not become a formula."""
+    account = factory.account(role="delegate", identifier="FORMULA-SIGNER")
+    form = WaiverForm(
+        title="Waiver",
+        description="",
+        agreement="",
+        audience="delegate",
+        questions=[],
+        signature_slots=[],
+        versions=[],
+        version=1,
+        active=True,
+    )
+    db.add(form)
+    db.flush()
+    db.add(
+        WaiverSignature(
+            form_id=form.id,
+            account_id=account.id,
+            answers={},
+            form_version=1,
+            signature_name='=HYPERLINK("https://evil.test","click")',
+            signatures=[],
+            signed_at=utcnow(),
+            amendments=[],
+        )
+    )
+    db.commit()
+
+    payload = interface.database_csv(db).payload
+
+    assert "'=HYPERLINK" in payload
+    assert "\n=HYPERLINK" not in payload
 
 
 # ---------------------------------------------------------------------------

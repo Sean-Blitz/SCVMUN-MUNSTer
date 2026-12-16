@@ -26,6 +26,7 @@ from core.domain.errors import (
     BroadcastNotFound,
     EmptyBroadcastBody,
     InvalidBroadcastKind,
+    InvalidUrl,
     InvertedWindow,
     LinkNeedsUrl,
     UnknownCommittee,
@@ -84,6 +85,15 @@ def test_an_unknown_committee_is_refused(db):
         _create(db, committee_name="NONEXISTENT")
 
     assert raised.value.committee_name == "NONEXISTENT"
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "/relative"],
+)
+def test_a_link_url_must_be_an_absolute_http_or_https_url(db, url):
+    with pytest.raises(InvalidUrl):
+        _create(db, kind="link", body="Handbook", url=url)
 
 
 def test_the_body_and_url_are_trimmed(db):

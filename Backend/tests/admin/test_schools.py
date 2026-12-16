@@ -133,6 +133,16 @@ def test_payment_status_and_invoice_are_stored(client, db, admin_headers):
     assert school.invoiceURL == "https://example.test/invoice.pdf"
 
 
+def test_a_javascript_invoice_url_is_400(client, admin_headers):
+    """The advisor renders the invoice URL as a link, so only http(s) is accepted."""
+    response = _create(client, admin_headers, invoiceURL="javascript:alert(1)")
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "message": "The invoice URL must be an absolute http(s) URL."
+    }
+
+
 def test_a_duplicate_name_is_409(client, admin_headers):
     """The name ties a school's papers, ticks and invoice together, so it is a mistake to surface.
     """

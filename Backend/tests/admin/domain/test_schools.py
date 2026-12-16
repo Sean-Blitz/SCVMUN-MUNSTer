@@ -24,6 +24,7 @@ from core.domain.errors import (
     DelegateNotInSchool,
     DelegatePairTaken,
     InvalidPaymentStatus,
+    InvalidUrl,
     MissingSchoolFields,
     NoChanges,
     SchoolExists,
@@ -97,6 +98,11 @@ def test_an_invalid_payment_status_carries_the_options(db):
         _create(db, payment_status="half paid")
 
     assert raised.value.options == ("paid", "partially paid", "unpaid")
+
+
+def test_an_invoice_url_must_be_http_or_https(db):
+    with pytest.raises(InvalidUrl):
+        _create(db, invoiceURL="javascript:alert(1)")
 
 
 def test_a_duplicate_name_is_refused(db):
@@ -192,6 +198,17 @@ def test_an_empty_invoice_url_becomes_null(db):
     created = _create(db, invoiceURL="https://example.test/i.pdf")
 
     schools.update_school(db, created.id, changes={"invoiceURL": "   "}, actor="admin:1")
+
+    assert db.get(School, created.id).invoiceURL is None
+
+
+def test_an_unsafe_invoice_url_is_refused_on_update(db):
+    created = _create(db)
+
+    with pytest.raises(InvalidUrl):
+        schools.update_school(
+            db, created.id, changes={"invoiceURL": "javascript:alert(1)"}, actor="admin:1"
+        )
 
     assert db.get(School, created.id).invoiceURL is None
 
