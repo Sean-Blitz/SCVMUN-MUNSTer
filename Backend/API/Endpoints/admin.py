@@ -29,10 +29,12 @@ from core.domain.admin import interface as interface_domain
 from core.domain.admin import schedule as schedule_domain
 from core.domain.admin import rubrics as rubrics_domain
 from core.domain.admin import schools as schools_domain
+from core.domain import login_links as login_links_domain
 from crud.db import get_db
 from schemas.request_models import (
     BroadcastRequest, BroadcastUpdateRequest, ChairHashRequest, ChairRequest,
     ChairUpdateRequest, CommitteeRequest, CommitteeUpdateRequest, DelegateUpdateRequest,
+    LoginLinkUpdateRequest,
     SchoolRequest, SchoolUpdateRequest, ChecklistProgressRequest, ChecklistUpdateRequest,
     BulkChecklistProgressRequest, DelegateHashRequest, NewHashRequest, RubricUpdateRequest,
     TimelineUpdateRequest,
@@ -43,6 +45,7 @@ from schemas.response_models import (
     ConferenceChecklistResponse, DelegateRemovedResponse, HashEntry, HashListResponse,
     BulkChecklistProgressResponse, PasswordResetResponse, SchoolChecklistResponse,
     DisplaysOverviewResponse,
+    LoginLinkEntry,
     SchoolDelegateEntry,
     SchoolDetailResponse, RubricResponse, SchoolDeletedResponse, SchoolEntry, SchoolListResponse,
     TimelineListResponse,
@@ -86,6 +89,40 @@ def get_displays_overview(
 ) -> DisplaysOverviewResponse:
     """Everything the Admin -> Displays tab reads, in one response."""
     return displays_domain.get_displays_overview(db)
+
+
+def _login_link_error(exc: domain_errors.DomainError) -> HTTPException:
+    if isinstance(exc, domain_errors.InvalidUrl):
+        return HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "A login link must be an absolute http(s) URL or a path inside this site.",
+        )
+    if isinstance(exc, domain_errors.EmptyLoginLinkLabel):
+        return HTTPException(status.HTTP_400_BAD_REQUEST, "A login link needs a label.")
+    if isinstance(exc, domain_errors.LoginLinkNotFound):
+        return HTTPException(
+            status.HTTP_404_NOT_FOUND, f"No login link with id {exc.link_id}."
+        )
+    return HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal server error.")
+
+
+@router.patch("/login-links/{link_id}", response_model=LoginLinkEntry)
+def update_login_link(
+    link_id: int,
+    payload: LoginLinkUpdateRequest,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> LoginLinkEntry:
+    """Change the label or destination of one button at the top of the login screen."""
+    try:
+        return login_links_domain.update_login_link(
+            db,
+            link_id,
+            changes=payload.model_dump(exclude_unset=True),
+            actor=core.audit.actor(user),
+        )
+    except domain_errors.DomainError as exc:
+        raise _login_link_error(exc) from exc
 
 
 def _log_response(kind: str, download_name: str) -> Response:

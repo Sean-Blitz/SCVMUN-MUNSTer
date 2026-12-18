@@ -1,5 +1,33 @@
 <template>
   <div class="page-container">
+    <!-- Conference buttons live in the blue strip, above the cream panel. -->
+    <nav v-if="visibleLoginLinks.length" class="login-links" aria-label="Conference links">
+      <component
+        :is="isExternalLink(link.url) ? 'a' : RouterLink"
+        v-for="link in visibleLoginLinks"
+        :key="link.id"
+        class="login-link"
+        v-bind="linkAttrs(link)"
+      >
+        <span>{{ link.label }}</span>
+        <svg
+          v-if="isExternalLink(link.url)"
+          class="login-link-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M14 4h6v6" />
+          <path d="M20 4 10.5 13.5" />
+          <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+        </svg>
+      </component>
+    </nav>
+
     <main class="panel" :class="{ 'is-revealed': revealed }">
       <!-- The logo arrives alone in the middle, then the stage parts: logo to the left,
            sign-in group to the right, each the same distance from the centre. -->
@@ -101,7 +129,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { getHomeRouteForRole } from '@/router'
 import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
@@ -116,6 +144,45 @@ const toastStore = useToastStore()
 const userHash = ref('')
 const userPassword = ref('')
 const isLoading = ref(false)
+
+// ---------- Top-of-screen conference links ----------
+// The buttons are admin-managed via Displays. Absolute http(s) addresses open in a new tab
+// (hence the exit icon); a same-site path like "/program" uses the router.
+const loginLinks = ref([])
+
+const resolveLink = (value) => {
+  if (typeof value !== 'string') return null
+  const url = value.trim()
+  if (!url || url.includes('\\')) return null
+  if (url.startsWith('/') && !url.startsWith('//')) return url
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
+const visibleLoginLinks = computed(() =>
+  loginLinks.value.filter((link) => resolveLink(link.url))
+)
+const isExternalLink = (url) => /^https?:\/\//i.test(String(url || '').trim())
+const linkAttrs = (link) =>
+  isExternalLink(link.url)
+    ? { href: resolveLink(link.url), target: '_blank', rel: 'noopener noreferrer' }
+    : { to: resolveLink(link.url) }
+
+const loadLoginLinks = async () => {
+  try {
+    const response = await apiClient.get('/conference/links')
+    loginLinks.value = Array.isArray(response.data?.links) ? response.data.links : []
+  } catch {
+    // The global interceptor has already reported the failure; show no buttons.
+    loginLinks.value = []
+  }
+}
+
+onMounted(loadLoginLinks)
 
 // Soap-bubble material: the approved light-glass preset (the page is white) plus the
 // catalogue preview's lighting and reflection settings.
@@ -357,11 +424,60 @@ const handleRegister = async () => {
   --rule-faint: rgba(3, 4, 94, 0.12);
   --gold: #e8c604;
   min-height: 100vh;
+  position: relative;
   display: flex;
   flex-direction: column;
   background-color: var(--deep-blue);
   color: var(--ink);
   font-family: var(--font-ui);
+}
+
+/* ---------- LOGIN-SCREEN LINKS: the buttons in the blue strip ---------- */
+.login-links {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  /* Keep clear of the floating screensaver button in the top-right corner. */
+  padding: 0 72px;
+}
+
+.login-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: var(--gold);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.login-link:hover {
+  color: #fff3a6;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.login-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.login-link-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 /* ---------- PANEL: the account access card, anchored at the foot of the page ---------- */
@@ -381,6 +497,8 @@ const handleRegister = async () => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* The cream panel is the screen: its content sits vertically centred, not up top. */
+  justify-content: center;
 }
 
 /* ---------- TWO-COLUMN STAGE ----------

@@ -220,6 +220,13 @@ class BroadcastUpdateRequest(BaseModel):
     ends_at: datetime | None = None
 
 
+class LoginLinkUpdateRequest(BaseModel):
+    """Partial edit of one login-screen button; omitted fields keep their value."""
+
+    label: Annotated[str | None, Field(max_length=80)] = None
+    url: Annotated[str | None, Field(max_length=300)] = None
+
+
 # --- Admin: conference checklist ---
 
 

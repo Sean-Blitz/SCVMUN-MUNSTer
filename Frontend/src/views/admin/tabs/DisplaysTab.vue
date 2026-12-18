@@ -1,4 +1,17 @@
 <template>
+<!-- LOGIN SCREEN: the buttons in the blue strip above the cream panel, before sign-in. -->
+<section class="displays-section">
+  <header class="displays-section-head">
+    <h2 class="displays-section-title">Login Screen</h2>
+    <p class="displays-section-desc">
+      The buttons at the very top of the public login screen. Each destination can be another
+      conference site or a page inside this platform.
+    </p>
+  </header>
+
+  <LoginLinksCard />
+</section>
+
 <!-- DELEGATES: the announcement bar and the links panel on the delegate dashboard. -->
 <section class="displays-section">
   <header class="displays-section-head">
@@ -52,6 +65,7 @@ import BroadcastEditorCard from './displays/BroadcastEditorCard.vue'
 import BroadcastListCard from './displays/BroadcastListCard.vue'
 import ChecklistLabelsCard from './displays/ChecklistLabelsCard.vue'
 import ChecklistProgressCard from './displays/ChecklistProgressCard.vue'
+import LoginLinksCard from './displays/LoginLinksCard.vue'
 import TimelineCard from './displays/TimelineCard.vue'
 import { useDisplaysOverview } from '../composables/useDisplaysOverview'
 

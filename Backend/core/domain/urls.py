@@ -43,3 +43,34 @@ def validate_http_url(value: str | None) -> str | None:
         raise InvalidUrl()
 
     return url
+
+
+def validate_link_url(value: str | None) -> str | None:
+    """Trim ``value`` and accept an absolute http(s) URL or a same-site path.
+
+    Login-screen buttons can point at another conference site ("https://...") or at a
+    page inside this SPA ("/program"). A protocol-relative "//host" is an external URL in
+    disguise, and a backslash can be read as a slash by browsers, so both are refused.
+    """
+    if value is None:
+        return None
+
+    url = value.strip()
+    if not url:
+        return None
+
+    if any(
+        character.isspace() or ord(character) < 0x20 or ord(character) == 0x7F
+        for character in url
+    ):
+        raise InvalidUrl()
+
+    if "\\" in url:
+        raise InvalidUrl()
+
+    if url.startswith("/"):
+        if url.startswith("//"):
+            raise InvalidUrl()
+        return url
+
+    return validate_http_url(url)

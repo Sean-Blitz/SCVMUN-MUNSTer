@@ -14,6 +14,7 @@ import { toLocalInput } from '../utils/datetime'
 
 // Snapshot data.
 const broadcasts = ref([])
+const loginLinks = ref([])
 const committees = ref([])
 const checklistItems = ref([])
 const schoolChecklists = ref([])
@@ -28,6 +29,7 @@ const loaded = ref(false)
 // one place that must decide whether applying a section would discard unsaved edits.
 const checklistDirty = ref(false)
 const timelineDirty = ref(false)
+const loginLinksDirty = ref(false)
 
 let inFlight = null
 
@@ -45,6 +47,14 @@ const mapSchoolChecklists = (rows = []) =>
     }))
   }))
 
+const mapLoginLinks = (links = []) =>
+  links.map((link) => ({
+    id: link.id,
+    label: link.label,
+    url: link.url,
+    position: link.position
+  }))
+
 const mapTimelineEvents = (events = []) =>
   events.map((event) => ({
     id: event.id,
@@ -54,10 +64,17 @@ const mapTimelineEvents = (events = []) =>
     pinned: Boolean(event.pinned)
   }))
 
-const applySnapshot = (data, { forceChecklist = false, forceTimeline = false } = {}) => {
+const applySnapshot = (
+  data,
+  { forceChecklist = false, forceTimeline = false, forceLoginLinks = false } = {}
+) => {
   // Broadcasts, committees and the progress summary have no local draft of their own, so
   // they are always replaced as a set.
   broadcasts.value = data.broadcasts || []
+  if (forceLoginLinks || !loginLinksDirty.value) {
+    loginLinks.value = mapLoginLinks(data.loginLinks)
+    if (forceLoginLinks) loginLinksDirty.value = false
+  }
   committees.value = data.committees || []
   schoolChecklists.value = mapSchoolChecklists(data.schoolChecklists)
 
@@ -72,7 +89,11 @@ const applySnapshot = (data, { forceChecklist = false, forceTimeline = false } =
   }
 }
 
-const loadDisplays = ({ forceChecklist = false, forceTimeline = false } = {}) => {
+const loadDisplays = ({
+  forceChecklist = false,
+  forceTimeline = false,
+  forceLoginLinks = false
+} = {}) => {
   // Several cards can ask to refresh at once (and an explicit Reload can overlap a pending
   // activation refresh); share the one request.
   if (inFlight) return inFlight
@@ -81,7 +102,7 @@ const loadDisplays = ({ forceChecklist = false, forceTimeline = false } = {}) =>
   inFlight = apiClient
     .get('/admin/displays')
     .then((response) => {
-      applySnapshot(response.data, { forceChecklist, forceTimeline })
+      applySnapshot(response.data, { forceChecklist, forceTimeline, forceLoginLinks })
       loaded.value = true
       return response.data
     })
@@ -101,6 +122,7 @@ export function useDisplaysOverview() {
   return {
     // snapshot
     broadcasts,
+    loginLinks,
     committees,
     checklistItems,
     schoolChecklists,
@@ -111,6 +133,7 @@ export function useDisplaysOverview() {
     // draft guards
     checklistDirty,
     timelineDirty,
+    loginLinksDirty,
     // actions
     loadDisplays
   }

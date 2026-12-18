@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from core.domain.admin import broadcasts as broadcasts_domain
 from core.domain.admin import committees as committees_domain
 from core.domain.admin import schedule as schedule_domain
+from core.domain import login_links as login_links_domain
 from schemas.response_models import DisplaysOverviewResponse
 
 
@@ -27,6 +28,7 @@ def get_displays_overview(db: Session) -> DisplaysOverviewResponse:
     """
     return DisplaysOverviewResponse(
         broadcasts=broadcasts_domain.list_broadcasts(db).broadcasts,
+        loginLinks=login_links_domain.list_login_links(db).links,
         committees=committees_domain.list_committees(db),
         checklist=schedule_domain.get_checklist(db),
         schoolChecklists=schedule_domain.get_all_school_checklists(db),

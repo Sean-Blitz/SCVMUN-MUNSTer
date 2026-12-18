@@ -148,6 +148,20 @@
   align-items: start;
 }
 
+/* One login-screen button: its fixed label beside the editable destination. */
+.admin-dashboard .login-link-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.6fr) minmax(0, 2fr);
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.admin-dashboard .login-link-label {
+  font-weight: 600;
+  color: #00007e;
+}
+
 
 .admin-dashboard .card-header-action {
   display: flex;

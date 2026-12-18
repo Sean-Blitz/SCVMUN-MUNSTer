@@ -325,6 +325,24 @@ class BroadcastListResponse(BaseModel):
     broadcasts: list[BroadcastEntry] = []
 
 
+# --- Login-screen links ----------------------------------------------------------------
+
+
+class LoginLinkEntry(BaseModel):
+    """One button in the blue strip at the top of the login screen."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    label: str
+    url: str
+    position: int
+
+
+class LoginLinkListResponse(BaseModel):
+    links: list[LoginLinkEntry] = []
+
+
 # --- Admin: conference checklist ---
 
 
@@ -514,6 +532,7 @@ class DisplaysOverviewResponse(BaseModel):
     """
 
     broadcasts: list[BroadcastEntry] = []
+    loginLinks: list[LoginLinkEntry] = []
     committees: list[str] = []
     checklist: ConferenceChecklistResponse = ConferenceChecklistResponse()
     schoolChecklists: list[SchoolChecklistResponse] = []

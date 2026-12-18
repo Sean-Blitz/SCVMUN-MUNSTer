@@ -147,6 +147,21 @@ class Broadcast(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
 
+class LoginLink(Base):
+    """A button shown in the blue strip at the top of the login screen.
+
+    `url` is either an absolute http(s) address (another conference site) or a path on
+    this site, such as `/program` for the event program. The row is seeded with "Main
+    Website"; an admin edits its destination from the Displays tab. `position` orders
+    the row of buttons.
+    """
+    __tablename__ = "login_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    label: Mapped[str] = mapped_column(String(80), nullable=False)
+    url: Mapped[str] = mapped_column(String(300), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
 class Chairs(Base):
     __tablename__ = "chairs"
 

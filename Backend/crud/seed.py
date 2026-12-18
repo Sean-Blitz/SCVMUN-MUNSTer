@@ -7,10 +7,10 @@ before the API is started for the first time:
     # or, equivalently:
     python -m crud.seed
 
-It creates tables and inserts exactly one row: the pinned "Conference Start" timeline
-event, whose time is the conference's start and therefore the target of the header
-countdown. That row is seeded rather than left to the admin because the countdown and
-the timeline's delete protection both assume it exists. Everything else is left empty:
+It creates tables and inserts the pinned "Conference Start" timeline event (whose time is
+the conference's start and therefore the target of the header countdown) and the seeded
+login-screen button(s). Those rows are seeded rather than left to the admin because the
+countdown and the login screen both assume they exist. Everything else is left empty:
 accounts appear when an admin issues hashes (POST /admin/hashes) and each holder claims
 theirs through POST /auth/register.
 
@@ -37,7 +37,7 @@ import core.audit
 import core.controls
 from core.controls import CONFERENCE_START_LABEL
 
-from crud.database_schema import Base, Rubric, TimelineEvent
+from crud.database_schema import Base, LoginLink, Rubric, TimelineEvent
 from crud.db import DATABASE_URL, engine, utcnow
 
 
@@ -118,6 +118,32 @@ def ensure_rubrics(bind) -> list[str]:
     return inserted
 
 
+# The buttons the login screen starts with. "Main Website" is a conference-site link; its
+# destination is edited from Admin -> Displays, so this URL is only the initial value.
+DEFAULT_LOGIN_LINKS = (
+    ("Main Website", "https://scvmun.com"),
+)
+
+
+def ensure_login_links(bind) -> list[str]:
+    """Insert the seeded login-screen buttons if they are missing; return labels inserted.
+
+    Idempotent by label: an existing button is never touched, so an admin's destination
+    cannot be reset by re-running this. Existing databases get the same row from
+    deploy/migrations/2026-12-17-login-links.sql.
+    """
+    inserted: list[str] = []
+    with Session(bind) as db:
+        existing = set(db.scalars(select(LoginLink.label)).all())
+        for position, (label, url) in enumerate(DEFAULT_LOGIN_LINKS):
+            if label in existing:
+                continue
+            db.add(LoginLink(label=label, url=url, position=position))
+            inserted.append(label)
+        db.commit()
+    return inserted
+
+
 def main() -> None:
     """Create every table in Base.metadata; skip any that already exist."""
     if not DATABASE_URL:
@@ -149,6 +175,12 @@ def main() -> None:
         )
     else:
         print("Paper and awards rubrics already present.")
+
+    inserted_links = ensure_login_links(engine)
+    if inserted_links:
+        print("Seeded the login-screen button(s): " + ", ".join(inserted_links))
+    else:
+        print("Login-screen buttons already present.")
 
     # Recorded only when the application has already created its log directory: running
     # this script as another user (root, say) must not leave root-owned 0600 log files

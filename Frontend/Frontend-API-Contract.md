@@ -1446,6 +1446,22 @@ Field notes:
   once a second and switches to **"Conference is Live!"** at zero. Units are days, hours,
   minutes and seconds — months are not used, because a month has no fixed length.
 
+#### 9.2 `GET /api/conference/links`
+
+**Unauthenticated** like the login screen it serves. The buttons shown in the blue strip at
+the top of the login screen, in `position` order.
+
+```json
+{ "links": [{ "id": 1, "label": "Main Website", "url": "https://scvmun.com", "position": 0 }] }
+```
+
+- `url` is either an absolute `http(s)` address (opened in a new tab with an exit icon) or a
+  same-site path such as `/program` for a page inside this app.
+- The Admin -> Displays overview includes the same list as `loginLinks`. Editing a
+  destination is `PATCH /api/admin/login-links/{id}` with `{ "url": "https://..." }` (or a
+  same-site path); `{ "label": "..." }` is also accepted. Invalid schemes and `//host`
+  protocol-relative URLs are refused with `400`; unknown ids return `404`.
+
 ---
 
 ## 9. Waivers — `WaiversView.vue` and the admin Waivers tab
@@ -1732,6 +1748,8 @@ untouched. `404` for an unknown id.
 | 67 | Admin | GET | `/admin/waivers/signatures` | rows by school |
 | 68 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
 | 69 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
+| 70 | Public | GET | `/conference/links` | `{links}` |
+| 71 | Admin | PATCH | `/admin/login-links/{id}` | login-link entry |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

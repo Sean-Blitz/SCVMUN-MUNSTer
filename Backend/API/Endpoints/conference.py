@@ -16,9 +16,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.controls import CONFERENCE_START_LABEL
+from core.domain import login_links as login_links_domain
 from crud.database_schema import TimelineEvent
 from crud.db import get_db
-from schemas.response_models import ConferenceStartResponse
+from schemas.response_models import ConferenceStartResponse, LoginLinkListResponse
 
 router = APIRouter(prefix="/conference", tags=["conference"])
 
@@ -39,3 +40,9 @@ def get_conference_start(db: Annotated[Session, Depends(get_db)]) -> ConferenceS
     # local time. Naive ISO would be off by the client's timezone offset.
     instant = row.starts_at.replace(tzinfo=timezone.utc).isoformat()
     return ConferenceStartResponse(label=row.label, starts_at=instant)
+
+
+@router.get("/links", response_model=LoginLinkListResponse)
+def get_login_links(db: Annotated[Session, Depends(get_db)]) -> LoginLinkListResponse:
+    """The buttons the login screen shows at the very top. Public, like the login page."""
+    return login_links_domain.list_login_links(db)

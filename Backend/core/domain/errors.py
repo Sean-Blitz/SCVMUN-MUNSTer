@@ -22,6 +22,21 @@ class InvalidUrl(DomainError):
     """A stored link is not an absolute http(s) URL."""
 
 
+# --- login-screen links ----------------------------------------------------------------
+
+
+class LoginLinkNotFound(DomainError):
+    """No login-screen link with that id."""
+
+    def __init__(self, link_id: int) -> None:
+        super().__init__(f"no login link {link_id}")
+        self.link_id = link_id
+
+
+class EmptyLoginLinkLabel(DomainError):
+    """A login-screen button needs text on it."""
+
+
 # --- delegate use cases ----------------------------------------------------------------
 
 
