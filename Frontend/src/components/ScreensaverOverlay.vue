@@ -27,7 +27,6 @@
 
     <button type="button" class="close" aria-label="Close screensaver" @click="screensaver.close()">
       <span class="close-label">Close<span class="close-extra"> screensaver</span></span>
-      <span class="close-cue" aria-hidden="true"></span>
     </button>
   </div>
 </template>
@@ -144,7 +143,7 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 2;
   box-sizing: border-box;
-  max-width: min(260px, 24vw);
+  max-width: min(390px, 36vw);
   padding: 14px 18px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -154,7 +153,6 @@ onBeforeUnmount(() => {
   font-size: clamp(0.72rem, 0.9vw, 0.9rem);
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
   white-space: pre-line;
   overflow-wrap: anywhere;
   cursor: default;
@@ -266,26 +264,13 @@ onBeforeUnmount(() => {
   outline-offset: 8px;
 }
 
-.close-cue {
-  width: 12px;
-  height: 12px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  animation: close-cue-bob 1.9s ease-in-out infinite;
-}
-
-@keyframes close-cue-bob {
-  0%, 100% { transform: rotate(225deg) translate(0, 0); }
-  50% { transform: rotate(225deg) translate(4px, 4px); }
-}
-
 @media (max-width: 640px) {
   .wordmark {
     font-size: clamp(1.7rem, 9.2vw, 2.7rem);
   }
 
   .corner {
-    max-width: 24vw;
+    max-width: 36vw;
     padding: 10px 12px;
     border-radius: 14px;
     font-size: 0.68rem;
@@ -327,13 +312,6 @@ onBeforeUnmount(() => {
     animation: none;
     -webkit-mask: none;
     mask: none;
-  }
-
-  .corner,
-  .corner::after,
-  .close-cue {
-    transition: none;
-    animation: none;
   }
 }
 </style>
