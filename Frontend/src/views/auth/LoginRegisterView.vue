@@ -1,88 +1,97 @@
 <template>
   <div class="page-container">
-    <main class="panel">
-      <div class="auth-card">
-        <img
-          src="@/assets/logo-mark.png"
-          alt="SCVMUN Logo"
-          class="panel-logo"
-        />
-        <h2>Sign in / register</h2>
-        
-        <form @submit.prevent class="auth-form">
-          <div class="input-group">
-            <span class="icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-                   stroke-width="1.6" stroke-linecap="round">
-                <path d="M9.2 4.6 7.7 19.4" />
-                <path d="M16.3 4.6 14.8 19.4" />
-                <path d="M4.7 9.2h14.6" />
-                <path d="M4.4 14.8h14.6" />
-              </svg>
-            </span>
-            <input 
-              type="text" 
-              v-model="userHash" 
-              placeholder="Access code"
-              required
-            />
+    <main class="panel" :class="{ 'is-revealed': revealed }">
+      <!-- The logo arrives alone in the middle, then the stage parts: logo to the left,
+           sign-in group to the right, each the same distance from the centre. -->
+      <div class="auth-stage">
+        <div class="logo-col">
+          <img
+            src="@/assets/logo-mark.png"
+            alt="SCVMUN Logo"
+            class="panel-logo"
+          />
+        </div>
+
+        <div class="auth-col" :inert="!revealed">
+          <div class="auth-card">
+            <h2>Sign in / register</h2>
+
+            <form @submit.prevent class="auth-form">
+              <div class="input-group">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                       stroke-width="1.6" stroke-linecap="round">
+                    <path d="M9.2 4.6 7.7 19.4" />
+                    <path d="M16.3 4.6 14.8 19.4" />
+                    <path d="M4.7 9.2h14.6" />
+                    <path d="M4.4 14.8h14.6" />
+                  </svg>
+                </span>
+                <input 
+                  type="text" 
+                  v-model="userHash" 
+                  placeholder="Access code"
+                  required
+                />
+              </div>
+
+              <div class="input-group">
+                <span class="icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                       stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="5" y="10.6" width="14" height="9.4" rx="2.6" />
+                    <path d="M8.6 10.6V8.2a3.4 3.4 0 0 1 6.8 0v2.4" />
+                    <path d="M12 14.2 13.3 15.8 12 17.4 10.7 15.8Z" fill="currentColor" stroke="none" />
+                  </svg>
+                </span>
+                <input 
+                  type="password" 
+                  v-model="userPassword" 
+                  placeholder="Password" 
+                  required
+                />
+              </div>
+
+              <div v-if="captchaEnabled" class="captcha-group">
+                <div ref="captchaContainer" class="captcha-widget"></div>
+                <p v-if="captchaError" class="captcha-error">{{ captchaError }}</p>
+              </div>
+
+              <div class="button-group">
+                <SoapBubbleButton
+                  class="btn-glass btn-glass-primary"
+                  :disabled="isLoading || captchaPending"
+                  :material="loginMaterial"
+                  @click="handleLogin"
+                >
+                  Log In
+                </SoapBubbleButton>
+
+                <SoapBubbleButton
+                  class="btn-glass"
+                  :disabled="isLoading || captchaPending"
+                  :material="registerMaterial"
+                  @click="handleRegister"
+                >
+                  First-Time Register
+                </SoapBubbleButton>
+              </div>
+            </form>
+
+            <p class="registration-note">
+              If this is your first time, enter your access code and choose a password, then press
+              <strong>First-Time Register</strong>. Use the same code and password to log in from
+              then on.
+            </p>
+
+            <p class="forgot-password">
+              Forgot your password? Email sg@scvmun.com and we will reset it.
+            </p>
           </div>
-
-          <div class="input-group">
-            <span class="icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-                   stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="5" y="10.6" width="14" height="9.4" rx="2.6" />
-                <path d="M8.6 10.6V8.2a3.4 3.4 0 0 1 6.8 0v2.4" />
-                <path d="M12 14.2 13.3 15.8 12 17.4 10.7 15.8Z" fill="currentColor" stroke="none" />
-              </svg>
-            </span>
-            <input 
-              type="password" 
-              v-model="userPassword" 
-              placeholder="Password" 
-              required
-            />
-          </div>
-
-          <div v-if="captchaEnabled" class="captcha-group">
-            <div ref="captchaContainer" class="captcha-widget"></div>
-            <p v-if="captchaError" class="captcha-error">{{ captchaError }}</p>
-          </div>
-
-          <div class="button-group">
-            <SoapBubbleButton
-              class="btn-glass btn-glass-primary"
-              :disabled="isLoading || captchaPending"
-              :material="loginMaterial"
-              @click="handleLogin"
-            >
-              Log In
-            </SoapBubbleButton>
-
-            <SoapBubbleButton
-              class="btn-glass"
-              :disabled="isLoading || captchaPending"
-              :material="registerMaterial"
-              @click="handleRegister"
-            >
-              First-Time Register
-            </SoapBubbleButton>
-          </div>
-        </form>
-
-        <p class="registration-note">
-          If this is your first time, enter your access code and choose a password, then press
-          <strong>First-Time Register</strong>. Use the same code and password to log in from
-          then on.
-        </p>
-
-        <p class="forgot-password">
-          Forgot your password? Email sg@scvmun.com and we will reset it.
-        </p>
+        </div>
       </div>
 
-      <p class="page-note">
+      <p class="page-note" :inert="!revealed" :aria-hidden="!revealed">
         Your access code is personal, so please do not share it with other delegates. If you do
         not have one yet, ask your advisor.
       </p>
@@ -239,6 +248,28 @@ onBeforeUnmount(() => {
   }
 })
 
+// ---------- Load-in sequence (presentation only) ----------
+// The page opens on the logo alone. A short beat later the stage parts into its two
+// halves; the bottom note wipes in from the left once that motion is under way. Anyone
+// who has asked for less motion gets the finished arrangement immediately.
+const REVEAL_DELAY_MS = 300
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const revealed = ref(prefersReducedMotion())
+let revealTimer = null
+
+onMounted(() => {
+  if (revealed.value) return
+  revealTimer = setTimeout(() => {
+    revealed.value = true
+  }, REVEAL_DELAY_MS)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(revealTimer)
+})
+
 const handleLogin = async () => {
   if (!userHash.value || !userPassword.value) {
     toastStore.showToast('Enter your access code and password.', 'error')
@@ -339,7 +370,7 @@ const handleRegister = async () => {
   z-index: 1;
   flex: 1;
   /* A single slim hint of the old night sky above the gold rule. */
-  margin-top: clamp(70px, 2vh, 80px);
+  margin-top: clamp(90px, 2vh, 100px);
   padding: 80px 24px 56px;
   background-color: var(--surface-raised);
   color: var(--ink);
@@ -352,14 +383,60 @@ const handleRegister = async () => {
   align-items: center;
 }
 
+/* ---------- TWO-COLUMN STAGE ----------
+   The columns are equal halves with no gap: the logo sits alone in the centre first, then
+   each half slides to its own side. Because the halves are the same width, the finished
+   logo and sign-in group sit exactly as far from the centre as each other. */
+.auth-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  width: 100%;
+  max-width: 1180px;
+}
+
+.logo-col,
+.auth-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.logo-col {
+  /* Pulled half a column to the right: its centre lands on the stage's centre. */
+  transform: translateX(50%);
+  transition: transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.auth-col {
+  /* Mirrored, awaiting the reveal on the opposite side. */
+  transform: translateX(-50%);
+  opacity: 0;
+  transition:
+    transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.65s ease;
+}
+
+.panel.is-revealed .logo-col {
+  transform: translateX(0);
+}
+
+.panel.is-revealed .auth-col {
+  transform: translateX(0);
+  opacity: 1;
+}
+
 .panel-logo {
   position: relative;
   z-index: 1;
   display: block;
-  width: 104px;
+  /* The mark carries the left half on its own, so it is roughly three times its old size. */
+  width: clamp(180px, 22vw, 300px);
   height: auto;
-  margin: 0 auto 30px;
-  filter: drop-shadow(0 6px 14px rgba(3, 4, 94, 0.18));
+  filter: drop-shadow(0 12px 28px rgba(3, 4, 94, 0.18));
 }
 
 /* FORM COLUMN - borderless, so it floats on the panel */
@@ -527,6 +604,76 @@ const handleRegister = async () => {
   line-height: 1.75;
   text-align: center;
   color: var(--ink-soft);
+
+  /* Reverse fade, left to right. The mask is three times the note's width and starts
+     parked on its transparent third, hiding the copy completely. In the reveal the mask
+     travels left, so the opaque edge uncovers the text a little at a time from the left
+     and the soft ramp between the two gives the wipe its fade. */
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 33.333%,
+    transparent 66.667%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 33.333%,
+    transparent 66.667%,
+    transparent 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+}
+
+.panel.is-revealed .page-note {
+  /* A beat behind the columns so the eye reads the split first. */
+  animation: page-note-wipe 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) 0.15s both;
+}
+
+@keyframes page-note-wipe {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
+
+/* Below two comfortable columns the stage stacks. The logo can no longer move left, so
+   it stays put and the sign-in group rises into place instead. */
+@media (max-width: 900px) {
+  .auth-stage {
+    grid-template-columns: 1fr;
+    row-gap: 34px;
+  }
+
+  .logo-col {
+    transform: none;
+  }
+
+  .auth-col {
+    transform: translateY(18px);
+  }
+
+  .panel.is-revealed .logo-col {
+    transform: none;
+  }
+
+  .panel.is-revealed .auth-col {
+    transform: translateY(0);
+  }
+
+  .panel-logo {
+    width: clamp(170px, 34vw, 230px);
+  }
 }
 
 /* Responsive adjustment for small screens */
@@ -540,10 +687,6 @@ const handleRegister = async () => {
     border-radius: 24px 24px 0 0;
   }
 
-  .panel-logo {
-    width: 82px;
-  }
-
   .auth-card h2 {
     margin-bottom: 30px;
   }
@@ -551,6 +694,30 @@ const handleRegister = async () => {
   .btn-glass {
     min-height: 56px;
     font-size: 1rem;
+  }
+}
+
+/* Reduced motion: no pause, no travel, no wipe - just the finished screen. */
+@media (prefers-reduced-motion: reduce) {
+  .logo-col,
+  .auth-col {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+
+  .panel.is-revealed .logo-col,
+  .panel.is-revealed .auth-col {
+    transform: none;
+  }
+
+  .page-note {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .panel.is-revealed .page-note {
+    animation: none;
   }
 }
 
