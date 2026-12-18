@@ -1,25 +1,5 @@
 <template>
-  <div class="page-container" ref="pageEl">
-    <!-- INTRO: the wordmark gathers itself, pinned while the page scrolls -->
-    <section class="intro-stage">
-      <div class="intro-pin">
-        <h1 class="wordmark" aria-label="SCVMUN Homepage">
-          <span
-            v-for="(glyph, index) in glyphs"
-            :key="index"
-            class="glyph"
-            :style="glyph.style"
-            aria-hidden="true"
-          ><span class="glyph-ink">{{ glyph.char }}</span></span>
-        </h1>
-
-        <div class="scroll-hint" aria-hidden="true">
-          <span class="scroll-hint-text">Scroll to sign in</span>
-          <span class="scroll-cue"></span>
-        </div>
-      </div>
-    </section>
-
+  <div class="page-container">
     <main class="panel">
       <div class="auth-card">
         <img
@@ -75,7 +55,6 @@
               class="btn-glass btn-glass-primary"
               :disabled="isLoading || captchaPending"
               :material="loginMaterial"
-              :backdrop="pageEl"
               @click="handleLogin"
             >
               Log In
@@ -85,7 +64,6 @@
               class="btn-glass"
               :disabled="isLoading || captchaPending"
               :material="registerMaterial"
-              :backdrop="pageEl"
               @click="handleRegister"
             >
               First-Time Register
@@ -109,19 +87,6 @@
         not have one yet, ask your advisor.
       </p>
     </main>
-
-    <!-- Black specks: fixed above everything, so they cross onto the panel as it rises
-         and fade out instead of disappearing behind it. -->
-    <div class="specks" aria-hidden="true">
-      <span
-        v-for="(speck, index) in specks"
-        :key="index"
-        class="speck"
-        :style="speck.orbit"
-      >
-        <span class="speck-dot"></span>
-      </span>
-    </div>
   </div>
 </template>
 
@@ -274,96 +239,6 @@ onBeforeUnmount(() => {
   }
 })
 
-// ---------- Intro animation (presentation only) ----------
-// The wordmark condenses out of the dark when the page loads, then breaks apart again as
-// it scrolls. Scroll progress is written straight to a CSS custom property (`--p`) so the
-// animation never re-renders Vue.
-const TITLE = 'SCVMUN MUNSTer'
-const pageEl = ref(null)
-
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-// Each glyph gets its own entry offset and its own drift, so the word gathers from loose
-// pieces rather than appearing as one block - and later shatters the same way.
-const glyphs = TITLE.split('').map((char, index) => {
-  const center = (TITLE.length - 1) / 2
-  // Letters begin further out from the middle and a little low, so the word condenses
-  // inward instead of appearing letter by letter.
-  const spread = (index - center) * (10 + Math.random() * 10)
-  const lift = 22 + Math.random() * 50
-
-  return {
-    char: char === ' ' ? '\u00A0' : char,
-    style: {
-      // Where the glyph starts before it settles into the word.
-      '--ix': `${spread.toFixed(1)}px`,
-      '--iy': `${lift.toFixed(1)}px`,
-      '--irot': `${((Math.random() - 0.5) * 14).toFixed(1)}deg`,
-      '--iblur': `${(6 + Math.random() * 6).toFixed(1)}px`,
-      // The whole word arrives at once, with only a breath of jitter between glyphs.
-      '--idelay': `${(Math.random() * 0.14).toFixed(2)}s`,
-
-      // Drift used by the scroll breakup.
-      '--dx': `${((Math.random() - 0.5) * 280).toFixed(1)}px`,
-      '--dy': `${((Math.random() - 0.15) * 240).toFixed(1)}px`,
-      '--rot': `${((Math.random() - 0.5) * 110).toFixed(1)}deg`,
-      '--lag': (0.6 + Math.random() * 0.7).toFixed(2),
-      '--blur': (1 + Math.random() * 3).toFixed(2)
-    }
-  }
-})
-
-// 56 specks in two loose bands: the inner ring reads as grit breaking off the title,
-// the outer one widens the burst across the screen. Radii are in `vmin` so the ring
-// closes on any window: the furthest speck sits at 36vmin, which even after the
-// 1.25x spread at full progress stays inside half the viewport and never clips.
-const SPECK_COUNT = 56
-const specks = Array.from({ length: SPECK_COUNT }, (_, index) => {
-  const angle = (index / SPECK_COUNT) * Math.PI * 2 + Math.random() * 0.4
-  const radius = index % 3 === 0 ? 24 + Math.random() * 12 : 8 + Math.random() * 14
-  return {
-    orbit: {
-      '--sx': `${(Math.cos(angle) * radius).toFixed(2)}vmin`,
-      '--sy': `${(Math.sin(angle) * radius).toFixed(2)}vmin`,
-      '--size': `${(2 + Math.random() * 4.5).toFixed(1)}px`,
-      '--dur': `${(7 + Math.random() * 9).toFixed(2)}s`,
-      '--delay': `${(-Math.random() * 9).toFixed(2)}s`
-    }
-  }
-})
-
-let scrollFrame = 0
-
-const paintProgress = () => {
-  scrollFrame = 0
-  const page = pageEl.value
-  if (!page) return
-  const viewport = window.innerHeight || 1
-  const progress = Math.min(1, Math.max(0, window.scrollY / (viewport * 0.55)))
-  page.style.setProperty('--p', progress.toFixed(4))
-}
-
-// One rAF-coalesced handler: scroll fires far more often than frames.
-const onScroll = () => {
-  if (!scrollFrame) scrollFrame = requestAnimationFrame(paintProgress)
-}
-
-onMounted(() => {
-  if (prefersReducedMotion()) return
-
-  paintProgress()
-  window.addEventListener('scroll', onScroll, { passive: true })
-  window.addEventListener('resize', onScroll)
-})
-
-onBeforeUnmount(() => {
-  if (scrollFrame) cancelAnimationFrame(scrollFrame)
-  window.removeEventListener('scroll', onScroll)
-  window.removeEventListener('resize', onScroll)
-})
-
 const handleLogin = async () => {
   if (!userHash.value || !userPassword.value) {
     toastStore.showToast('Enter your access code and password.', 'error')
@@ -441,213 +316,36 @@ const handleRegister = async () => {
 <style scoped>
 /* GENERAL LAYOUT */
 .page-container {
-  --p: 0; /* scroll progress 0 -> 1, written by the scroll handler */
-  /* SCVMUN palette: a navy stage with a paper sheet rising over it. The wordmark and
-     its dust are cream and gold on navy; everything on the sheet is navy ink on paper,
-     ruled in gold. */
-  --surface: #03045e;
-  --stage-deep: #020340;
+  /* SCVMUN palette: the sign-in sheet is navy ink on warm paper, ruled in gold. */
   --surface-raised: #fbf7ea;
   --ink: #03045e;
   --ink-soft: rgba(3, 4, 94, 0.72);
   --ink-faint: rgba(3, 4, 94, 0.5);
-  --intro-ink: #f7efd8;
-  --intro-ink-soft: rgba(247, 239, 216, 0.68);
+  --deep-blue: #03045e;
   --rule: rgba(232, 198, 4, 0.7);
   --rule-faint: rgba(3, 4, 94, 0.12);
   --gold: #e8c604;
   min-height: 100vh;
-  background-color: var(--surface);
-  background-image: radial-gradient(ellipse at 50% 0%, #0a136e 0%, var(--surface) 55%, var(--stage-deep) 100%);
-  color: var(--intro-ink);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--deep-blue);
+  color: var(--ink);
   font-family: var(--font-ui);
 }
 
-/* ---------- INTRO: the pinned typing stage ---------- */
-.intro-stage {
-  position: relative;
-  height: 160vh;
-}
-
-.intro-pin {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  height: 100vh;
-  height: 100svh;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  padding: 0 24px;
-}
-
-.wordmark {
-  margin: 0;
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: clamp(2.05rem, 6.9vw, 4.9rem);
-  font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: 0.02em;
-  text-align: center;
-  color: var(--intro-ink);
-  --in-scale: 1;
-  --in-blur: 1;
-  animation: wordmark-bloom 2s ease-out both;
-}
-
-/* A short gold bloom as the last letters settle into place. */
-@keyframes wordmark-bloom {
-  0%, 40% { text-shadow: 0 0 26px rgba(232, 198, 4, 0); }
-  62% { text-shadow: 0 0 26px rgba(232, 198, 4, 0.28); }
-  100% { text-shadow: 0 0 26px rgba(232, 198, 4, 0); }
-}
-
-/* Each character is its own piece: it arrives from a loose offset on load, then drifts
-   off, spins, blurs and fades with `--p` as the page scrolls. */
-.glyph {
-  display: inline-block;
-  will-change: transform, opacity, filter;
-  transform:
-    translate3d(
-      calc(var(--dx) * var(--p) * var(--lag)),
-      calc(var(--dy) * var(--p) * var(--lag)),
-      0
-    )
-    rotate(calc(var(--rot) * var(--p) * var(--lag)))
-    scale(calc(1 - 0.18 * var(--p)));
-  opacity: calc(1 - var(--p) * 1.2);
-  filter: blur(calc(var(--p) * var(--blur) * 1px));
-}
-
-/* The load-in lives on an inner span so it cannot fight the scroll transform above.
-   `backwards` holds the scattered start state through the stagger, then hands the
-   glyph back to the plain inline layout once it has landed. */
-.glyph-ink {
-  display: inline-block;
-  animation: glyph-settle 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
-  animation-delay: var(--idelay);
-  will-change: transform, opacity, filter;
-}
-
-@keyframes glyph-settle {
-  0% {
-    opacity: 0;
-    transform:
-      translate3d(calc(var(--ix) * var(--in-scale)), calc(var(--iy) * var(--in-scale)), 0)
-      rotate(var(--irot)) scale(0.84);
-    filter: blur(calc(var(--iblur) * var(--in-blur)));
-  }
-  55% { opacity: 0.85; }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-    filter: blur(0);
-  }
-}
-
-/* Black specks orbiting the wordmark. Fixed and above the panel (z-index 3), so they
-   travel over the rising sheet rather than being painted out by it. */
-.specks {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.speck {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  animation: orbit var(--dur) linear infinite;
-  animation-delay: var(--delay);
-  will-change: transform;
-}
-
-.speck-dot {
-  position: absolute;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background-color: var(--gold);
-  transform:
-    translate3d(
-      calc(var(--sx) * (0.35 + var(--p) * 0.9)),
-      calc(var(--sy) * (0.35 + var(--p) * 0.9)),
-      0
-    )
-    scale(calc(0.5 + var(--p) * 1.1));
-  /* Fade in as the title starts to break, then fade back out over the last 60% of the
-     scroll, so the specks dissolve instead of lingering over the form. */
-  opacity: calc(min(1, var(--p) * 2.6) * (1 - max(0, var(--p) - 0.4) * 1.6667));
-}
-
-@keyframes orbit {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* The cue sits centred at the foot of the pinned stage and lifts away with the
-   title: the whole block shares one `--p` fade, so the words go with the arrow. */
-.scroll-hint {
-  position: absolute;
-  bottom: 32px;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  transform: translateX(-50%);
-  opacity: calc(0.95 - var(--p) * 3);
-  pointer-events: none;
-}
-
-.scroll-hint-text {
-  font-family: var(--font-display);
-  font-size: 0.82rem;
-  line-height: 1;
-  letter-spacing: 0.26em;
-  /* Trailing tracking would push the label off-centre against the arrow. */
-  text-indent: 0.26em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--intro-ink-soft);
-}
-
-.scroll-cue {
-  width: 12px;
-  height: 12px;
-  border-right: 1.5px solid var(--intro-ink-soft);
-  border-bottom: 1.5px solid var(--intro-ink-soft);
-  transform: rotate(45deg);
-  animation: cue-bob 1.9s ease-in-out infinite;
-}
-
-@keyframes cue-bob {
-  0%, 100% { transform: rotate(45deg) translate(0, 0); }
-  50% { transform: rotate(45deg) translate(4px, 4px); }
-}
-
-/* ---------- PANEL: the account access card, rising over the intro ---------- */
+/* ---------- PANEL: the account access card, anchored at the foot of the page ---------- */
 .panel {
   position: relative;
-  z-index: 2;
-  margin-top: -50vh;
-  /* No `min-height: 100vh`: a full screen of forced height was pushing the foot
-     note below the fold. The sheet now ends with its content. */
-  padding: 84px 24px 56px;
+  z-index: 1;
+  flex: 1;
+  /* A single slim hint of the old night sky above the gold rule. */
+  margin-top: clamp(70px, 2vh, 80px);
+  padding: 80px 24px 56px;
   background-color: var(--surface-raised);
   color: var(--ink);
   border-top: 2px solid var(--gold);
   border-radius: 32px 32px 0 0;
-  /* The paper sheet lifts off the navy stage: a navy shadow and a gold rule read the
-     edge without tinting the type. */
-  box-shadow: 0 -22px 70px rgba(2, 3, 64, 0.45);
+  box-shadow: 0 -18px 55px rgba(3, 4, 94, 0.08);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -689,7 +387,7 @@ const handleRegister = async () => {
   text-transform: uppercase;
   text-align: center;
   letter-spacing: var(--tracking);
-  /* Same correction as .scroll-hint-text above. */
+  /* The same trailing-tracking correction. */
   text-indent: var(--tracking);
   margin: 0 0 38px;
   color: var(--ink-faint);
@@ -846,12 +544,6 @@ const handleRegister = async () => {
     width: 82px;
   }
 
-  .wordmark {
-    font-size: clamp(1.7rem, 9.2vw, 2.7rem);
-    --in-scale: 0.45;
-    --in-blur: 0.5;
-  }
-
   .auth-card h2 {
     margin-bottom: 30px;
   }
@@ -862,34 +554,4 @@ const handleRegister = async () => {
   }
 }
 
-/* Motion is decoration here: drop to the static layout when it is not wanted. */
-@media (prefers-reduced-motion: reduce) {
-  .intro-stage {
-    height: 100vh;
-  }
-
-  .intro-pin {
-    position: relative;
-    height: auto;
-    min-height: 100vh;
-  }
-
-  .wordmark,
-  .glyph,
-  .glyph-ink {
-    animation: none;
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
-
-  .speck,
-  .scroll-hint {
-    display: none;
-  }
-
-  .panel {
-    margin-top: 0;
-  }
-}
 </style>

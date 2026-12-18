@@ -12,11 +12,26 @@
   </div>
 
   <router-view />
+
+  <!-- Public pages have no topbar of their own, so the launcher floats here. Protected
+       pages place the same button inside their topbar. -->
+  <ScreensaverButton v-if="!route.meta.requiresAuth" floating />
+  <ScreensaverOverlay v-if="screensaver.isOpen" />
 </template>
 
 <script setup>
+import { defineAsyncComponent } from 'vue'
+import { useRoute } from 'vue-router'
 import { useToastStore } from './stores/toast'
+import { useScreensaverStore } from './stores/screensaver'
+import ScreensaverButton from './components/ScreensaverButton.vue'
+
+// The screensaver is optional, so its canvas and CSS only load when it is opened.
+const ScreensaverOverlay = defineAsyncComponent(() => import('./components/ScreensaverOverlay.vue'))
+
 const toastStore = useToastStore()
+const screensaver = useScreensaverStore()
+const route = useRoute()
 </script>
 
 <style>

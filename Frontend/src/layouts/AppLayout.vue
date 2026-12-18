@@ -30,6 +30,8 @@
           <span class="role-badge" :class="currentUser.role">{{ currentUser.role }}</span>
         </div>
 
+        <ScreensaverButton />
+
         <button class="btn-logout" @click="handleLogout">
           Log out
         </button>
@@ -49,6 +51,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore, isPreviewing } from '../stores/auth'
 import ConferenceCountdown from '../components/ConferenceCountdown.vue'
 import PlatformBar from '../components/PlatformBar.vue'
+import ScreensaverButton from '../components/ScreensaverButton.vue'
 import { useLogout } from '../utils/useLogout'
 
 const authStore = useAuthStore()

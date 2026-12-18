@@ -17,6 +17,7 @@
 
     <div class="bar-right">
       <span class="user-name">{{ currentUser.name }}</span>
+      <ScreensaverButton />
       <button class="btn-logout" @click="handleLogout">Log out</button>
     </div>
   </header>
@@ -27,6 +28,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/utils/useLogout'
 import ConferenceCountdown from '@/components/ConferenceCountdown.vue'
+import ScreensaverButton from '@/components/ScreensaverButton.vue'
 
 const authStore = useAuthStore()
 const { handleLogout } = useLogout()
