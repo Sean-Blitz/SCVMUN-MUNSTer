@@ -54,6 +54,7 @@ def test_the_snapshot_is_empty_before_anything_is_configured(client, admin_heade
     assert response.status_code == 200
     assert response.json() == {
         "broadcasts": [],
+        "loginLinks": [],
         "committees": [],
         "checklist": {"items": []},
         "schoolChecklists": [],
