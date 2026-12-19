@@ -8,7 +8,8 @@ Three things have to be true before a single test runs, and all three are set up
    ``os.environ`` before that import happens. That is why the environment block sits above
    the ``from main import app`` line and not inside a fixture.
 
-2. ``PAPER_UPLOAD_DIR`` and ``LOG_DIR`` point at throwaway directories. Uploads and audit
+2. ``PAPER_UPLOAD_DIR``, ``PROGRAM_IMAGE_DIR`` and ``LOG_DIR`` point at throwaway
+   directories. Uploads and audit
    lines are real file writes: without this, running the suite fills ``Backend/logs`` and
    ``Backend/crud/pdf_uploads`` with test noise.
 
@@ -49,8 +50,10 @@ ENV_FILE = BACKEND_DIR / "crud" / ".env"
 # tests by `clean_database` below.
 _TMP_ROOT = Path(tempfile.mkdtemp(prefix="scvmun-tests-"))
 PAPER_DIR = _TMP_ROOT / "papers"
+PROGRAM_IMAGE_DIR = _TMP_ROOT / "program-images"
 LOG_DIR = _TMP_ROOT / "logs"
 PAPER_DIR.mkdir(parents=True, exist_ok=True)
+PROGRAM_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -116,6 +119,7 @@ _ensure_database_exists(TEST_DATABASE_URL)
 # --- Environment, set before the application is imported. See the module docstring. ---
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL.render_as_string(hide_password=False)
 os.environ["PAPER_UPLOAD_DIR"] = str(PAPER_DIR)
+os.environ["PROGRAM_IMAGE_DIR"] = str(PROGRAM_IMAGE_DIR)
 os.environ["LOG_DIR"] = str(LOG_DIR)
 os.environ["TURNSTILE_SECRET"] = ""
 os.environ["TURNSTILE_HOSTNAMES"] = ""
@@ -185,6 +189,12 @@ def clean_database(schema):
     # path, and an empty leftover directory is enough to break every later assertion that
     # the upload root is empty.
     for stale in PAPER_DIR.iterdir():
+        if stale.is_dir():
+            shutil.rmtree(stale, ignore_errors=True)
+        else:
+            stale.unlink()
+
+    for stale in PROGRAM_IMAGE_DIR.iterdir():
         if stale.is_dir():
             shutil.rmtree(stale, ignore_errors=True)
         else:
@@ -479,6 +489,12 @@ def pdf_upload(name: str = "position-paper.pdf", content: bytes = PDF_BYTES):
 def papers_dir() -> Path:
     """The directory the app writes uploads to during the suite."""
     return PAPER_DIR
+
+
+@pytest.fixture()
+def program_images_dir() -> Path:
+    """The directory the app writes Event Program images to during the suite."""
+    return PROGRAM_IMAGE_DIR
 
 
 @pytest.fixture(scope="session", autouse=True)
