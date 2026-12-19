@@ -32,6 +32,12 @@
           Displays
         </button>
         <button
+          :class="['toggle-btn', { active: activeTab === 'program' }]"
+          @click="switchTab('program')"
+        >
+          Event Program
+        </button>
+        <button
           :class="['toggle-btn', { active: activeTab === 'committees' }]"
           @click="switchTab('committees')"
         >
@@ -64,6 +70,7 @@ import AwardsTab from './tabs/AwardsTab.vue'
 import CommitteesTab from './tabs/CommitteesTab.vue'
 import DiagnosticsTab from './tabs/DiagnosticsTab.vue'
 import DisplaysTab from './tabs/DisplaysTab.vue'
+import ProgramTab from './tabs/ProgramTab.vue'
 import RubricsTab from './tabs/RubricsTab.vue'
 import WaiversTab from './tabs/WaiversTab.vue'
 import SchoolsTab from './tabs/SchoolsTab.vue'
@@ -79,6 +86,7 @@ const tabs = {
   awards: AwardsTab,
   // Delegate Content + Timeline, grouped by the role each display serves.
   displays: DisplaysTab,
+  program: ProgramTab,
   rubrics: RubricsTab,
   waivers: WaiversTab
 }
