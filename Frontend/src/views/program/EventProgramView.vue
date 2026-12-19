@@ -4,7 +4,7 @@
          the session controls for a way back to the sign-in screen. -->
     <PlatformBar public-view />
 
-    <main class="program">
+    <main v-if="program" class="program">
       <!-- CONFERENCE NAME: the large title that anchors the top left of the page. -->
       <header class="program-heading">
         <h1 class="program-conference">{{ program.conferenceName }}</h1>
@@ -28,7 +28,7 @@
           >
             <img
               v-if="section.topImage?.url"
-              :src="section.topImage.url"
+              :src="apiAssetUrl(section.topImage.url)"
               :alt="section.topImage.alt || ''"
               class="panel-image"
               loading="lazy"
@@ -52,7 +52,7 @@
 
             <img
               v-if="section.bottomImage?.url"
-              :src="section.bottomImage.url"
+              :src="apiAssetUrl(section.bottomImage.url)"
               :alt="section.bottomImage.alt || ''"
               class="panel-image"
               loading="lazy"
@@ -75,7 +75,7 @@
             >
               <img
                 v-if="day.topImage?.url"
-                :src="day.topImage.url"
+                :src="apiAssetUrl(day.topImage.url)"
                 :alt="day.topImage.alt || ''"
                 class="panel-image"
                 loading="lazy"
@@ -103,7 +103,7 @@
 
               <img
                 v-if="day.bottomImage?.url"
-                :src="day.bottomImage.url"
+                :src="apiAssetUrl(day.bottomImage.url)"
                 :alt="day.bottomImage.alt || ''"
                 class="panel-image"
                 loading="lazy"
@@ -133,9 +133,9 @@
             </header>
 
             <img
-              v-if="activeCommittee?.imageUrl"
-              :src="activeCommittee.imageUrl"
-              :alt="activeCommittee.imageAlt || activeCommittee.name"
+              v-if="activeCommittee?.image?.url"
+              :src="apiAssetUrl(activeCommittee.image.url)"
+              :alt="activeCommittee.image.alt || activeCommittee.name"
               class="committee-map-image"
               loading="lazy"
               decoding="async"
@@ -171,9 +171,9 @@
           <h2 class="panel-title">{{ program.restaurants.title }}</h2>
           <figure class="restaurant-map">
             <img
-              v-if="program.restaurants.imageUrl"
-              :src="program.restaurants.imageUrl"
-              :alt="program.restaurants.imageAlt"
+              v-if="program.restaurants.image?.url"
+              :src="apiAssetUrl(program.restaurants.image.url)"
+              :alt="program.restaurants.image.alt || program.restaurants.title"
               class="restaurant-map-image"
               loading="lazy"
               decoding="async"
@@ -207,47 +207,76 @@
         </section>
       </template>
     </main>
+
+    <!-- The page is data from the public Event Program route; show its load state rather
+         than an empty board while that request is in flight or after it fails. -->
+    <div v-else class="program-state">
+      <p v-if="loading" class="program-state-text">Loading the event program…</p>
+      <template v-else>
+        <p class="program-state-text">The event program could not be loaded.</p>
+        <button type="button" class="program-retry" @click="loadProgram">Try again</button>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import apiClient from '@/api/client'
 import PlatformBar from '@/components/PlatformBar.vue'
-import { placeholderProgram } from './programPlaceholder'
+import { apiAssetUrl } from '@/utils/apiAsset'
 
-// The whole page reads from this one object. Its shape is the shape the future backend
-// response will replace, so the layout needs no changes when the exact HTTP messages are
-// settled. `placeholderProgram` supplies every field for now.
-const program = ref(placeholderProgram)
+// The whole page reads from this one object, filled by the public Event Program route.
+const program = ref(null)
+const loading = ref(true)
+
+const loadProgram = async () => {
+  loading.value = true
+  try {
+    const response = await apiClient.get('/program')
+    program.value = response.data
+  } catch {
+    // The global interceptor reports the failure; the page shows its retry state.
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadProgram)
 
 // The board order is fixed; the sections inside each text row stay data-driven.
-const boardRows = computed(() => [
-  {
-    key: 'top',
-    kind: 'text',
-    className: 'card-row--top',
-    sections: [
-      program.value.letter,
-      program.value.specialThanks,
-      program.value.directors
-    ]
-  },
-  { key: 'schedule-map', kind: 'schedule-map' },
-  {
-    key: 'secondary',
-    kind: 'text',
-    className: 'card-row--secondary',
-    sections: [
-      program.value.guestSpeaker,
-      program.value.fundraiser,
-      program.value.importantNotes
-    ]
-  },
-  { key: 'restaurants', kind: 'restaurants' }
-])
+const boardRows = computed(() => {
+  if (!program.value) return []
+  return [
+    {
+      key: 'top',
+      kind: 'text',
+      className: 'card-row--top',
+      sections: [
+        program.value.letter,
+        program.value.specialThanks,
+        program.value.directors
+      ]
+    },
+    { key: 'schedule-map', kind: 'schedule-map' },
+    {
+      key: 'secondary',
+      kind: 'text',
+      className: 'card-row--secondary',
+      sections: [
+        program.value.guestSpeaker,
+        program.value.fundraiser,
+        program.value.importantNotes
+      ]
+    },
+    { key: 'restaurants', kind: 'restaurants' }
+  ]
+})
 
 // The committee map shows the image for the committee picked in the dropdown.
-const committeeMap = computed(() => program.value.committeeMap)
+const committeeMap = computed(
+  () => program.value?.committeeMap || { title: '', placeholder: '', committees: [] }
+)
 const committees = computed(() => committeeMap.value.committees || [])
 const selectedCommittee = ref('')
 const activeCommittee = computed(
@@ -318,6 +347,41 @@ watch(
   max-width: var(--program-max-width);
   min-height: 0;
   margin: 0 auto;
+}
+
+.program-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.program-state-text {
+  margin: 0;
+  font-size: 0.98em;
+  color: var(--muted);
+}
+
+.program-retry {
+  padding: 8px 16px;
+  border: 1px solid rgba(3, 4, 94, 0.2);
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88em;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.program-retry:hover {
+  border-color: var(--accent);
+  background-color: #f2f9fe;
 }
 
 .program-heading {
