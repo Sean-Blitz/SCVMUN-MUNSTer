@@ -1675,6 +1675,91 @@ without another request.
 `204`. Removes one signature so the person can sign again; the form and other signatures are
 untouched. `404` for an unknown id.
 
+---
+
+## 10. Event Program — `EventProgramView.vue` and Admin -> Event Program
+
+The page's text is one JSONB document (`program_content`, singleton row `id = 1`). Uploaded
+images have their own rows (`program_images`) and their bytes live on the server filesystem
+under `PROGRAM_IMAGE_DIR` (`/data/program-images` in the Docker image). A document refers
+to an image by id; every response expands that to `{id, url, alt}` where `url` is
+`/api/program/images/{id}`.
+
+### 10.1 `GET /api/program`
+
+**Unauthenticated** like the page it serves. Returns the whole document, including the
+image URLs. A missing `program_content` row reads as the default document, so an older
+deployment works before the seed script has run. Shape:
+
+```json
+{
+  "conferenceName": "SCVMUN Munster",
+  "letter": {
+    "title": "Letter from the Secretary General",
+    "body": "Dear delegates...",
+    "members": [],
+    "topImage": null,
+    "bottomImage": null
+  },
+  "specialThanks": { "title": "...", "body": "...", "members": [{ "name": "...", "role": "...", "bio": "..." }], "topImage": null, "bottomImage": null },
+  "directors": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
+  "schedule": [
+    { "title": "Day 1", "date": "...", "topImage": null, "bottomImage": null, "items": [{ "time": "09:00", "title": "...", "location": "..." }] }
+  ],
+  "committeeMap": {
+    "title": "Committee Rooms",
+    "placeholder": "...",
+    "committees": [{ "name": "DISEC", "image": null }]
+  },
+  "guestSpeaker": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
+  "fundraiser": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
+  "importantNotes": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
+  "restaurants": { "title": "Nearby Restaurants", "image": null, "placeholder": "...", "caption": "..." }
+}
+```
+
+- Text sections (`letter`, `specialThanks`, `directors`, `guestSpeaker`, `fundraiser`,
+  `importantNotes`) have the same shape. `members` is the adjustable list used by Special
+  Thanks and Directors. `topImage` / `bottomImage` (and each schedule day's images) are
+  `{id, url, alt}` or `null`.
+- `committeeMap.committees` is the dropdown list; each entry's `image` is what the map
+  displays when that committee is selected.
+
+### 10.2 `GET /api/program/images/{imageId}`
+
+Serves the uploaded image bytes from the filesystem. `404` when the row or file is missing.
+
+### 10.3 `GET /api/admin/program`
+
+Admin only. Returns the same shape as §10.1, so the editor can read what the page reads.
+
+### 10.4 `PUT /api/admin/program`
+
+Admin only. Sends the whole document back. In image slots send `{ "id": <image id>, "alt": "..." }`
+(the `url` from a read is ignored and derived again). A referenced image id that no longer
+exists is a `400`. Images that were referenced by the old saved document but are absent
+from the new one are deleted after the new document commits.
+
+### 10.5 `POST /api/admin/program/images`
+
+Admin only, multipart field name `image`. Accepted are JPEG, PNG, WebP and GIF (the type is
+sniffed from the bytes; SVG is refused). The limit is `PROGRAM_IMAGE_MAX_MB`, default 5;
+larger uploads are `413`. Response `201`:
+
+```json
+{ "id": 12, "url": "/api/program/images/12", "alt": "" }
+```
+
+The admin editor then stores that id in one of the document's image slots and saves the
+document. Uploading before the program save is expected; a new upload not yet referenced by
+the saved document can be deleted with §10.6.
+
+### 10.6 `DELETE /api/admin/program/images/{imageId}`
+
+Admin only. Deletes an image row and its file. `409` while the saved document still refers
+to it (remove the reference and save the program instead). Success returns
+`{ "deleted": true }`; an unknown id is `404`.
+
 ## Quick Reference
 
 | # | View | Method | Path (relative to `/api`) | Response |
@@ -1750,6 +1835,12 @@ untouched. `404` for an unknown id.
 | 69 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
 | 70 | Public | GET | `/conference/links` | `{links}` |
 | 71 | Admin | PATCH | `/admin/login-links/{id}` | login-link entry |
+| 72 | Public | GET | `/program` | program document |
+| 73 | Public | GET | `/program/images/{id}` | image bytes |
+| 74 | Admin | GET | `/admin/program` | program document |
+| 75 | Admin | PUT | `/admin/program` | program document |
+| 76 | Admin | POST | `/admin/program/images` | image entry `{id,url,alt}` |
+| 77 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

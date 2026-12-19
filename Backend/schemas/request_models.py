@@ -417,3 +417,103 @@ class WaiverSignRequest(BaseModel):
 
 class WaiverActiveRequest(BaseModel):
     active: bool
+
+
+# --- Event Program ---------------------------------------------------------------------
+# Admin -> Event Program sends the whole document back on save. The limits are generous
+# enough for a long welcome letter while still keeping one request from becoming an
+# unbounded JSON document. Image references carry only the `program_images.id` and alt
+# text; the public URL is derived by the API.
+
+PROGRAM_TITLE_MAX = 200
+PROGRAM_BODY_MAX = 20000
+PROGRAM_NAME_MAX = 200
+PROGRAM_ROLE_MAX = 200
+PROGRAM_BIO_MAX = 2000
+PROGRAM_IMAGE_ALT_MAX = 300
+PROGRAM_PLACEHOLDER_MAX = 2000
+PROGRAM_CAPTION_MAX = 2000
+PROGRAM_MEMBER_LIMIT = 100
+PROGRAM_DAY_LIMIT = 20
+PROGRAM_ITEM_LIMIT = 100
+PROGRAM_COMMITTEE_LIMIT = 100
+
+
+class ProgramImageInput(BaseModel):
+    """One reference to an uploaded program image."""
+
+    id: int
+    alt: Annotated[str, Field(max_length=PROGRAM_IMAGE_ALT_MAX)] = ""
+
+
+class ProgramMemberInput(BaseModel):
+    """One entry in a Directors or Special Thanks list."""
+
+    name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
+    role: Annotated[str, Field(max_length=PROGRAM_ROLE_MAX)] = ""
+    bio: Annotated[str, Field(max_length=PROGRAM_BIO_MAX)] = ""
+
+
+class ProgramTextSectionInput(BaseModel):
+    """A text box: title, body, optional member list and optional top/bottom images."""
+
+    title: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    body: Annotated[str, Field(max_length=PROGRAM_BODY_MAX)] = ""
+    members: Annotated[list[ProgramMemberInput], Field(max_length=PROGRAM_MEMBER_LIMIT)] = []
+    topImage: ProgramImageInput | None = None
+    bottomImage: ProgramImageInput | None = None
+
+
+class ProgramScheduleItemInput(BaseModel):
+    """One line in a schedule day."""
+
+    time: Annotated[str, Field(max_length=100)] = ""
+    title: Annotated[str, Field(max_length=300)] = ""
+    location: Annotated[str, Field(max_length=300)] = ""
+
+
+class ProgramScheduleDayInput(BaseModel):
+    """One day of the schedule, with its own optional top/bottom images."""
+
+    title: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    date: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    topImage: ProgramImageInput | None = None
+    bottomImage: ProgramImageInput | None = None
+    items: Annotated[list[ProgramScheduleItemInput], Field(max_length=PROGRAM_ITEM_LIMIT)] = []
+
+
+class ProgramCommitteeInput(BaseModel):
+    """One committee in the room-map dropdown."""
+
+    name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
+    image: ProgramImageInput | None = None
+
+
+class ProgramCommitteeMapInput(BaseModel):
+    title: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    placeholder: Annotated[str, Field(max_length=PROGRAM_PLACEHOLDER_MAX)] = ""
+    committees: Annotated[
+        list[ProgramCommitteeInput], Field(max_length=PROGRAM_COMMITTEE_LIMIT)
+    ] = []
+
+
+class ProgramRestaurantsInput(BaseModel):
+    title: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    image: ProgramImageInput | None = None
+    placeholder: Annotated[str, Field(max_length=PROGRAM_PLACEHOLDER_MAX)] = ""
+    caption: Annotated[str, Field(max_length=PROGRAM_CAPTION_MAX)] = ""
+
+
+class ProgramContentRequest(BaseModel):
+    """The whole Event Program document, exactly as Admin -> Event Program edits it."""
+
+    conferenceName: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
+    letter: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    specialThanks: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    directors: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    schedule: Annotated[list[ProgramScheduleDayInput], Field(max_length=PROGRAM_DAY_LIMIT)] = []
+    committeeMap: ProgramCommitteeMapInput = Field(default_factory=ProgramCommitteeMapInput)
+    guestSpeaker: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    fundraiser: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    importantNotes: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
+    restaurants: ProgramRestaurantsInput = Field(default_factory=ProgramRestaurantsInput)

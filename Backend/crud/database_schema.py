@@ -162,6 +162,43 @@ class LoginLink(Base):
     url: Mapped[str] = mapped_column(String(300), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
+class ProgramContent(Base):
+    """The Event Program's editable content document, stored as one JSONB row.
+
+    The page is read and written whole from Admin -> Event Program, and its lists
+    (directors, schedule days, committees, ...) are nested and edited as one document.
+    Keeping it in JSONB avoids a table per kind of list and means adding a new text section
+    later needs no migration beyond the fallback in `core.domain.program`.
+
+    There is exactly one logical row, `id = 1`. A missing row means "never edited", in
+    which case readers fall back to the in-code default content; the first save inserts
+    the row. Images are not here: the document references `program_images.id` and the
+    bytes live on disk (see `core/program_images.py`).
+    """
+    __tablename__ = "program_content"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    content: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    updated_by: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+
+
+class ProgramImage(Base):
+    """Metadata for one image uploaded to the Event Program.
+
+    The file name is generated and the original name is kept only for display, exactly as
+    with position papers. A row is referenced by id from `program_content.content`; the
+    public URL is derived from that id by the API rather than stored.
+    """
+    __tablename__ = "program_images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_name: Mapped[str] = mapped_column(String(300), nullable=False)
+    original_name: Mapped[str] = mapped_column(String(300), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
 class Chairs(Base):
     __tablename__ = "chairs"
 

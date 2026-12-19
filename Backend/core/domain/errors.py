@@ -567,3 +567,46 @@ class WaiverHasSignatures(DomainError):
 
     def __init__(self, signer_count: int) -> None:
         self.signer_count = signer_count
+
+
+# --- Event Program ---------------------------------------------------------------------
+
+
+class ProgramImageNotFound(DomainError):
+    """No image row (or file) with that id."""
+
+    def __init__(self, image_id: int) -> None:
+        super().__init__(f"no program image with id {image_id}")
+        self.image_id = image_id
+
+
+class ProgramImageTypeNotAllowed(DomainError):
+    """The uploaded bytes are not one of the accepted image formats."""
+
+
+class ProgramImageTooLarge(DomainError):
+    """The uploaded image exceeds the configured limit."""
+
+    def __init__(self, limit_mb: int) -> None:
+        super().__init__(f"program image larger than {limit_mb} MB")
+        self.limit_mb = limit_mb
+
+
+class ProgramImageStorageFailed(DomainError):
+    """The file could not be written to the image directory."""
+
+
+class ProgramImageInUse(DomainError):
+    """Refused an explicit delete because the saved document still points at the image."""
+
+    def __init__(self, image_id: int) -> None:
+        super().__init__(f"program image {image_id} is still referenced")
+        self.image_id = image_id
+
+
+class ProgramImageReferenceMissing(DomainError):
+    """The document points at one or more image ids that no longer exist."""
+
+    def __init__(self, image_ids: tuple[int, ...]) -> None:
+        super().__init__(f"missing program images: {image_ids}")
+        self.image_ids = image_ids

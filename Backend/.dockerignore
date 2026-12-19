@@ -10,6 +10,7 @@ crud/.env
 # from development, plus the throwaway directories tests write to.
 logs/
 crud/pdf_uploads/
+crud/program_images/
 
 # Development-only files.
 .venv/

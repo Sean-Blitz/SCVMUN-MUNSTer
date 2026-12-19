@@ -8,11 +8,11 @@ before the API is started for the first time:
     python -m crud.seed
 
 It creates tables and inserts the pinned "Conference Start" timeline event (whose time is
-the conference's start and therefore the target of the header countdown) and the seeded
-login-screen button(s). Those rows are seeded rather than left to the admin because the
-countdown and the login screen both assume they exist. Everything else is left empty:
-accounts appear when an admin issues hashes (POST /admin/hashes) and each holder claims
-theirs through POST /auth/register.
+the conference's start and therefore the target of the header countdown), the seeded
+login-screen button(s), and the starting Event Program document. Those rows are seeded
+rather than left to the admin because the countdown, login screen and program page both
+assume they exist. Everything else is left empty: accounts appear when an admin issues
+hashes (POST /admin/hashes) and each holder claims theirs through POST /auth/register.
 
 `create_all()` is idempotent - it checks for each table before emitting DDL - and the
 seed row is only inserted when it is missing, so re-running this script is safe and never
@@ -36,8 +36,9 @@ from sqlalchemy.orm import Session
 import core.audit
 import core.controls
 from core.controls import CONFERENCE_START_LABEL
+from core.domain.program_defaults import default_program_content
 
-from crud.database_schema import Base, LoginLink, Rubric, TimelineEvent
+from crud.database_schema import Base, LoginLink, ProgramContent, Rubric, TimelineEvent
 from crud.db import DATABASE_URL, engine, utcnow
 
 
@@ -144,6 +145,27 @@ def ensure_login_links(bind) -> list[str]:
     return inserted
 
 
+def ensure_program_content(bind) -> bool:
+    """Insert the starting Event Program document if the singleton row is missing.
+
+    Idempotent: an existing row is never touched, so an admin's saved content cannot be
+    reset by re-running the seed script. A deployment that only runs the SQL migration
+    still works because readers fall back to the same defaults until the first save.
+    """
+    with Session(bind) as db:
+        if db.get(ProgramContent, 1) is not None:
+            return False
+        db.add(
+            ProgramContent(
+                id=1,
+                content=default_program_content(),
+                updated_at=utcnow(),
+            )
+        )
+        db.commit()
+        return True
+
+
 def main() -> None:
     """Create every table in Base.metadata; skip any that already exist."""
     if not DATABASE_URL:
@@ -181,6 +203,11 @@ def main() -> None:
         print("Seeded the login-screen button(s): " + ", ".join(inserted_links))
     else:
         print("Login-screen buttons already present.")
+
+    if ensure_program_content(engine):
+        print("Seeded the Event Program content (placeholder copy until an admin edits it).")
+    else:
+        print("Event Program content already present.")
 
     # Recorded only when the application has already created its log directory: running
     # this script as another user (root, say) must not leave root-owned 0600 log files

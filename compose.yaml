@@ -93,8 +93,8 @@ services:
       # this topology. Set this only if something will call the API cross-origin.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}
     volumes:
-      # Uploaded papers, both audit logs and the availability files. A named volume inherits
-      # the image's uid 10001 ownership on first mount; a bind mount would need
+      # Uploaded papers, Event Program images, both audit logs and the availability files.
+      # A named volume inherits the image's uid 10001 ownership on first mount; a bind mount would need
       # `chown -R 10001:10001` on the host or uploads fail with a 500.
       - app-data:/data
     depends_on:
