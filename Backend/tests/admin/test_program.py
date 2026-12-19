@@ -32,6 +32,7 @@ def test_public_program_returns_the_default_document(client):
 
     assert response.status_code == 200
     body = response.json()
+    assert body["released"] is True
     assert body["conferenceName"] == "SCVMUN Munster"
     assert body["letter"]["title"] == "Letter from the Secretary General"
     assert body["letter"]["topImage"] is None
@@ -49,6 +50,78 @@ def test_admin_routes_require_the_admin_role(client, delegate_headers):
     assert response.json() == {
         "message": "You do not have permission to access this resource."
     }
+
+
+def test_release_toggle_requires_the_admin_role(client, delegate_headers):
+    response = client.patch(
+        "/api/admin/program/release", json={"released": False}
+    )
+    assert response.status_code == 401
+
+    response = client.patch(
+        "/api/admin/program/release",
+        json={"released": False},
+        headers=delegate_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_release_toggle_hides_and_restores_the_public_document(
+    client, admin_headers, db
+):
+    draft = _admin_document(client, admin_headers)
+    draft["conferenceName"] = "Hidden until release"
+    assert client.put("/api/admin/program", json=draft, headers=admin_headers).status_code == 200
+
+    hidden = client.patch(
+        "/api/admin/program/release",
+        json={"released": False},
+        headers=admin_headers,
+    )
+    assert hidden.status_code == 200
+    assert hidden.json() == {"released": False}
+
+    public = client.get("/api/program")
+    assert public.status_code == 200
+    assert public.json() == {
+        "released": False,
+        "message": "Program not released yet",
+    }
+
+    admin = client.get("/api/admin/program", headers=admin_headers)
+    assert admin.status_code == 200
+    assert admin.json()["released"] is False
+    assert admin.json()["conferenceName"] == "Hidden until release"
+
+    restored = client.patch(
+        "/api/admin/program/release",
+        json={"released": True},
+        headers=admin_headers,
+    )
+    assert restored.status_code == 200
+    assert restored.json() == {"released": True}
+    assert client.get("/api/program").json()["conferenceName"] == "Hidden until release"
+
+
+def test_release_toggle_without_a_saved_row_creates_the_default_row(
+    client, admin_headers, db
+):
+    assert db.get(ProgramContent, 1) is None
+
+    response = client.patch(
+        "/api/admin/program/release",
+        json={"released": False},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    assert client.get("/api/program").json()["message"] == "Program not released yet"
+
+    db.expire_all()
+    row = db.get(ProgramContent, 1)
+    assert row is not None
+    assert row.released is False
+    assert row.content["conferenceName"] == "SCVMUN Munster"
 
 
 def test_admin_can_save_text_lists_and_the_public_read_sees_it(
