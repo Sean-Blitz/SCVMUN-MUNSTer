@@ -691,7 +691,6 @@ class ProgramMember(BaseModel):
 
     name: str = ""
     role: str = ""
-    bio: str = ""
 
 
 class ProgramTextSection(BaseModel):

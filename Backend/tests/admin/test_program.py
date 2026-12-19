@@ -131,7 +131,7 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     draft["conferenceName"] = "SCVMUN Munster 2027"
     draft["letter"]["body"] = "Welcome to the conference."
     draft["specialThanks"]["members"].append(
-        {"name": "New School", "role": "Participating School", "bio": "Thank you."}
+        {"name": "New School", "role": "Participating School"}
     )
     draft["directors"]["members"][0]["name"] = "Alex Director"
     draft["schedule"].append(

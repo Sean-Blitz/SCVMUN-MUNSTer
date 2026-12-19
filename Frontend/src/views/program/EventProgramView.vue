@@ -38,15 +38,14 @@
             <h2 class="panel-title">{{ section.title }}</h2>
             <p v-if="section.body" class="prose">{{ section.body }}</p>
 
-            <ul v-if="section.members?.length" class="member-list">
+            <ul v-if="visibleMembers(section.members).length" class="member-list">
               <li
-                v-for="(member, memberIndex) in section.members"
+                v-for="(member, memberIndex) in visibleMembers(section.members)"
                 :key="memberIndex"
                 class="member-row"
               >
-                <span class="member-name">{{ member.name }}</span>
+                <span v-if="member.name" class="member-name">{{ member.name }}</span>
                 <span v-if="member.role" class="member-role">{{ member.role }}</span>
-                <p v-if="member.bio" class="member-bio">{{ member.bio }}</p>
               </li>
             </ul>
 
@@ -289,6 +288,9 @@ const boardRows = computed(() => {
 const committeeMap = computed(
   () => program.value?.committeeMap || { title: '', placeholder: '', committees: [] }
 )
+
+const visibleMembers = (members = []) =>
+  members.filter((member) => (member.name || '').trim() || (member.role || '').trim())
 const committees = computed(() => committeeMap.value.committees || [])
 const selectedCommittee = ref('')
 const activeCommittee = computed(
@@ -552,15 +554,6 @@ watch(
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
-}
-
-.member-bio {
-  margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 0.92em;
-  line-height: 1.55;
-  color: var(--ink-2);
 }
 
 /* ------------------------------------------------------------- SCHEDULE --- */

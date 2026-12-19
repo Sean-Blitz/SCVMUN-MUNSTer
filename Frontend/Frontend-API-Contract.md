@@ -1702,7 +1702,7 @@ deployment works before the seed script has run. Shape:
     "topImage": null,
     "bottomImage": null
   },
-  "specialThanks": { "title": "...", "body": "...", "members": [{ "name": "...", "role": "...", "bio": "..." }], "topImage": null, "bottomImage": null },
+  "specialThanks": { "title": "...", "body": "...", "members": [{ "name": "...", "role": "..." }], "topImage": null, "bottomImage": null },
   "directors": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
   "schedule": [
     { "title": "Day 1", "date": "...", "topImage": null, "bottomImage": null, "items": [{ "time": "09:00", "title": "...", "location": "..." }] }

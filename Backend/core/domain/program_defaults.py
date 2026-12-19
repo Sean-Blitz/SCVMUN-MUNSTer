@@ -42,17 +42,14 @@ def default_program_content() -> dict:
                 {
                     "name": "School Name",
                     "role": "Participating School",
-                    "bio": "Placeholder for a short thank-you to this school.",
                 },
                 {
                     "name": "Sponsor Name",
                     "role": "Sponsor",
-                    "bio": "Placeholder for a short note about this sponsor.",
                 },
                 {
                     "name": "Volunteer Group",
                     "role": "Volunteers",
-                    "bio": "Placeholder for a thank-you to the volunteers.",
                 },
             ],
             "topImage": None,
@@ -68,22 +65,18 @@ def default_program_content() -> dict:
                 {
                     "name": "Director Name",
                     "role": "Secretary-General",
-                    "bio": "Placeholder for a short biography.",
                 },
                 {
                     "name": "Director Name",
                     "role": "Under-Secretary-General",
-                    "bio": "Placeholder for a short biography.",
                 },
                 {
                     "name": "Director Name",
                     "role": "Director of Delegate Affairs",
-                    "bio": "Placeholder for a short biography.",
                 },
                 {
                     "name": "Director Name",
                     "role": "Director of Committees",
-                    "bio": "Placeholder for a short biography.",
                 },
             ],
             "topImage": None,

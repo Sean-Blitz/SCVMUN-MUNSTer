@@ -35,16 +35,6 @@
             @input="updateMember(index, 'role', $event.target.value)"
           />
         </div>
-        <div class="field-pair program-member-note">
-          <label class="field-label">Short note (optional)</label>
-          <textarea
-            class="text-input"
-            rows="2"
-            :value="member.bio"
-            aria-label="Entry short note"
-            @input="updateMember(index, 'bio', $event.target.value)"
-          ></textarea>
-        </div>
       </div>
 
       <button
@@ -93,7 +83,7 @@ const updateMember = (index, field, value) => {
 
 const addMember = () => {
   if (props.members.length >= props.max) return
-  emit('update:members', [...props.members, { name: '', role: '', bio: '' }])
+  emit('update:members', [...props.members, { name: '', role: '' }])
 }
 
 const removeMember = (index) => {
@@ -159,10 +149,6 @@ const removeMember = (index) => {
 
 .program-member-fields .field-label {
   margin: 0;
-}
-
-.program-member-note {
-  grid-column: 1 / -1;
 }
 
 @media (max-width: 640px) {

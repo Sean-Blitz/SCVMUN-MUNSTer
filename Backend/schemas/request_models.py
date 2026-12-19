@@ -429,7 +429,6 @@ PROGRAM_TITLE_MAX = 200
 PROGRAM_BODY_MAX = 20000
 PROGRAM_NAME_MAX = 200
 PROGRAM_ROLE_MAX = 200
-PROGRAM_BIO_MAX = 2000
 PROGRAM_IMAGE_ALT_MAX = 300
 PROGRAM_PLACEHOLDER_MAX = 2000
 PROGRAM_CAPTION_MAX = 2000
@@ -451,7 +450,6 @@ class ProgramMemberInput(BaseModel):
 
     name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
     role: Annotated[str, Field(max_length=PROGRAM_ROLE_MAX)] = ""
-    bio: Annotated[str, Field(max_length=PROGRAM_BIO_MAX)] = ""
 
 
 class ProgramTextSectionInput(BaseModel):
