@@ -30,7 +30,11 @@ from core.domain.program_defaults import default_program_content
 from crud.database_schema import ProgramContent, ProgramImage as ProgramImageRow
 from crud.db import utcnow
 from schemas.request_models import ProgramContentRequest
-from schemas.response_models import ProgramImage, ProgramResponse
+from schemas.response_models import (
+    ProgramImage,
+    ProgramNotReleasedResponse,
+    ProgramResponse,
+)
 
 CONTENT_ROW_ID = 1
 PROGRAM_IMAGE_URL = "/api/program/images/{image_id}"
@@ -131,15 +135,39 @@ def _resolve_document(node: Any, images: dict[int, ProgramImageRow]) -> Any:
 
 
 def _response(db: Session, document: dict | None = None) -> ProgramResponse:
-    content = document if document is not None else _stored_document(db)
+    row = db.get(ProgramContent, CONTENT_ROW_ID)
+    if document is not None:
+        content = document
+    elif row is None or not row.content:
+        content = default_program_content()
+    else:
+        content = _merge_defaults(default_program_content(), row.content)
     images = _images_by_id(db, _collect_image_ids(content))
     resolved = _resolve_document(content, images)
+    resolved["released"] = True if row is None else bool(row.released)
     return ProgramResponse.model_validate(resolved)
 
 
 def get_program(db: Session) -> ProgramResponse:
-    """The public (and admin) read of the whole Event Program."""
+    """The admin read, and the public read while the program is released."""
     return _response(db)
+
+
+def is_program_released(db: Session) -> bool:
+    """Whether Admin -> Event Program's "Display program" switch is on.
+
+    A database that has never saved the program has no row, and that state keeps the
+    previous behaviour: the default document is visible.
+    """
+    row = db.get(ProgramContent, CONTENT_ROW_ID)
+    return True if row is None else bool(row.released)
+
+
+def get_public_program(db: Session) -> ProgramResponse | ProgramNotReleasedResponse:
+    """What GET /api/program returns: the document, or the short not-released notice."""
+    if not is_program_released(db):
+        return ProgramNotReleasedResponse()
+    return get_program(db)
 
 
 def get_program_image_file(db: Session, image_id: int) -> ProgramImageFile:
@@ -159,6 +187,29 @@ def get_program_image_file(db: Session, image_id: int) -> ProgramImageFile:
 # ---------------------------------------------------------------------------
 # Admin writes
 # ---------------------------------------------------------------------------
+
+
+def set_program_released(db: Session, released: bool, *, actor: str) -> bool:
+    """Flip the public Display program switch, creating the row if needed.
+
+    This is deliberately separate from `save_program`: visibility is an operational
+    switch, not part of the content document, and changing it must not rewrite or discard
+    an editor's unsaved text.
+    """
+    row = db.get(ProgramContent, CONTENT_ROW_ID)
+    if row is None:
+        row = ProgramContent(id=CONTENT_ROW_ID, content=default_program_content())
+        db.add(row)
+    elif not row.content:
+        row.content = default_program_content()
+
+    row.released = bool(released)
+    row.updated_at = utcnow()
+    row.updated_by = actor
+    db.commit()
+
+    core.audit.business("program.release_changed", actor=actor, released=bool(released))
+    return bool(released)
 
 
 def save_program(db: Session, payload: ProgramContentRequest, *, actor: str) -> ProgramResponse:

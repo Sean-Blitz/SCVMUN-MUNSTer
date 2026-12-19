@@ -4,6 +4,19 @@
       <h2>Event Program</h2>
       <div class="program-admin-actions">
         <button
+          class="program-toggle"
+          type="button"
+          role="switch"
+          :aria-checked="released"
+          :disabled="!loaded || loading || togglingRelease"
+          @click="toggleRelease"
+        >
+          <span class="program-toggle-track" aria-hidden="true">
+            <span class="program-toggle-thumb"></span>
+          </span>
+          <span class="program-toggle-label">Display program</span>
+        </button>
+        <button
           class="btn-secondary"
           type="button"
           :disabled="loading || saving"
@@ -25,6 +38,13 @@
       This tab edits everything on the public Event Program page: the conference title,
       every section heading and paragraph, every adjustable list and every image. Text is
       stored in Postgres; uploaded images are stored under the server's data directory.
+    </p>
+    <p v-if="loaded" class="program-release-status" :class="{ 'is-off': !released }">
+      {{
+        released
+          ? 'The Event Program page is visible to the public.'
+          : 'The public Event Program page currently shows “Program not released yet”.'
+      }}
     </p>
 
     <div v-if="loading && !program" class="empty-state">
@@ -174,9 +194,11 @@ const toastStore = useToastStore()
 const program = ref(null)
 const loading = ref(false)
 const saving = ref(false)
+const togglingRelease = ref(false)
 const loaded = ref(false)
 const savedSignature = ref('')
 const savedImageIds = ref([])
+const released = ref(true)
 
 const dirty = computed(
   () =>
@@ -199,9 +221,11 @@ const collectImageIds = (node, found = new Set()) => {
 }
 
 const applyProgram = (data) => {
-  program.value = data
-  savedSignature.value = JSON.stringify(data)
-  savedImageIds.value = [...collectImageIds(data)]
+  const { released: isReleased = true, ...content } = data
+  program.value = content
+  released.value = isReleased
+  savedSignature.value = JSON.stringify(content)
+  savedImageIds.value = [...collectImageIds(content)]
   loaded.value = true
 }
 
@@ -243,6 +267,26 @@ const saveProgram = async () => {
   }
 }
 
+const toggleRelease = async () => {
+  if (!loaded.value || togglingRelease.value) return
+  const next = !released.value
+  togglingRelease.value = true
+  try {
+    const response = await apiClient.patch('/admin/program/release', { released: next })
+    released.value = Boolean(response.data.released)
+    toastStore.showToast(
+      released.value
+        ? 'The Event Program is now displayed.'
+        : 'The Event Program is now hidden.',
+      'success'
+    )
+  } catch {
+    // The global interceptor shows the backend's message; keep the old switch state.
+  } finally {
+    togglingRelease.value = false
+  }
+}
+
 const persistedImageIds = computed(() => new Set(savedImageIds.value))
 const isPersisted = (image) => Boolean(image?.id && persistedImageIds.value.has(image.id))
 
@@ -261,6 +305,75 @@ onActivated(() => {
 .program-admin-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+}
+
+.program-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #00007e;
+  font-family: inherit;
+  font-size: 0.98rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.program-toggle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.program-toggle:focus-visible {
+  outline: 2px solid #009ddb;
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+.program-toggle-track {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background-color: #cbd5e1;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.program-toggle[aria-checked='true'] .program-toggle-track {
+  border-color: #16a34a;
+  background-color: #16a34a;
+}
+
+.program-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.program-toggle[aria-checked='true'] .program-toggle-thumb {
+  transform: translateX(20px);
+}
+
+.program-release-status {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: #166534;
+}
+
+.program-release-status.is-off {
+  color: #92400e;
 }
 </style>

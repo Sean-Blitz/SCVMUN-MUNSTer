@@ -212,6 +212,9 @@
          than an empty board while that request is in flight or after it fails. -->
     <div v-else class="program-state">
       <p v-if="loading" class="program-state-text">Loading the event program…</p>
+      <p v-else-if="notReleasedMessage" class="program-state-text">
+        {{ notReleasedMessage }}
+      </p>
       <template v-else>
         <p class="program-state-text">The event program could not be loaded.</p>
         <button type="button" class="program-retry" @click="loadProgram">Try again</button>
@@ -229,14 +232,23 @@ import { apiAssetUrl } from '@/utils/apiAsset'
 // The whole page reads from this one object, filled by the public Event Program route.
 const program = ref(null)
 const loading = ref(true)
+const notReleasedMessage = ref('')
 
 const loadProgram = async () => {
   loading.value = true
   try {
     const response = await apiClient.get('/program')
-    program.value = response.data
+    if (response.data?.released === false) {
+      program.value = null
+      notReleasedMessage.value = response.data.message || 'Program not released yet'
+    } else {
+      program.value = response.data
+      notReleasedMessage.value = ''
+    }
   } catch {
     // The global interceptor reports the failure; the page shows its retry state.
+    program.value = null
+    notReleasedMessage.value = ''
   } finally {
     loading.value = false
   }

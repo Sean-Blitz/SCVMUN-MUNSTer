@@ -739,6 +739,7 @@ class ProgramRestaurants(BaseModel):
 class ProgramResponse(BaseModel):
     """The whole Event Program as consumed by the public page and the admin editor."""
 
+    released: bool = True
     conferenceName: str = ""
     letter: ProgramTextSection
     specialThanks: ProgramTextSection
@@ -749,6 +750,19 @@ class ProgramResponse(BaseModel):
     fundraiser: ProgramTextSection
     importantNotes: ProgramTextSection
     restaurants: ProgramRestaurants
+
+
+class ProgramNotReleasedResponse(BaseModel):
+    """The public read while Admin -> Event Program has "Display program" switched off."""
+
+    released: bool = False
+    message: str = "Program not released yet"
+
+
+class ProgramReleaseResponse(BaseModel):
+    """The current state after flipping the Event Program's display switch."""
+
+    released: bool
 
 
 class ProgramImageDeleteResponse(BaseModel):

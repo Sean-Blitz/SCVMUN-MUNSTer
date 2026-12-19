@@ -517,3 +517,9 @@ class ProgramContentRequest(BaseModel):
     fundraiser: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
     importantNotes: ProgramTextSectionInput = Field(default_factory=ProgramTextSectionInput)
     restaurants: ProgramRestaurantsInput = Field(default_factory=ProgramRestaurantsInput)
+
+
+class ProgramReleaseRequest(BaseModel):
+    """The Admin -> Event Program "Display program" switch."""
+
+    released: bool

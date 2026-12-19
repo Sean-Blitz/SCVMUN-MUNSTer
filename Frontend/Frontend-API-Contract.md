@@ -1693,6 +1693,7 @@ deployment works before the seed script has run. Shape:
 
 ```json
 {
+  "released": true,
   "conferenceName": "SCVMUN Munster",
   "letter": {
     "title": "Letter from the Secretary General",
@@ -1718,6 +1719,15 @@ deployment works before the seed script has run. Shape:
 }
 ```
 
+- `released` is the Admin -> Event Program "Display program" switch. While it is off the
+  endpoint answers with just:
+
+  ```json
+  { "released": false, "message": "Program not released yet" }
+  ```
+
+  so the public page can show that notice without revealing the draft content. The admin
+  read (§10.3) still returns the full document with `"released": false`.
 - Text sections (`letter`, `specialThanks`, `directors`, `guestSpeaker`, `fundraiser`,
   `importantNotes`) have the same shape. `members` is the adjustable list used by Special
   Thanks and Directors. `topImage` / `bottomImage` (and each schedule day's images) are
@@ -1759,6 +1769,19 @@ the saved document can be deleted with §10.6.
 Admin only. Deletes an image row and its file. `409` while the saved document still refers
 to it (remove the reference and save the program instead). Success returns
 `{ "deleted": true }`; an unknown id is `404`.
+
+### 10.7 `PATCH /api/admin/program/release`
+
+Admin only. Flips the "Display program" switch without touching the content document:
+
+```json
+{ "released": false }
+```
+
+Response: `{ "released": false }`. While off, public `GET /api/program` returns
+`{ "released": false, "message": "Program not released yet" }`; turning it back on restores
+the full document immediately. A database that has never saved a program has no row and is
+treated as released, preserving the pre-toggle behaviour.
 
 ## Quick Reference
 
@@ -1841,6 +1864,7 @@ to it (remove the reference and save the program instead). Success returns
 | 75 | Admin | PUT | `/admin/program` | program document |
 | 76 | Admin | POST | `/admin/program/images` | image entry `{id,url,alt}` |
 | 77 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
+| 78 | Admin | PATCH | `/admin/program/release` | `{released}` |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

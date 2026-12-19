@@ -3,7 +3,7 @@ from dotenv import load_dotenv; load_dotenv()  # Load environment variables from
 from typing import Optional, List, Dict, Any
 from sqlalchemy import (
     String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, UniqueConstraint,
-    Date, create_engine, false, func,
+    Date, create_engine, false, func, true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
@@ -179,6 +179,12 @@ class ProgramContent(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     content: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    # The Admin -> Event Program "Display program" switch. True preserves the page that
+    # existed before the switch was added; turning it off makes GET /api/program answer
+    # with the short "not released yet" response instead of the document.
+    released: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
     updated_by: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 

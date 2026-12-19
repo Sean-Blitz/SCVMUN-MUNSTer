@@ -19,10 +19,12 @@ from API.dependencies import CurrentUser, get_current_user, require_roles
 from core.domain import errors as domain_errors
 from core.domain import program as program_domain
 from crud.db import get_db
-from schemas.request_models import ProgramContentRequest
+from schemas.request_models import ProgramContentRequest, ProgramReleaseRequest
 from schemas.response_models import (
     ProgramImage,
     ProgramImageDeleteResponse,
+    ProgramNotReleasedResponse,
+    ProgramReleaseResponse,
     ProgramResponse,
 )
 
@@ -71,10 +73,12 @@ def _program_error(exc: domain_errors.DomainError) -> HTTPException:
 # --- public page -----------------------------------------------------------------------
 
 
-@router.get("", response_model=ProgramResponse)
-def get_program(db: Annotated[Session, Depends(get_db)]) -> ProgramResponse:
-    """The whole Event Program for the public page."""
-    return program_domain.get_program(db)
+@router.get("", response_model=ProgramResponse | ProgramNotReleasedResponse)
+def get_program(
+    db: Annotated[Session, Depends(get_db)],
+) -> ProgramResponse | ProgramNotReleasedResponse:
+    """The whole Event Program for the public page, or its not-released notice."""
+    return program_domain.get_public_program(db)
 
 
 @router.get("/images/{image_id}")
@@ -115,6 +119,19 @@ def save_program(
         )
     except domain_errors.DomainError as exc:
         raise _program_error(exc) from exc
+
+
+@admin_router.patch("/release", response_model=ProgramReleaseResponse)
+def set_program_release(
+    payload: ProgramReleaseRequest,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ProgramReleaseResponse:
+    """Flip the "Display program" switch without touching the content document."""
+    released = program_domain.set_program_released(
+        db, payload.released, actor=core.audit.actor(user)
+    )
+    return ProgramReleaseResponse(released=released)
 
 
 @admin_router.post("/images", response_model=ProgramImage, status_code=status.HTTP_201_CREATED)
