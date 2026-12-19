@@ -72,8 +72,10 @@ done
 ### Body sizes
 
 `client_max_body_size` is **1m** for everything, so a huge body cannot be posted at any
-route, and **12m** only on the upload location — double the app's own 10 MB paper limit
-(`PAPER_MAX_MB` in `core/storage.py`), so the app still gets to answer with its own 413
+route. Two upload locations are larger: **12m** for the delegate paper upload, double the
+app's own 10 MB paper limit (`PAPER_MAX_MB` in `core/storage.py`), and **6m** for the admin
+Event Program image upload, against the app's own 5 MB limit (`PROGRAM_IMAGE_MAX_MB`). Both
+are deliberately above the app limit so the app still gets to answer with its own 413
 message rather than nginx's.
 
 ## Cloudflare Turnstile keys
@@ -267,9 +269,9 @@ code or a JSONB document needs no migration at all. Keep the directory in
 filename order — the prefix is the date — and never edit a migration that has already been run
 on a deployment.
 
-The database and `/data` (papers, audit logs, availability logs) must be backed up together:
-`position_papers` stores a relative path, so restoring one without the other gives broken
-downloads.
+The database and `/data` (papers, Event Program images, audit logs, availability logs) must
+be backed up together: `position_papers` and `program_images` store relative paths, so
+restoring the database without `/data` gives rows pointing at files that no longer exist.
 
 ### Locked out of an account
 
@@ -300,8 +302,9 @@ produces a confusing symptom when ignored.
   container dies at import.
 - **One worker.** The audit handlers and the module state in `core/controls.py` are
   per-process, so `--workers` above 1 splits the audit log and the in-memory rubric state.
-- **`/data` is where the state lives** — papers, both audit logs, the availability files
-  (`heartbeat.log`, `downtime.log`, `monitor.liveness`). It is the `app-data` volume. Delete
+- **`/data` is where the state lives** — papers, Event Program images, both audit logs, the
+  availability files (`heartbeat.log`, `downtime.log`, `monitor.liveness`). It is the
+  `app-data` volume. Delete
   it and the audit trail is gone even though the database survives.
 - **The healthchecks mean something.** `api`'s runs `SELECT 1`, so it reports unhealthy when
   the API is up but the database is not. `web`'s checks the SPA *and* the certificate's

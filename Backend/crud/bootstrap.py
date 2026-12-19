@@ -16,6 +16,7 @@ What it creates:
   "First-Time Register" using the access code printed at the end. Nothing secret is stored
   by this script and no password is invented;
 * one advisor account plus one `School` per entry in the `--schools` file.
+* the starting Event Program document if it has not been saved yet.
 
 Schools are here because nothing else can create them: `POST /admin/hashes` needs an
 existing school (`_get_school` 404s otherwise) and no endpoint inserts one. Committees are
@@ -49,6 +50,7 @@ from crud.db import DATABASE_URL, SessionLocal, engine
 from crud.seed import (
     ensure_conference_start,
     ensure_login_links,
+    ensure_program_content,
     ensure_rubrics,
     ensure_schema,
 )
@@ -164,6 +166,9 @@ def main() -> None:
 
     if ensure_login_links(engine):
         print("Seeded the login-screen 'Main Website' button.")
+
+    if ensure_program_content(engine):
+        print("Seeded the Event Program content (placeholder copy until an admin edits it).")
 
     schools = load_schools(args.schools) if args.schools else []
     if not schools:

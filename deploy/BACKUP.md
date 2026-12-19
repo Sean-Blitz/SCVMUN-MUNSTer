@@ -13,7 +13,7 @@ copy that directory off the host (§5) or a dead disk takes the snapshots with i
 ```
 /var/backups/scvmun/scvmun-20261203-033000/
   db.dump            pg_dump -Fc of the conference database
-  app-data.tar.gz    the app-data volume: papers, audit logs, availability logs
+  app-data.tar.gz    the app-data volume: papers, Event Program images, audit logs, availability logs
   env                a copy of .env (mode 600 — it holds the database password)
   manifest.txt       when, where, sizes
   SHA256SUMS         integrity check for the two archives
@@ -22,9 +22,9 @@ copy that directory off the host (§5) or a dead disk takes the snapshots with i
 `latest` is a symlink to the newest snapshot, so scripts can use
 `/var/backups/scvmun/latest/db.dump` without knowing the timestamp.
 
-**Why both halves:** `position_papers` stores a *relative path* into `/data`. Restoring the
-database alone gives rows pointing at files that no longer exist; restoring `/data` alone
-gives files nothing references. Restore them together.
+**Why both halves:** `position_papers` and `program_images` store *relative paths* into
+`/data`. Restoring the database alone gives rows pointing at files that no longer exist;
+restoring `/data` alone gives files nothing references. Restore them together.
 
 Not included: the TLS certificate and key (reissue them), and the Docker images (rebuild or
 pull). The `.env` copy is included because it is the only place the Turnstile keys live —
@@ -72,9 +72,10 @@ are removed until the count fits `--keep` and the total fits `--max-gb`; if the 
 snapshot alone is over the cap, it is kept and the run logs a warning. With the defaults that
 means: five nightly snapshots, and once they exceed 10 GiB the oldest go early.
 
-Papers dominate the size — a compressed dump of the conference database is tens of KB, while
-`app-data` grows by the PDFs. 10 GiB is roughly 1 000–2 000 position papers; check
-`manifest.txt` after the first week if your delegates upload large files.
+Papers and Event Program images dominate the size — a compressed dump of the conference
+database is tens of KB, while `app-data` grows by the PDFs and images. 10 GiB is roughly
+1 000–2 000 position papers; check `manifest.txt` after the first week if your delegates or
+admins upload large files.
 
 The script skips the run and exits `0` when the `db` container is not running, so a stack
 that is down overnight does not produce a nightly failure alert.

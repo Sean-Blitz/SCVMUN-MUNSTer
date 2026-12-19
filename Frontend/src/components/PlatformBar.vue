@@ -16,19 +16,33 @@
     </h1>
 
     <div class="bar-right">
-      <span class="user-name">{{ currentUser.name }}</span>
-      <ScreensaverButton />
-      <button class="btn-logout" @click="handleLogout">Log out</button>
+      <!-- PUBLIC VIEW: pages open to people who have not signed in still carry the same
+           header, but the session controls become the way back to the sign-in screen. -->
+      <template v-if="publicView">
+        <ScreensaverButton />
+        <RouterLink to="/" class="btn-signin">Sign in</RouterLink>
+      </template>
+      <template v-else>
+        <span class="user-name">{{ currentUser.name }}</span>
+        <ScreensaverButton />
+        <button class="btn-logout" @click="handleLogout">Log out</button>
+      </template>
     </div>
   </header>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/utils/useLogout'
 import ConferenceCountdown from '@/components/ConferenceCountdown.vue'
 import ScreensaverButton from '@/components/ScreensaverButton.vue'
+
+defineProps({
+  // True on public pages (the Event Program) that reuse the header without a real session.
+  publicView: { type: Boolean, default: false }
+})
 
 const authStore = useAuthStore()
 const { handleLogout } = useLogout()
@@ -59,7 +73,8 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
   z-index: 2;
   flex: none;
   width: 100%;
-  max-width: 1240px;
+  /* Pages with a wider board can raise this; the delegate dashboard keeps the default. */
+  max-width: var(--platform-bar-max-width, 1240px);
   height: clamp(48px, 6.4vh, 60px);
   margin: 0 auto;
   padding: 0 18px;
@@ -187,6 +202,38 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
   transform: translateY(0);
 }
 
+/* The public counterpart to Log out: same pill, navy instead of red. */
+.btn-signin {
+  flex: none;
+  padding: 6px 14px;
+  border: 1px solid rgba(3, 4, 94, 0.45);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.7);
+  color: var(--ink);
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s var(--ease);
+}
+
+.btn-signin:hover {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btn-signin:active {
+  transform: translateY(0);
+}
+
 /* ======================================================== RESPONSIVE ==== */
 /* The platform sheds its least important chrome before the title is allowed to crowd. */
 @media (max-width: 900px) {
@@ -205,7 +252,8 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
     gap: 10px;
   }
 
-  .btn-logout {
+  .btn-logout,
+  .btn-signin {
     padding: 5px 10px;
   }
 
@@ -221,7 +269,8 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
     animation: none;
   }
 
-  .btn-logout {
+  .btn-logout,
+  .btn-signin {
     transition: none;
   }
 }

@@ -669,3 +669,100 @@ class WaiverSignatureDetail(BaseModel):
     signature: WaiverSignatureView
     form: WaiverFormSummary
     versions: list[WaiverVersion] = []
+
+
+# --- Event Program ---------------------------------------------------------------------
+
+
+class ProgramImage(BaseModel):
+    """One uploaded image as the page and editor see it.
+
+    `id` is what the editor sends back on save and uses to delete a fresh upload; `url` is
+    derived from the id by the API and is what both clients display.
+    """
+
+    id: int
+    url: str
+    alt: str = ""
+
+
+class ProgramMember(BaseModel):
+    """One entry in a Directors or Special Thanks list."""
+
+    name: str = ""
+    role: str = ""
+
+
+class ProgramTextSection(BaseModel):
+    """One text box, with its optional member list and top/bottom images."""
+
+    title: str = ""
+    body: str = ""
+    members: list[ProgramMember] = []
+    topImage: ProgramImage | None = None
+    bottomImage: ProgramImage | None = None
+
+
+class ProgramScheduleItem(BaseModel):
+    time: str = ""
+    title: str = ""
+    location: str = ""
+
+
+class ProgramScheduleDay(BaseModel):
+    title: str = ""
+    date: str = ""
+    topImage: ProgramImage | None = None
+    bottomImage: ProgramImage | None = None
+    items: list[ProgramScheduleItem] = []
+
+
+class ProgramCommittee(BaseModel):
+    name: str = ""
+    image: ProgramImage | None = None
+
+
+class ProgramCommitteeMap(BaseModel):
+    title: str = ""
+    placeholder: str = ""
+    committees: list[ProgramCommittee] = []
+
+
+class ProgramRestaurants(BaseModel):
+    title: str = ""
+    image: ProgramImage | None = None
+    placeholder: str = ""
+    caption: str = ""
+
+
+class ProgramResponse(BaseModel):
+    """The whole Event Program as consumed by the public page and the admin editor."""
+
+    released: bool = True
+    conferenceName: str = ""
+    letter: ProgramTextSection
+    specialThanks: ProgramTextSection
+    directors: ProgramTextSection
+    schedule: list[ProgramScheduleDay] = []
+    committeeMap: ProgramCommitteeMap
+    guestSpeaker: ProgramTextSection
+    fundraiser: ProgramTextSection
+    importantNotes: ProgramTextSection
+    restaurants: ProgramRestaurants
+
+
+class ProgramNotReleasedResponse(BaseModel):
+    """The public read while Admin -> Event Program has "Display program" switched off."""
+
+    released: bool = False
+    message: str = "Program not released yet"
+
+
+class ProgramReleaseResponse(BaseModel):
+    """The current state after flipping the Event Program's display switch."""
+
+    released: bool
+
+
+class ProgramImageDeleteResponse(BaseModel):
+    deleted: bool
