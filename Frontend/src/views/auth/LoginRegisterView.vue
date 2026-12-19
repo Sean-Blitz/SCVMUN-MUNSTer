@@ -1,31 +1,44 @@
 <template>
   <div class="page-container">
-    <!-- Conference buttons live in the blue strip, above the cream panel. -->
-    <nav v-if="visibleLoginLinks.length" class="login-links" aria-label="Conference links">
-      <component
-        :is="isExternalLink(link.url) ? 'a' : RouterLink"
-        v-for="link in visibleLoginLinks"
-        :key="link.id"
-        class="login-link"
-        v-bind="linkAttrs(link)"
-      >
-        <span>{{ link.label }}</span>
-        <svg
-          v-if="isExternalLink(link.url)"
-          class="login-link-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+    <!-- Conference buttons live in the blue strip, above the cream panel. The Event
+         Program is built into the frontend and always leads the group; the admin-managed
+         buttons follow it, so both are centred together as one row. -->
+    <nav
+      class="login-links"
+      :class="{ 'is-revealed': linksRevealed }"
+      :inert="!revealed"
+      :aria-hidden="!revealed"
+      aria-label="Conference links"
+    >
+      <div class="login-links-inner">
+        <RouterLink :to="{ name: 'event-program' }" class="login-link">
+          <span>Event Program</span>
+        </RouterLink>
+        <component
+          :is="isExternalLink(link.url) ? 'a' : RouterLink"
+          v-for="link in visibleLoginLinks"
+          :key="link.id"
+          class="login-link"
+          v-bind="linkAttrs(link)"
         >
-          <path d="M14 4h6v6" />
-          <path d="M20 4 10.5 13.5" />
-          <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
-        </svg>
-      </component>
+          <span>{{ link.label }}</span>
+          <svg
+            v-if="isExternalLink(link.url)"
+            class="login-link-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M14 4h6v6" />
+            <path d="M20 4 10.5 13.5" />
+            <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+          </svg>
+        </component>
+      </div>
     </nav>
 
     <main class="panel" :class="{ 'is-revealed': revealed }">
@@ -146,9 +159,15 @@ const userPassword = ref('')
 const isLoading = ref(false)
 
 // ---------- Top-of-screen conference links ----------
-// The buttons are admin-managed via Displays. Absolute http(s) addresses open in a new tab
-// (hence the exit icon); a same-site path like "/program" uses the router.
+// The Event Program is built into the frontend; the other buttons are admin-managed via
+// Displays. Absolute http(s) addresses open in a new tab (hence the exit icon); a same-site
+// path like "/program" uses the router.
 const loginLinks = ref([])
+// The Event Program button is always rendered, so `linksLoaded` lets the reverse fade wait
+// for the admin-managed buttons too; the group arrives together instead of some buttons
+// popping in after the wipe has finished.
+const linksLoaded = ref(false)
+let linksFallbackTimer = null
 
 const resolveLink = (value) => {
   if (typeof value !== 'string') return null
@@ -173,16 +192,28 @@ const linkAttrs = (link) =>
     : { to: resolveLink(link.url) }
 
 const loadLoginLinks = async () => {
+  // A slow or hanging request must not keep the built-in Event Program button hidden.
+  linksFallbackTimer = setTimeout(() => {
+    linksLoaded.value = true
+  }, 1000)
   try {
     const response = await apiClient.get('/conference/links')
     loginLinks.value = Array.isArray(response.data?.links) ? response.data.links : []
   } catch {
-    // The global interceptor has already reported the failure; show no buttons.
+    // The global interceptor has already reported the failure; the Event Program button
+    // still appears, with no admin-managed buttons beside it.
     loginLinks.value = []
+  } finally {
+    clearTimeout(linksFallbackTimer)
+    linksFallbackTimer = null
+    linksLoaded.value = true
   }
 }
 
 onMounted(loadLoginLinks)
+onBeforeUnmount(() => {
+  clearTimeout(linksFallbackTimer)
+})
 
 // Soap-bubble material: the approved light-glass preset (the page is white) plus the
 // catalogue preview's lighting and reflection settings.
@@ -326,6 +357,8 @@ const prefersReducedMotion = () =>
 const revealed = ref(prefersReducedMotion())
 let revealTimer = null
 
+const linksRevealed = computed(() => revealed.value && linksLoaded.value)
+
 onMounted(() => {
   if (revealed.value) return
   revealTimer = setTimeout(() => {
@@ -441,10 +474,59 @@ const handleRegister = async () => {
   z-index: 2;
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
   /* Keep clear of the floating screensaver button in the top-right corner. */
   padding: 0 72px;
+}
+
+/* The links are grouped in their own row so the reverse fade sweeps the buttons
+   themselves rather than the whole width of the strip. */
+.login-links-inner {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 100%;
+
+  /* Reverse fade, left to right: the same mask as the note at the foot of the panel. It is
+     three times the row's width and parked on its transparent third, hiding the buttons
+     completely. The reveal slides the mask left, so the opaque edge uncovers the buttons
+     from the left and the soft ramp between the two sections gives the wipe its fade. */
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 33.333%,
+    transparent 66.667%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #000 33.333%,
+    transparent 66.667%,
+    transparent 100%
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+}
+
+.login-links.is-revealed .login-links-inner {
+  /* A beat behind the columns so the eye reads the split first. */
+  animation: login-links-wipe 1.2s cubic-bezier(0.22, 0.61, 0.36, 1) 0.15s both;
+}
+
+@keyframes login-links-wipe {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
 }
 
 .login-link {
@@ -456,7 +538,7 @@ const handleRegister = async () => {
   background: none;
   color: var(--gold);
   font-size: 1.08rem;
-  font-weight: 700;
+  font-weight: 450;
   letter-spacing: 0.03em;
   text-decoration: none;
   transition: color 0.2s ease;
@@ -834,7 +916,16 @@ const handleRegister = async () => {
     mask-image: none;
   }
 
+  .login-links-inner {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
   .panel.is-revealed .page-note {
+    animation: none;
+  }
+
+  .login-links.is-revealed .login-links-inner {
     animation: none;
   }
 }

@@ -14,8 +14,12 @@
   <router-view />
 
   <!-- Public pages have no topbar of their own, so the launcher floats here. Protected
-       pages place the same button inside their topbar. -->
-  <ScreensaverButton v-if="!route.meta.requiresAuth" floating />
+       pages place the same button inside their topbar, and so does a public page that
+       draws its own header (meta.hideFloatingScreensaver). -->
+  <ScreensaverButton
+    v-if="!route.meta.requiresAuth && !route.meta.hideFloatingScreensaver"
+    floating
+  />
   <ScreensaverOverlay v-if="screensaver.isOpen" />
 </template>
 

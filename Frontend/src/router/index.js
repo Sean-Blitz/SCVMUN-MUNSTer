@@ -12,6 +12,14 @@ const routes = [
     meta: { requiresAuth: false }
   },
   {
+    // The Event Program is linked from the login screen's top strip, so it has to be
+    // public. It draws the platform header itself, hence hideFloatingScreensaver.
+    path: '/program',
+    name: 'event-program',
+    component: () => import('../views/program/EventProgramView.vue'),
+    meta: { requiresAuth: false, hideFloatingScreensaver: true }
+  },
+  {
     path: '/unauthorized',
     name: 'unauthorized',
     component: () => import('../views/errors/UnauthorizedView.vue'),

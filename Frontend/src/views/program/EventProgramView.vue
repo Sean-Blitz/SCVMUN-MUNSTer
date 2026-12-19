@@ -1,0 +1,753 @@
+<template>
+  <div class="event-program-page">
+    <!-- PLATFORM: the same capsule the delegate dashboard carries. The public view swaps
+         the session controls for a way back to the sign-in screen. -->
+    <PlatformBar public-view />
+
+    <main class="program">
+      <!-- CONFERENCE NAME: the large title that anchors the top left of the page. -->
+      <header class="program-heading">
+        <h1 class="program-conference">{{ program.conferenceName }}</h1>
+      </header>
+
+      <!-- The board is built from data rows, so every text section uses the same markup:
+           optional top image, title, text, optional member list, optional bottom image. -->
+      <template v-for="row in boardRows" :key="row.key">
+        <!-- TEXT ROW: the Secretary General's letter, special thanks and the directors
+             on the first row; guest speaker, fundraiser and important notes on the
+             second. -->
+        <div
+          v-if="row.kind === 'text'"
+          class="card-row card-row--three"
+          :class="row.className"
+        >
+          <section
+            v-for="(section, index) in row.sections"
+            :key="index"
+            class="panel text-panel"
+          >
+            <img
+              v-if="section.topImage?.url"
+              :src="section.topImage.url"
+              :alt="section.topImage.alt || ''"
+              class="panel-image"
+              loading="lazy"
+              decoding="async"
+            />
+
+            <h2 class="panel-title">{{ section.title }}</h2>
+            <p v-if="section.body" class="prose">{{ section.body }}</p>
+
+            <ul v-if="section.members?.length" class="member-list">
+              <li
+                v-for="(member, memberIndex) in section.members"
+                :key="memberIndex"
+                class="member-row"
+              >
+                <span class="member-name">{{ member.name }}</span>
+                <span v-if="member.role" class="member-role">{{ member.role }}</span>
+                <p v-if="member.bio" class="member-bio">{{ member.bio }}</p>
+              </li>
+            </ul>
+
+            <img
+              v-if="section.bottomImage?.url"
+              :src="section.bottomImage.url"
+              :alt="section.bottomImage.alt || ''"
+              class="panel-image"
+              loading="lazy"
+              decoding="async"
+            />
+          </section>
+        </div>
+
+        <!-- SCHEDULE + MAP: the two days stack on the left, the committee map takes the
+             larger share on the right. -->
+        <div
+          v-else-if="row.kind === 'schedule-map'"
+          class="card-row card-row--schedule-map"
+        >
+          <div class="schedule-stack">
+            <section
+              v-for="(day, index) in program.schedule"
+              :key="index"
+              class="panel panel-day"
+            >
+              <img
+                v-if="day.topImage?.url"
+                :src="day.topImage.url"
+                :alt="day.topImage.alt || ''"
+                class="panel-image"
+                loading="lazy"
+                decoding="async"
+              />
+
+              <header class="day-heading">
+                <h2 class="panel-title">{{ day.title }}</h2>
+                <span v-if="day.date" class="day-date">{{ day.date }}</span>
+              </header>
+
+              <ol class="schedule-list">
+                <li
+                  v-for="(item, itemIndex) in day.items"
+                  :key="itemIndex"
+                  class="schedule-row"
+                >
+                  <span class="schedule-time">{{ item.time }}</span>
+                  <span class="schedule-body">
+                    <span class="schedule-title">{{ item.title }}</span>
+                    <span v-if="item.location" class="schedule-meta">{{ item.location }}</span>
+                  </span>
+                </li>
+              </ol>
+
+              <img
+                v-if="day.bottomImage?.url"
+                :src="day.bottomImage.url"
+                :alt="day.bottomImage.alt || ''"
+                class="panel-image"
+                loading="lazy"
+                decoding="async"
+              />
+            </section>
+          </div>
+
+          <section class="panel panel-map">
+            <header class="map-heading">
+              <h2 class="panel-title">{{ committeeMap.title }}</h2>
+              <div v-if="committees.length" class="committee-picker">
+                <select
+                  v-model="selectedCommittee"
+                  class="committee-select"
+                  aria-label="Committee name"
+                >
+                  <option
+                    v-for="committee in committees"
+                    :key="committee.name"
+                    :value="committee.name"
+                  >
+                    {{ committee.name }}
+                  </option>
+                </select>
+              </div>
+            </header>
+
+            <img
+              v-if="activeCommittee?.imageUrl"
+              :src="activeCommittee.imageUrl"
+              :alt="activeCommittee.imageAlt || activeCommittee.name"
+              class="committee-map-image"
+              loading="lazy"
+              decoding="async"
+            />
+            <div
+              v-else
+              class="map-placeholder"
+              role="img"
+              :aria-label="committeeMap.placeholder"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 21s7-5.4 7-11.2a7 7 0 1 0-14 0C5 15.6 12 21 12 21Z" />
+                <circle cx="12" cy="9.8" r="2.4" />
+              </svg>
+              <strong>
+                {{ activeCommittee ? `${activeCommittee.name} map placeholder` : 'Interactive map placeholder' }}
+              </strong>
+              <span>{{ committeeMap.placeholder }}</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- RESTAURANT MAP: the full-width static map at the foot of the page. -->
+        <section v-else class="panel panel-restaurants">
+          <h2 class="panel-title">{{ program.restaurants.title }}</h2>
+          <figure class="restaurant-map">
+            <img
+              v-if="program.restaurants.imageUrl"
+              :src="program.restaurants.imageUrl"
+              :alt="program.restaurants.imageAlt"
+              class="restaurant-map-image"
+              loading="lazy"
+              decoding="async"
+            />
+            <div
+              v-else
+              class="map-placeholder map-placeholder--restaurants"
+              role="img"
+              :aria-label="program.restaurants.placeholder"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+                <circle cx="8.5" cy="9.5" r="1.5" />
+                <path d="m4.5 17 4.6-4.6 3.4 3.4 2.5-2.5 4.5 4.5" />
+              </svg>
+              <strong>Static map placeholder</strong>
+              <span>{{ program.restaurants.placeholder }}</span>
+            </div>
+            <figcaption v-if="program.restaurants.caption" class="restaurant-caption">
+              {{ program.restaurants.caption }}
+            </figcaption>
+          </figure>
+        </section>
+      </template>
+    </main>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch } from 'vue'
+import PlatformBar from '@/components/PlatformBar.vue'
+import { placeholderProgram } from './programPlaceholder'
+
+// The whole page reads from this one object. Its shape is the shape the future backend
+// response will replace, so the layout needs no changes when the exact HTTP messages are
+// settled. `placeholderProgram` supplies every field for now.
+const program = ref(placeholderProgram)
+
+// The board order is fixed; the sections inside each text row stay data-driven.
+const boardRows = computed(() => [
+  {
+    key: 'top',
+    kind: 'text',
+    className: 'card-row--top',
+    sections: [
+      program.value.letter,
+      program.value.specialThanks,
+      program.value.directors
+    ]
+  },
+  { key: 'schedule-map', kind: 'schedule-map' },
+  {
+    key: 'secondary',
+    kind: 'text',
+    className: 'card-row--secondary',
+    sections: [
+      program.value.guestSpeaker,
+      program.value.fundraiser,
+      program.value.importantNotes
+    ]
+  },
+  { key: 'restaurants', kind: 'restaurants' }
+])
+
+// The committee map shows the image for the committee picked in the dropdown.
+const committeeMap = computed(() => program.value.committeeMap)
+const committees = computed(() => committeeMap.value.committees || [])
+const selectedCommittee = ref('')
+const activeCommittee = computed(
+  () =>
+    committees.value.find((committee) => committee.name === selectedCommittee.value) ||
+    committees.value[0] ||
+    null
+)
+
+watch(
+  committees,
+  (list) => {
+    if (!list.some((committee) => committee.name === selectedCommittee.value)) {
+      selectedCommittee.value = list[0]?.name || ''
+    }
+  },
+  { immediate: true }
+)
+</script>
+
+<style scoped>
+/* ============================================================ PAGE ====== */
+/* The same white page, type scale and tokens as the delegate dashboard. The content is
+   wider than that page's board, and the platform bar follows it via the custom property
+   below, so the two stay aligned on large screens. */
+.event-program-page {
+  --ink: #03045e;
+  --ink-2: #232d5c;
+  --muted: #63708c;
+  --line: rgba(3, 4, 94, 0.09);
+  --accent: #009ddb;
+  --gold: #e8c604;
+  --gap: clamp(12px, 1.15vw, 20px);
+  --radius: 18px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --font: var(--font-theme);
+  --program-max-width: 1600px;
+  /* PlatformBar reads this with a 1240px fallback, so only this page widens its header. */
+  --platform-bar-max-width: var(--program-max-width);
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 100svh;
+  padding: clamp(16px, 2.1vw, 28px) clamp(16px, 2.6vw, 40px) clamp(20px, 2.4vw, 32px);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: clamp(0.98rem, 1.05vw, 1.08rem);
+  line-height: 1.55;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #ffffff;
+}
+
+/* =========================================================== PROGRAM ==== */
+.program {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: 100%;
+  max-width: var(--program-max-width);
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.program-heading {
+  padding: 0 clamp(2px, 0.4vw, 6px);
+  animation: heading-in 0.8s var(--ease) both;
+}
+
+@keyframes heading-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+
+.program-conference {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4.4vw, 3.8rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: 0.005em;
+  color: var(--ink);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------- ROWS --- */
+/* Rows grow with their content: no fixed heights, no clipped text. */
+.card-row {
+  display: grid;
+  gap: var(--gap);
+  align-items: stretch;
+}
+
+.card-row--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.card-row--schedule-map {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+}
+
+.schedule-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+}
+
+/* -------------------------------------------------------------- PANELS --- */
+/* White cards on the white page, hairline edges, one soft shadow. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.2vw, 18px);
+  min-width: 0;
+  padding: clamp(16px, 1.5vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(255, 255, 255, 0.92));
+  box-shadow:
+    0 1px 2px rgba(3, 4, 94, 0.04),
+    0 24px 48px -38px rgba(3, 4, 94, 0.45);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+  animation: panel-in 0.8s var(--ease) both;
+}
+
+.panel:hover {
+  border-color: rgba(3, 4, 94, 0.16);
+  box-shadow:
+    0 1px 2px rgba(3, 4, 94, 0.05),
+    0 22px 44px -38px rgba(3, 4, 94, 0.35);
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
+/* The top row lands first, then the schedule/map, then the remaining sections. */
+.card-row--top .panel { animation-delay: 0.12s; }
+.card-row--schedule-map .panel { animation-delay: 0.2s; }
+.card-row--secondary .panel { animation-delay: 0.28s; }
+.panel-restaurants { animation-delay: 0.34s; }
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 1.45vw, 1.35rem);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- PROSE --- */
+/* `pre-wrap` keeps paragraphs and line breaks sent from the backend, while the cards
+   themselves grow to whatever height the text needs. */
+.prose {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.98em;
+  line-height: 1.68;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------- IMAGES --- */
+/* Optional top/bottom images in any text panel. They sit inside the card's padding and
+   keep their natural aspect ratio, so the box grows around whatever the admin supplies. */
+.panel-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: #f7fafd;
+}
+
+/* ----------------------------------------------- MEMBER LISTS --- */
+/* The same list layout is used for the Directors and the Special Thanks sections. */
+.member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background-color: #f7fafd;
+}
+
+.member-name {
+  font-size: 1em;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.member-role {
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.member-bio {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.92em;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------- SCHEDULE --- */
+.panel-day {
+  flex: 1;
+}
+
+.day-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.day-date {
+  font-size: 0.86em;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: minmax(3.4em, auto) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background-color: #f7fafd;
+}
+
+.schedule-time {
+  padding-top: 1px;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.07em;
+  color: var(--accent);
+}
+
+.schedule-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.schedule-title {
+  overflow-wrap: anywhere;
+  font-size: 0.98em;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.schedule-meta {
+  overflow-wrap: anywhere;
+  font-size: 0.86em;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* ----------------------------------------------------------------- MAPS --- */
+.panel-map {
+  flex: 1;
+}
+
+.map-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* The committee dropdown sits at the top right of the map card. */
+.committee-picker {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: min(100%, 320px);
+  margin-left: auto;
+}
+
+.committee-picker::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.committee-select {
+  width: 100%;
+  padding: 8px 34px 8px 12px;
+  border: 1px solid rgba(3, 4, 94, 0.16);
+  border-radius: 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #f7fafd;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.committee-select:hover {
+  border-color: rgba(0, 157, 219, 0.4);
+  background-color: #ffffff;
+}
+
+.committee-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.committee-map-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background-color: #f7fafd;
+}
+
+.map-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: clamp(360px, 42vw, 620px);
+  padding: clamp(20px, 2.4vw, 36px);
+  border: 1px dashed rgba(3, 4, 94, 0.16);
+  border-radius: 14px;
+  background-color: #f7fafd;
+  /* A faint grid gives the placeholder the feel of a map before the real one is added. */
+  background-image:
+    linear-gradient(rgba(3, 4, 94, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(3, 4, 94, 0.045) 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.map-placeholder svg {
+  width: 36px;
+  height: 36px;
+  opacity: 0.7;
+}
+
+.map-placeholder strong {
+  font-size: 0.95em;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.map-placeholder span {
+  max-width: 52ch;
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+
+/* -------------------------------------------------------------- RESTAURANTS */
+.restaurant-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.map-placeholder--restaurants {
+  min-height: clamp(280px, 30vw, 460px);
+}
+
+.restaurant-map-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 720px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.restaurant-caption {
+  margin: 0;
+  font-size: 0.92em;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* ======================================================== RESPONSIVE ==== */
+/* Two columns: the third card in each text row spans the full width underneath. */
+@media (max-width: 1160px) {
+  .card-row--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card-row--three > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The map needs room to read; once the schedule would be squeezed, stack the two. */
+@media (max-width: 960px) {
+  .card-row--schedule-map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-placeholder {
+    min-height: clamp(320px, 54vw, 520px);
+  }
+}
+
+/* One column on phones. */
+@media (max-width: 760px) {
+  .event-program-page {
+    --gap: 12px;
+  }
+
+  .card-row--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-row--three > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .map-placeholder {
+    min-height: 320px;
+  }
+
+  .map-placeholder--restaurants {
+    min-height: 260px;
+  }
+}
+
+/* Motion is decoration here: keep the layout, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .program-heading,
+  .panel {
+    animation: none;
+  }
+}
+</style>
