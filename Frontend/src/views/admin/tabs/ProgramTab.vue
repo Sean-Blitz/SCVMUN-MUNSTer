@@ -120,52 +120,7 @@
       :saved-image-ids="savedImageIds"
     />
 
-    <div class="section-card program-section-card">
-      <div class="card-header-action">
-        <h2>Nearby Restaurants</h2>
-      </div>
-      <p class="section-desc">
-        The full-width static map at the bottom of the page. Upload a map image here, or
-        leave it empty to show the placeholder text.
-      </p>
-
-      <div class="field-pair">
-        <label class="field-label">Section heading</label>
-        <input
-          v-model="program.restaurants.title"
-          class="text-input"
-          type="text"
-          aria-label="Restaurant map section heading"
-        />
-      </div>
-
-      <ProgramImageField
-        v-model:image="program.restaurants.image"
-        label="Restaurant map image"
-        suggestion="Suggested: 1600 × 900 px, JPG/PNG/WebP, up to 5 MB. Use a static map image from your preferred map provider."
-        :persisted="isPersisted(program.restaurants.image)"
-      />
-
-      <div class="field-pair">
-        <label class="field-label">Placeholder text (when the image is missing)</label>
-        <textarea
-          v-model="program.restaurants.placeholder"
-          class="text-input"
-          rows="2"
-          aria-label="Restaurant map placeholder text"
-        ></textarea>
-      </div>
-
-      <div class="field-pair">
-        <label class="field-label">Caption</label>
-        <textarea
-          v-model="program.restaurants.caption"
-          class="text-input"
-          rows="2"
-          aria-label="Restaurant map caption"
-        ></textarea>
-      </div>
-    </div>
+    <ProgramRestaurantsEditor :restaurants="program.restaurants" />
 
     <div class="row-actions">
       <button
@@ -185,7 +140,7 @@ import { computed, onActivated, ref } from 'vue'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
 import ProgramCommitteeEditor from './program/ProgramCommitteeEditor.vue'
-import ProgramImageField from './program/ProgramImageField.vue'
+import ProgramRestaurantsEditor from './program/ProgramRestaurantsEditor.vue'
 import ProgramScheduleEditor from './program/ProgramScheduleEditor.vue'
 import ProgramTextSectionEditor from './program/ProgramTextSectionEditor.vue'
 
@@ -286,9 +241,6 @@ const toggleRelease = async () => {
     togglingRelease.value = false
   }
 }
-
-const persistedImageIds = computed(() => new Set(savedImageIds.value))
-const isPersisted = (image) => Boolean(image?.id && persistedImageIds.value.has(image.id))
 
 onActivated(() => {
   // Keep unsaved edits when the admin switches away and back; otherwise re-read.

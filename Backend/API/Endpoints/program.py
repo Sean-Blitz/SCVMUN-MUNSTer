@@ -67,6 +67,11 @@ def _program_error(exc: domain_errors.DomainError) -> HTTPException:
             status.HTTP_400_BAD_REQUEST,
             f"Image(s) {ids} no longer exist. Reload the program and try again.",
         )
+    if isinstance(exc, domain_errors.InvalidUrl):
+        return HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "A restaurant ping URL must be a full http(s) address.",
+        )
     return HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal server error.")
 
 

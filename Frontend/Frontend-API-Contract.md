@@ -1715,7 +1715,10 @@ deployment works before the seed script has run. Shape:
   "guestSpeaker": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
   "fundraiser": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
   "importantNotes": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
-  "restaurants": { "title": "Nearby Restaurants", "image": null, "placeholder": "...", "caption": "..." }
+  "restaurants": {
+    "title": "Nearby Restaurants",
+    "items": [{ "name": "The Corner Café", "description": "A short paragraph...", "pingUrl": "https://maps.app.goo.gl/..." }]
+  }
 }
 ```
 
@@ -1734,6 +1737,9 @@ deployment works before the seed script has run. Shape:
   `{id, url, alt}` or `null`.
 - `committeeMap.committees` is the dropdown list; each entry's `image` is what the map
   displays when that committee is selected.
+- `restaurants.items` is the nearby-restaurants list. `pingUrl` is optional; when set it
+  must be an absolute `http(s)` Google Maps (or similar) link and opens in a new tab.
+  `description` is a plain-text paragraph, up to 5,000 characters.
 
 ### 10.2 `GET /api/program/images/{imageId}`
 

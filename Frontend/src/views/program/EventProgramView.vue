@@ -165,44 +165,40 @@
           </section>
         </div>
 
-        <!-- RESTAURANT MAP: the full-width static map at the foot of the page. -->
+        <!-- RESTAURANT LIST: the full-width directory at the foot of the page. -->
         <section v-else class="panel panel-restaurants">
           <h2 class="panel-title">{{ program.restaurants.title }}</h2>
-          <figure class="restaurant-map">
-            <img
-              v-if="program.restaurants.image?.url"
-              :src="apiAssetUrl(program.restaurants.image.url)"
-              :alt="program.restaurants.image.alt || program.restaurants.title"
-              class="restaurant-map-image"
-              loading="lazy"
-              decoding="async"
-            />
-            <div
-              v-else
-              class="map-placeholder map-placeholder--restaurants"
-              role="img"
-              :aria-label="program.restaurants.placeholder"
+          <ul
+            v-if="visibleRestaurants(program.restaurants.items).length"
+            class="restaurant-list"
+          >
+            <li
+              v-for="(restaurant, index) in visibleRestaurants(program.restaurants.items)"
+              :key="index"
+              class="restaurant-row"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-                <circle cx="8.5" cy="9.5" r="1.5" />
-                <path d="m4.5 17 4.6-4.6 3.4 3.4 2.5-2.5 4.5 4.5" />
-              </svg>
-              <strong>Static map placeholder</strong>
-              <span>{{ program.restaurants.placeholder }}</span>
-            </div>
-            <figcaption v-if="program.restaurants.caption" class="restaurant-caption">
-              {{ program.restaurants.caption }}
-            </figcaption>
-          </figure>
+              <div class="restaurant-head">
+                <h3 v-if="restaurant.name" class="restaurant-name">
+                  {{ restaurant.name }}
+                </h3>
+                <a
+                  v-if="safeHref(restaurant.pingUrl)"
+                  :href="safeHref(restaurant.pingUrl)"
+                  class="restaurant-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open in Maps <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+              <p v-if="restaurant.description" class="restaurant-description">
+                {{ restaurant.description }}
+              </p>
+            </li>
+          </ul>
+          <p v-else class="restaurant-empty">
+            No nearby restaurants have been added yet.
+          </p>
         </section>
       </template>
     </main>
@@ -227,6 +223,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import apiClient from '@/api/client'
 import PlatformBar from '@/components/PlatformBar.vue'
 import { apiAssetUrl } from '@/utils/apiAsset'
+import { safeHref } from '@/utils/url'
 
 // The whole page reads from this one object, filled by the public Event Program route.
 const program = ref(null)
@@ -291,6 +288,15 @@ const committeeMap = computed(
 
 const visibleMembers = (members = []) =>
   members.filter((member) => (member.name || '').trim() || (member.role || '').trim())
+
+const visibleRestaurants = (items = []) =>
+  items.filter(
+    (item) =>
+      (item.name || '').trim() ||
+      (item.description || '').trim() ||
+      (item.pingUrl || '').trim()
+  )
+
 const committees = computed(() => committeeMap.value.committees || [])
 const selectedCommittee = ref('')
 const activeCommittee = computed(
@@ -738,31 +744,76 @@ watch(
 }
 
 /* -------------------------------------------------------------- RESTAURANTS */
-.restaurant-map {
+.restaurant-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: clamp(5px, 0.8vh, 9px);
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.map-placeholder--restaurants {
-  min-height: clamp(280px, 30vw, 460px);
+.restaurant-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(11px, 1.4vw, 16px);
+  border-radius: 11px;
+  background-color: #f7fafd;
 }
 
-.restaurant-map-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 720px;
-  object-fit: cover;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+.restaurant-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
-.restaurant-caption {
+.restaurant-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.2vw, 1.15rem);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.restaurant-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid rgba(0, 157, 219, 0.4);
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: #0079ab;
+  font-size: 0.82em;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.restaurant-link:hover {
+  border-color: var(--accent);
+  background-color: #eef7fd;
+}
+
+.restaurant-description {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.95em;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.restaurant-empty {
   margin: 0;
   font-size: 0.92em;
-  line-height: 1.55;
   color: var(--muted);
 }
 
@@ -807,9 +858,6 @@ watch(
     min-height: 320px;
   }
 
-  .map-placeholder--restaurants {
-    min-height: 260px;
-  }
 }
 
 /* Motion is decoration here: keep the layout, drop the movement. */

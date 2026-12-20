@@ -38,7 +38,7 @@ def test_public_program_returns_the_default_document(client):
     assert body["letter"]["topImage"] is None
     assert len(body["schedule"]) == 2
     assert body["committeeMap"]["committees"][0]["image"] is None
-    assert body["restaurants"]["image"] is None
+    assert body["restaurants"]["items"][0]["name"] == "Restaurant Name"
 
 
 def test_admin_routes_require_the_admin_role(client, delegate_headers):
@@ -149,7 +149,13 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     draft["committeeMap"]["committees"].append(
         {"name": "New Committee", "image": None}
     )
-    draft["restaurants"]["caption"] = "Nearby places to eat."
+    draft["restaurants"]["items"] = [
+        {
+            "name": "The Corner Café",
+            "description": "A good place to eat.",
+            "pingUrl": "https://maps.google.com/?cid=123",
+        }
+    ]
 
     response = client.put("/api/admin/program", json=draft, headers=admin_headers)
 
@@ -160,6 +166,7 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     assert saved["directors"]["members"][0]["name"] == "Alex Director"
     assert saved["schedule"][-1]["items"][0]["title"] == "Extra session"
     assert saved["committeeMap"]["committees"][-1]["name"] == "New Committee"
+    assert saved["restaurants"]["items"][0]["name"] == "The Corner Café"
 
     public = client.get("/api/program")
     assert public.status_code == 200
@@ -172,6 +179,22 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
         "name": "New Committee",
         "image": None,
     }
+
+
+def test_saving_an_invalid_restaurant_ping_url_is_rejected(client, admin_headers):
+    draft = _admin_document(client, admin_headers)
+    draft["restaurants"]["items"] = [
+        {
+            "name": "Bad Link",
+            "description": "This link should not be saved.",
+            "pingUrl": "javascript:alert(1)",
+        }
+    ]
+
+    response = client.put("/api/admin/program", json=draft, headers=admin_headers)
+
+    assert response.status_code == 400
+    assert "full http(s) address" in response.json()["message"]
 
 
 def test_uploaded_image_is_served_and_stored_on_disk(

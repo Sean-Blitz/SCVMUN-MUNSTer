@@ -220,11 +220,24 @@ def default_program_content() -> dict:
         },
         "restaurants": {
             "title": "Nearby Restaurants",
-            "image": None,
-            "placeholder": "Placeholder for a static map of nearby restaurants.",
-            "caption": (
-                "Add walking distances, opening hours or a short note about where "
-                "delegates can eat."
-            ),
+            "items": [
+                {
+                    "name": "Restaurant Name",
+                    "description": (
+                        "Placeholder for a short paragraph about this restaurant: what it "
+                        "serves, why delegates might like it, and anything useful to know "
+                        "before setting out."
+                    ),
+                    "pingUrl": "",
+                },
+                {
+                    "name": "Another Restaurant",
+                    "description": (
+                        "Add another paragraph here. A Google Maps ping link can be pasted "
+                        "into the field as well, so delegates can open directions in Maps."
+                    ),
+                    "pingUrl": "",
+                },
+            ],
         },
     }

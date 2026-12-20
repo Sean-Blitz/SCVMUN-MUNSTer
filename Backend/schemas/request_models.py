@@ -431,11 +431,12 @@ PROGRAM_NAME_MAX = 200
 PROGRAM_ROLE_MAX = 200
 PROGRAM_IMAGE_ALT_MAX = 300
 PROGRAM_PLACEHOLDER_MAX = 2000
-PROGRAM_CAPTION_MAX = 2000
 PROGRAM_MEMBER_LIMIT = 100
 PROGRAM_DAY_LIMIT = 20
 PROGRAM_ITEM_LIMIT = 100
 PROGRAM_COMMITTEE_LIMIT = 100
+PROGRAM_RESTAURANT_LIMIT = 50
+PROGRAM_RESTAURANT_DESCRIPTION_MAX = 5000
 
 
 class ProgramImageInput(BaseModel):
@@ -495,11 +496,19 @@ class ProgramCommitteeMapInput(BaseModel):
     ] = []
 
 
+class ProgramRestaurantItemInput(BaseModel):
+    """One nearby restaurant: a name, a map ping link and a paragraph of description."""
+
+    name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
+    description: Annotated[str, Field(max_length=PROGRAM_RESTAURANT_DESCRIPTION_MAX)] = ""
+    pingUrl: Annotated[str, Field(max_length=2000)] = ""
+
+
 class ProgramRestaurantsInput(BaseModel):
     title: Annotated[str, Field(max_length=PROGRAM_TITLE_MAX)] = ""
-    image: ProgramImageInput | None = None
-    placeholder: Annotated[str, Field(max_length=PROGRAM_PLACEHOLDER_MAX)] = ""
-    caption: Annotated[str, Field(max_length=PROGRAM_CAPTION_MAX)] = ""
+    items: Annotated[
+        list[ProgramRestaurantItemInput], Field(max_length=PROGRAM_RESTAURANT_LIMIT)
+    ] = []
 
 
 class ProgramContentRequest(BaseModel):

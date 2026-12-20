@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 import core.audit
 import core.program_images as image_storage
+from core.domain import urls as url_domain
 from core.domain.errors import (
     ProgramImageInUse,
     ProgramImageNotFound,
@@ -222,6 +223,10 @@ def save_program(db: Session, payload: ProgramContentRequest, *, actor: str) -> 
     """
     old_document = _stored_document(db)
     new_document = payload.model_dump()
+
+    for restaurant in new_document["restaurants"]["items"]:
+        if restaurant["pingUrl"].strip():
+            restaurant["pingUrl"] = url_domain.validate_http_url(restaurant["pingUrl"]) or ""
 
     new_ids = _collect_image_ids(new_document)
     if new_ids:

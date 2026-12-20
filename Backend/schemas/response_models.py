@@ -728,11 +728,15 @@ class ProgramCommitteeMap(BaseModel):
     committees: list[ProgramCommittee] = []
 
 
+class ProgramRestaurantItem(BaseModel):
+    name: str = ""
+    description: str = ""
+    pingUrl: str = ""
+
+
 class ProgramRestaurants(BaseModel):
     title: str = ""
-    image: ProgramImage | None = None
-    placeholder: str = ""
-    caption: str = ""
+    items: list[ProgramRestaurantItem] = []
 
 
 class ProgramResponse(BaseModel):
