@@ -90,9 +90,14 @@ def _merge_defaults(default: Any, stored: Any) -> Any:
     it was. Lists are treated as a whole because their order and contents are the admin's.
     """
     if isinstance(default, dict) and isinstance(stored, dict):
-        merged = {key: _merge_defaults(value, stored.get(key)) for key, value in default.items()}
+        merged = {
+            key: _merge_defaults(value, stored[key]) if key in stored else value
+            for key, value in default.items()
+        }
         merged.update({key: value for key, value in stored.items() if key not in default})
         return merged
+    if stored is None and default is not None:
+        return default
     return stored
 
 

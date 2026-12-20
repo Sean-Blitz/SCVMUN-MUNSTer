@@ -41,6 +41,33 @@ def test_public_program_returns_the_default_document(client):
     assert body["restaurants"]["items"][0]["name"] == "Restaurant Name"
 
 
+def test_admin_read_fills_missing_keys_from_an_older_saved_document(
+    client, admin_headers, db
+):
+    db.add(
+        ProgramContent(
+            id=1,
+            content={
+                "restaurants": {
+                    "title": "Old Restaurants",
+                    "image": None,
+                    "placeholder": "Old placeholder",
+                    "caption": "Old caption",
+                }
+            },
+        )
+    )
+    db.commit()
+
+    response = client.get("/api/admin/program", headers=admin_headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["restaurants"]["title"] == "Old Restaurants"
+    assert body["restaurants"]["items"][0]["name"] == "Restaurant Name"
+    assert body["letter"]["title"] == "Letter from the Secretary General"
+
+
 def test_admin_routes_require_the_admin_role(client, delegate_headers):
     assert client.get("/api/admin/program").status_code == 401
     assert client.get("/api/program").status_code == 200
