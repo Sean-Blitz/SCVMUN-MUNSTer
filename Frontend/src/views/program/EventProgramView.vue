@@ -26,17 +26,22 @@
             :key="index"
             class="panel text-panel"
           >
-            <img
-              v-if="section.topImage?.url"
-              :src="apiAssetUrl(section.topImage.url)"
-              :alt="section.topImage.alt || ''"
-              class="panel-image"
-              loading="lazy"
-              decoding="async"
-            />
+            <div
+              class="panel-hero"
+              :class="{ 'panel-hero--overlay': section.topImage?.url }"
+            >
+              <img
+                v-if="section.topImage?.url"
+                :src="apiAssetUrl(section.topImage.url)"
+                :alt="section.topImage.alt || ''"
+                class="panel-image"
+                loading="lazy"
+                decoding="async"
+              />
+              <h2 class="panel-title rich" v-html="rich(section.title)"></h2>
+            </div>
 
-            <h2 class="panel-title">{{ section.title }}</h2>
-            <p v-if="section.body" class="prose">{{ section.body }}</p>
+            <p v-if="section.body" class="prose rich" v-html="rich(section.body)"></p>
 
             <ul v-if="visibleMembers(section.members).length" class="member-list">
               <li
@@ -44,8 +49,16 @@
                 :key="memberIndex"
                 class="member-row"
               >
-                <span v-if="member.name" class="member-name">{{ member.name }}</span>
-                <span v-if="member.role" class="member-role">{{ member.role }}</span>
+                <span
+                  v-if="member.name"
+                  class="member-name rich"
+                  v-html="rich(member.name)"
+                ></span>
+                <span
+                  v-if="member.role"
+                  class="member-role rich"
+                  v-html="rich(member.role)"
+                ></span>
               </li>
             </ul>
 
@@ -72,19 +85,23 @@
               :key="index"
               class="panel panel-day"
             >
-              <img
-                v-if="day.topImage?.url"
-                :src="apiAssetUrl(day.topImage.url)"
-                :alt="day.topImage.alt || ''"
-                class="panel-image"
-                loading="lazy"
-                decoding="async"
-              />
-
-              <header class="day-heading">
-                <h2 class="panel-title">{{ day.title }}</h2>
-                <span v-if="day.date" class="day-date">{{ day.date }}</span>
-              </header>
+              <div
+                class="panel-hero"
+                :class="{ 'panel-hero--overlay': day.topImage?.url }"
+              >
+                <img
+                  v-if="day.topImage?.url"
+                  :src="apiAssetUrl(day.topImage.url)"
+                  :alt="day.topImage.alt || ''"
+                  class="panel-image"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <header class="day-heading">
+                  <h2 class="panel-title rich" v-html="rich(day.title)"></h2>
+                  <span v-if="day.date" class="day-date rich" v-html="rich(day.date)"></span>
+                </header>
+              </div>
 
               <ol class="schedule-list">
                 <li
@@ -176,7 +193,7 @@
 
         <!-- RESTAURANT LIST: the full-width directory at the foot of the page. -->
         <section v-else class="panel panel-restaurants">
-          <h2 class="panel-title">{{ program.restaurants.title }}</h2>
+          <h2 class="panel-title rich" v-html="rich(program.restaurants.title)"></h2>
           <ul
             v-if="visibleRestaurants(program.restaurants.items).length"
             class="restaurant-list"
@@ -187,9 +204,11 @@
               class="restaurant-row"
             >
               <div class="restaurant-head">
-                <h3 v-if="restaurant.name" class="restaurant-name">
-                  {{ restaurant.name }}
-                </h3>
+                <h3
+                  v-if="restaurant.name"
+                  class="restaurant-name rich"
+                  v-html="rich(restaurant.name)"
+                ></h3>
                 <a
                   v-if="safeHref(restaurant.pingUrl)"
                   :href="safeHref(restaurant.pingUrl)"
@@ -200,9 +219,11 @@
                   Open in Maps <span aria-hidden="true">↗</span>
                 </a>
               </div>
-              <p v-if="restaurant.description" class="restaurant-description">
-                {{ restaurant.description }}
-              </p>
+              <p
+                v-if="restaurant.description"
+                class="restaurant-description rich"
+                v-html="rich(restaurant.description)"
+              ></p>
             </li>
           </ul>
           <p v-else class="restaurant-empty">
@@ -233,6 +254,9 @@ import apiClient from '@/api/client'
 import PlatformBar from '@/components/PlatformBar.vue'
 import { apiAssetUrl } from '@/utils/apiAsset'
 import { safeHref } from '@/utils/url'
+import { renderRichText } from '@/utils/richText'
+
+const rich = renderRichText
 
 // The whole page reads from this one object, filled by the public Event Program route.
 const program = ref(null)
@@ -504,11 +528,44 @@ watch(
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.1rem, 1.45vw, 1.35rem);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.18;
   letter-spacing: 0.01em;
-  color: var(--ink);
+  color: var(--gold);
   overflow-wrap: anywhere;
+}
+
+/* A section header sits over its top image; without an image it stays in flow. */
+.panel-hero {
+  position: relative;
+}
+
+.panel-hero--overlay .panel-title {
+  position: absolute;
+  inset: 14px 16px auto;
+  margin: 0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), 0 0 18px rgba(0, 0, 0, 0.35);
+}
+
+.panel-hero--overlay .day-heading {
+  position: absolute;
+  inset: 14px 16px auto;
+}
+
+.panel-hero--overlay .day-heading .panel-title {
+  position: static;
+  inset: auto;
+}
+
+.panel-hero--overlay .day-date {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Text parsed from the backend's * / ** markers. */
+.rich :deep(strong),
+.rich :deep(em) {
+  color: var(--gold);
 }
 
 /* ---------------------------------------------------------------- PROSE --- */
@@ -785,29 +842,30 @@ watch(
 }
 
 .restaurant-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 12px;
   padding: clamp(11px, 1.4vw, 16px);
   border-radius: 11px;
   background-color: #f7fafd;
 }
 
+/* The head is only a grouping wrapper; its children fill the row's grid cells so the
+   description stops at the button's column instead of running underneath it. */
 .restaurant-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  display: contents;
 }
 
 .restaurant-name {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1rem, 1.2vw, 1.15rem);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.2;
   color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 
@@ -834,6 +892,7 @@ watch(
 }
 
 .restaurant-description {
+  grid-column: 1;
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
