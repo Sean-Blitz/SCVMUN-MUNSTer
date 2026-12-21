@@ -1710,7 +1710,7 @@ deployment works before the seed script has run. Shape:
   "committeeMap": {
     "title": "Committee Rooms",
     "placeholder": "...",
-    "committees": [{ "name": "DISEC", "image": null }]
+    "committees": [{ "name": "DISEC", "image": null, "pingUrl": "https://maps.app.goo.gl/..." }]
   },
   "guestSpeaker": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
   "fundraiser": { "title": "...", "body": "...", "members": [], "topImage": null, "bottomImage": null },
@@ -1736,7 +1736,9 @@ deployment works before the seed script has run. Shape:
   Thanks and Directors. `topImage` / `bottomImage` (and each schedule day's images) are
   `{id, url, alt}` or `null`.
 - `committeeMap.committees` is the dropdown list; each entry's `image` is what the map
-  displays when that committee is selected.
+  displays when that committee is selected. `pingUrl` is an optional absolute `http(s)`
+  Google Maps ping link; when set, the public page shows an **Open in GPS** button below
+  the image.
 - `restaurants.items` is the nearby-restaurants list. `pingUrl` is optional; when set it
   must be an absolute `http(s)` Google Maps (or similar) link and opens in a new tab.
   `description` is a plain-text paragraph, up to 5,000 characters.

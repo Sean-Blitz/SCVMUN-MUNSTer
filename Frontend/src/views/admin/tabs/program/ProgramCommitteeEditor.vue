@@ -6,7 +6,8 @@
     <p class="section-desc">
       The public page shows a committee dropdown at the top right of the map section.
       Each committee in this list becomes one option, and its uploaded image is what the
-      map displays when that committee is selected.
+      map displays when that committee is selected. An optional GPS ping link adds an
+      “Open in GPS” button beneath that image.
     </p>
 
     <div class="program-two-col">
@@ -72,6 +73,20 @@
           </button>
         </div>
 
+        <div class="field-pair">
+          <label class="field-label">GPS ping URL (optional)</label>
+          <input
+            v-model="committee.pingUrl"
+            class="text-input"
+            type="url"
+            placeholder="https://maps.app.goo.gl/..."
+            aria-label="Committee GPS ping URL"
+          />
+          <p class="program-field-hint">
+            Paste a Google Maps pin/share link. It opens in the browser or the Maps app.
+          </p>
+        </div>
+
         <ProgramImageField
           v-model:image="committee.image"
           :label="`${committee.name || `Committee ${index + 1}`} room map`"
@@ -103,7 +118,7 @@ const isPersisted = (image) => Boolean(image?.id && persistedIds.value.has(image
 
 const addCommittee = () => {
   if (props.committeeMap.committees.length >= props.maxCommittees) return
-  props.committeeMap.committees.push({ name: '', image: null })
+  props.committeeMap.committees.push({ name: '', image: null, pingUrl: '' })
 }
 
 const removeCommittee = (index) => {
@@ -168,6 +183,13 @@ const removeCommittee = (index) => {
   color: #5b6b7d;
   font-size: 0.92rem;
   text-align: center;
+}
+
+.program-field-hint {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #5b6b7d;
 }
 
 @media (max-width: 720px) {

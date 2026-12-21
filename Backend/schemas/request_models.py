@@ -437,6 +437,7 @@ PROGRAM_ITEM_LIMIT = 100
 PROGRAM_COMMITTEE_LIMIT = 100
 PROGRAM_RESTAURANT_LIMIT = 50
 PROGRAM_RESTAURANT_DESCRIPTION_MAX = 5000
+PROGRAM_MAP_URL_MAX = 2000
 
 
 class ProgramImageInput(BaseModel):
@@ -486,6 +487,7 @@ class ProgramCommitteeInput(BaseModel):
 
     name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
     image: ProgramImageInput | None = None
+    pingUrl: Annotated[str, Field(max_length=PROGRAM_MAP_URL_MAX)] = ""
 
 
 class ProgramCommitteeMapInput(BaseModel):
@@ -501,7 +503,7 @@ class ProgramRestaurantItemInput(BaseModel):
 
     name: Annotated[str, Field(max_length=PROGRAM_NAME_MAX)] = ""
     description: Annotated[str, Field(max_length=PROGRAM_RESTAURANT_DESCRIPTION_MAX)] = ""
-    pingUrl: Annotated[str, Field(max_length=2000)] = ""
+    pingUrl: Annotated[str, Field(max_length=PROGRAM_MAP_URL_MAX)] = ""
 
 
 class ProgramRestaurantsInput(BaseModel):

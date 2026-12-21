@@ -38,6 +38,7 @@ def test_public_program_returns_the_default_document(client):
     assert body["letter"]["topImage"] is None
     assert len(body["schedule"]) == 2
     assert body["committeeMap"]["committees"][0]["image"] is None
+    assert body["committeeMap"]["committees"][0]["pingUrl"] == ""
     assert body["restaurants"]["items"][0]["name"] == "Restaurant Name"
 
 
@@ -174,7 +175,11 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     )
     draft["committeeMap"]["title"] = "Committee Rooms"
     draft["committeeMap"]["committees"].append(
-        {"name": "New Committee", "image": None}
+        {
+            "name": "New Committee",
+            "image": None,
+            "pingUrl": "https://maps.google.com/?cid=456",
+        }
     )
     draft["restaurants"]["items"] = [
         {
@@ -193,6 +198,9 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     assert saved["directors"]["members"][0]["name"] == "Alex Director"
     assert saved["schedule"][-1]["items"][0]["title"] == "Extra session"
     assert saved["committeeMap"]["committees"][-1]["name"] == "New Committee"
+    assert saved["committeeMap"]["committees"][-1]["pingUrl"] == (
+        "https://maps.google.com/?cid=456"
+    )
     assert saved["restaurants"]["items"][0]["name"] == "The Corner Café"
 
     public = client.get("/api/program")
@@ -205,6 +213,7 @@ def test_admin_can_save_text_lists_and_the_public_read_sees_it(
     assert row.content["committeeMap"]["committees"][-1] == {
         "name": "New Committee",
         "image": None,
+        "pingUrl": "https://maps.google.com/?cid=456",
     }
 
 
@@ -217,6 +226,16 @@ def test_saving_an_invalid_restaurant_ping_url_is_rejected(client, admin_headers
             "pingUrl": "javascript:alert(1)",
         }
     ]
+
+    response = client.put("/api/admin/program", json=draft, headers=admin_headers)
+
+    assert response.status_code == 400
+    assert "full http(s) address" in response.json()["message"]
+
+
+def test_saving_an_invalid_committee_ping_url_is_rejected(client, admin_headers):
+    draft = _admin_document(client, admin_headers)
+    draft["committeeMap"]["committees"][0]["pingUrl"] = "javascript:alert(1)"
 
     response = client.put("/api/admin/program", json=draft, headers=admin_headers)
 

@@ -162,6 +162,15 @@
               </strong>
               <span>{{ committeeMap.placeholder }}</span>
             </div>
+            <a
+              v-if="safeHref(activeCommittee?.pingUrl)"
+              :href="safeHref(activeCommittee.pingUrl)"
+              class="committee-map-link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in GPS <span aria-hidden="true">↗</span>
+            </a>
           </section>
         </div>
 
@@ -702,6 +711,28 @@ watch(
   border: 1px solid var(--line);
   border-radius: 14px;
   background-color: #f7fafd;
+}
+
+.committee-map-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 13px;
+  border: 1px solid rgba(0, 157, 219, 0.4);
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #0079ab;
+  font-size: 0.86em;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.committee-map-link:hover {
+  border-color: var(--accent);
+  background-color: #eef7fd;
 }
 
 .map-placeholder {

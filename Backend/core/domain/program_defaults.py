@@ -165,18 +165,22 @@ def default_program_content() -> dict:
                 {
                     "name": "Committee One",
                     "image": None,
+                    "pingUrl": "",
                 },
                 {
                     "name": "Committee Two",
                     "image": None,
+                    "pingUrl": "",
                 },
                 {
                     "name": "Committee Three",
                     "image": None,
+                    "pingUrl": "",
                 },
                 {
                     "name": "Committee Four",
                     "image": None,
+                    "pingUrl": "",
                 },
             ],
         },

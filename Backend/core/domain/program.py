@@ -229,9 +229,13 @@ def save_program(db: Session, payload: ProgramContentRequest, *, actor: str) -> 
     old_document = _stored_document(db)
     new_document = payload.model_dump()
 
-    for restaurant in new_document["restaurants"]["items"]:
-        if restaurant["pingUrl"].strip():
-            restaurant["pingUrl"] = url_domain.validate_http_url(restaurant["pingUrl"]) or ""
+    map_items = (
+        new_document["restaurants"]["items"]
+        + new_document["committeeMap"]["committees"]
+    )
+    for item in map_items:
+        if item["pingUrl"].strip():
+            item["pingUrl"] = url_domain.validate_http_url(item["pingUrl"]) or ""
 
     new_ids = _collect_image_ids(new_document)
     if new_ids:

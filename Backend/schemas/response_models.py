@@ -720,6 +720,7 @@ class ProgramScheduleDay(BaseModel):
 class ProgramCommittee(BaseModel):
     name: str = ""
     image: ProgramImage | None = None
+    pingUrl: str = ""
 
 
 class ProgramCommitteeMap(BaseModel):
