@@ -26,20 +26,15 @@
             :key="index"
             class="panel text-panel"
           >
-            <div
-              class="panel-hero"
-              :class="{ 'panel-hero--overlay': section.topImage?.url }"
-            >
-              <img
-                v-if="section.topImage?.url"
-                :src="apiAssetUrl(section.topImage.url)"
-                :alt="section.topImage.alt || ''"
-                class="panel-image"
-                loading="lazy"
-                decoding="async"
-              />
-              <h2 class="panel-title rich" v-html="rich(section.title)"></h2>
-            </div>
+            <h2 class="panel-title rich" v-html="rich(section.title)"></h2>
+            <img
+              v-if="section.topImage?.url"
+              :src="apiAssetUrl(section.topImage.url)"
+              :alt="section.topImage.alt || ''"
+              class="panel-image"
+              loading="lazy"
+              decoding="async"
+            />
 
             <p v-if="section.body" class="prose rich" v-html="rich(section.body)"></p>
 
@@ -85,23 +80,18 @@
               :key="index"
               class="panel panel-day"
             >
-              <div
-                class="panel-hero"
-                :class="{ 'panel-hero--overlay': day.topImage?.url }"
-              >
-                <img
-                  v-if="day.topImage?.url"
-                  :src="apiAssetUrl(day.topImage.url)"
-                  :alt="day.topImage.alt || ''"
-                  class="panel-image"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <header class="day-heading">
-                  <h2 class="panel-title rich" v-html="rich(day.title)"></h2>
-                  <span v-if="day.date" class="day-date rich" v-html="rich(day.date)"></span>
-                </header>
-              </div>
+              <header class="day-heading">
+                <h2 class="panel-title rich" v-html="rich(day.title)"></h2>
+                <span v-if="day.date" class="day-date rich" v-html="rich(day.date)"></span>
+              </header>
+              <img
+                v-if="day.topImage?.url"
+                :src="apiAssetUrl(day.topImage.url)"
+                :alt="day.topImage.alt || ''"
+                class="panel-image"
+                loading="lazy"
+                decoding="async"
+              />
 
               <ol class="schedule-list">
                 <li
@@ -531,35 +521,8 @@ watch(
   font-weight: 700;
   line-height: 1.18;
   letter-spacing: 0.01em;
-  color: var(--gold);
+  color: var(--accent);
   overflow-wrap: anywhere;
-}
-
-/* A section header sits over its top image; without an image it stays in flow. */
-.panel-hero {
-  position: relative;
-}
-
-.panel-hero--overlay .panel-title {
-  position: absolute;
-  inset: 14px 16px auto;
-  margin: 0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), 0 0 18px rgba(0, 0, 0, 0.35);
-}
-
-.panel-hero--overlay .day-heading {
-  position: absolute;
-  inset: 14px 16px auto;
-}
-
-.panel-hero--overlay .day-heading .panel-title {
-  position: static;
-  inset: auto;
-}
-
-.panel-hero--overlay .day-date {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 /* Text parsed from the backend's * / ** markers. */
