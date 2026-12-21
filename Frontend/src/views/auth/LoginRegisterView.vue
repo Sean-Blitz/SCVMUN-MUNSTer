@@ -42,6 +42,28 @@
     </nav>
 
     <main class="panel" :class="{ 'is-revealed': revealed }">
+      <!-- Decorative wireframe globe behind the sign-in content. It lives inside the cream
+           panel so it never reaches the blue strip, and is clipped at the panel's top edge.
+           Purely ornamental: hidden from assistive tech and never captures pointer events. -->
+      <div class="globe-backdrop" aria-hidden="true">
+        <div class="globe-tilt">
+          <div class="globe-spin">
+            <span
+              v-for="i in 12"
+              :key="`meridian-${i}`"
+              class="globe-ring globe-meridian"
+              :style="{ transform: `rotateY(${i * 15}deg)` }"
+            ></span>
+            <span
+              v-for="lat in [-75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75]"
+              :key="`lat-${lat}`"
+              class="globe-ring globe-latitude"
+              :style="{ '--lat': `${lat}deg` }"
+            ></span>
+          </div>
+        </div>
+      </div>
+
       <!-- The logo arrives alone in the middle, then the stage parts: logo to the left,
            sign-in group to the right, each the same distance from the centre. -->
       <div class="auth-stage">
@@ -453,7 +475,7 @@ const handleRegister = async () => {
   --ink-soft: rgba(3, 4, 94, 0.72);
   --ink-faint: rgba(3, 4, 94, 0.5);
   --deep-blue: #03045e;
-  --rule: rgba(232, 198, 4, 0.7);
+  --rule: rgba(3, 4, 94, 0.12);
   --rule-faint: rgba(3, 4, 94, 0.12);
   --gold: #e8c604;
   min-height: 100vh;
@@ -463,6 +485,67 @@ const handleRegister = async () => {
   background-color: var(--deep-blue);
   color: var(--ink);
   font-family: var(--font-ui);
+}
+
+/* ---------- BACKGROUND GLOBE: a faint rotating wireframe behind everything ---------- */
+.globe-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1400px;
+  color: var(--gold);
+  opacity: 0.26;
+}
+
+.globe-tilt {
+  /* A large globe that bleeds off narrow windows instead of shrinking to nothing. Its
+     lower half is allowed to run past the bottom of the panel/screen. */
+  --g: min(135vmin, 1100px);
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: var(--g);
+  height: var(--g);
+  transform-style: preserve-3d;
+  /* Tilted on its axis (z) and pitched so the northern hemisphere faces the viewer (x),
+     with a slight turn on y for a three-quarter, seen-from-space feel. */
+  transform: translate(-50%, -50%) rotateZ(-23deg) rotateY(16deg) rotateX(-25deg);
+}
+
+.globe-spin {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: globe-spin 100s linear infinite;
+}
+
+.globe-ring {
+  position: absolute;
+  display: block;
+  border: 1.9px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.globe-meridian {
+  inset: 0;
+}
+
+.globe-latitude {
+  top: 50%;
+  left: 50%;
+  width: calc(var(--g) * cos(var(--lat)));
+  height: calc(var(--g) * cos(var(--lat)));
+  transform: translate(-50%, -50%) translateY(calc(var(--g) * sin(var(--lat)) * -0.5))
+    rotateX(90deg);
+}
+
+@keyframes globe-spin {
+  to {
+    transform: rotateY(360deg);
+  }
 }
 
 /* ---------- LOGIN-SCREEN LINKS: the buttons in the blue strip ---------- */
@@ -926,6 +1009,10 @@ const handleRegister = async () => {
   }
 
   .login-links.is-revealed .login-links-inner {
+    animation: none;
+  }
+
+  .globe-spin {
     animation: none;
   }
 }

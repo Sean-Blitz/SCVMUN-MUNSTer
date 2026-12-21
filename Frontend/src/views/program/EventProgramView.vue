@@ -351,7 +351,7 @@ watch(
   --muted: #63708c;
   --line: rgba(3, 4, 94, 0.09);
   --accent: #009ddb;
-  --gold: #e8c604;
+  --gold: #a38b00;
   --gap: clamp(12px, 1.15vw, 20px);
   --radius: 18px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
