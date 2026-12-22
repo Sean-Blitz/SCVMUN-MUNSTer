@@ -28,6 +28,71 @@
       <div
         v-for="delegate in delegates"
         :key="delegate.id"
+        class="delegate-box"
+      >
+        <!-- Assignment -->
+        <div class="col-cell">
+          <strong class="primary-text">{{ delegate.country }}</strong>
+          <span class="sub-text">
+            {{ delegate.committee }}
+            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
+              ×2
+            </span>
+          </span>
+        </div>
+
+        <!-- Position Paper Status -->
+        <div class="col-cell">
+          <span :class="['status-badge', getStatusClass(delegate.paperStatus)]">
+            {{ delegate.paperStatus.toUpperCase() }}
+          </span>
+        </div>
+
+        <!-- Position Paper Grade -->
+        <div class="col-cell">
+          <span class="grade-text">{{ delegate.paperGrade || 'N/A' }}</span>
+        </div>
+
+        <!-- Delegate Hash -->
+        <div class="col-cell">
+          <code class="hash-text">
+            {{ hashesRevealed ? delegate.hash : '••••••••' }}
+          </code>
+        </div>
+
+        <!-- Registration Status -->
+        <div class="col-cell">
+          <span :class="['reg-badge', delegate.registered ? 'reg-yes' : 'reg-no']">
+            {{ delegate.registered ? 'Registered' : 'Pending' }}
+          </span>
+        </div>
+
+        <!-- Waivers (mock until /advisor/delegates carries the field) -->
+        <div class="col-cell">
+          <span :class="['waiver-chip', waiverClass(delegate)]">
+            {{ waiverLabel(delegate) }}
+          </span>
+        </div>
+
+        <!-- Action / Download Button -->
+        <div class="col-cell">
+          <button
+            class="btn-download"
+            :disabled="delegate.paperStatus === 'unsubmitted'"
+            @click="downloadPaper(delegate.id)"
+          >
+            Download PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- MOBILE DELEGATE LIST: one compact pill per delegate; the full record opens on click. -->
+    <div class="list-container mobile-list">
+      <button
+        v-for="delegate in delegates"
+        :key="delegate.id"
         type="button"
         class="delegate-row"
         :class="rowStatusClass(delegate)"
@@ -128,71 +193,6 @@
             </dd>
           </div>
         </dl>
-      </div>
-    </div>
-
-
-    <!-- MOBILE DELEGATE LIST: one compact pill per delegate; the full record opens on click. -->
-    <div class="list-container mobile-list">
-      <button
-        v-for="delegate in delegates"
-        :key="delegate.id"
-        class="delegate-box"
-      >
-        <!-- Assignment -->
-        <div class="col-cell">
-          <strong class="primary-text">{{ delegate.country }}</strong>
-          <span class="sub-text">
-            {{ delegate.committee }}
-            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
-              ×2
-            </span>
-          </span>
-        </div>
-
-        <!-- Position Paper Status -->
-        <div class="col-cell">
-          <span :class="['status-badge', getStatusClass(delegate.paperStatus)]">
-            {{ delegate.paperStatus.toUpperCase() }}
-          </span>
-        </div>
-
-        <!-- Position Paper Grade -->
-        <div class="col-cell">
-          <span class="grade-text">{{ delegate.paperGrade || 'N/A' }}</span>
-        </div>
-
-        <!-- Delegate Hash -->
-        <div class="col-cell">
-          <code class="hash-text">
-            {{ hashesRevealed ? delegate.hash : '••••••••' }}
-          </code>
-        </div>
-
-        <!-- Registration Status -->
-        <div class="col-cell">
-          <span :class="['reg-badge', delegate.registered ? 'reg-yes' : 'reg-no']">
-            {{ delegate.registered ? 'Registered' : 'Pending' }}
-          </span>
-        </div>
-
-        <!-- Waivers (mock until /advisor/delegates carries the field) -->
-        <div class="col-cell">
-          <span :class="['waiver-chip', waiverClass(delegate)]">
-            {{ waiverLabel(delegate) }}
-          </span>
-        </div>
-
-        <!-- Action / Download Button -->
-        <div class="col-cell">
-          <button
-            class="btn-download"
-            :disabled="delegate.paperStatus === 'unsubmitted'"
-            @click="downloadPaper(delegate.id)"
-          >
-            Download PDF
-          </button>
-        </div>
       </div>
     </div>
 
