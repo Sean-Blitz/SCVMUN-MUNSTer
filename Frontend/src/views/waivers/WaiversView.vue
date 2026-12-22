@@ -1,17 +1,7 @@
 <template>
   <div :class="['waivers-page', `role-${role}`]">
     <!-- ROLE NAVIGATION: advisors keep the same three-way switch as their other pages. -->
-    <div v-if="role === 'advisor'" class="toggle-container">
-      <button class="toggle-btn" @click="router.push({ name: 'advisor-delegates' })">
-        Delegates Overview
-      </button>
-      <button class="toggle-btn" @click="router.push({ name: 'school-overview' })">
-        School Overview
-      </button>
-      <button class="toggle-btn active" @click="router.push({ name: 'advisor-waivers' })">
-        Waivers
-      </button>
-    </div>
+    <AdvisorTabs v-if="role === 'advisor'" />
     <div v-else class="toggle-container">
       <button class="toggle-btn" @click="router.push({ name: 'delegate-dashboard' })">
         Back to dashboard
@@ -173,6 +163,7 @@ import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import WaiverFields from './WaiverFields.vue'
+import AdvisorTabs from '@/components/AdvisorTabs.vue'
 
 // The server's own error text ("Answer required: …") is more useful than axios's.
 const apiMessage = (error, fallback) => error?.response?.data?.message || fallback

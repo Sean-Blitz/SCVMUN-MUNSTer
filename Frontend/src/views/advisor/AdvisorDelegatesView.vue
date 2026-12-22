@@ -1,26 +1,7 @@
 <template>
   <div class="advisor-page">
-    <!-- TOP VIEW TOGGLE BUTTONS -->
-    <div class="toggle-container">
-    <button
-      class="toggle-btn active"
-      @click="switchView('advisor-delegates')"
-    >
-      Delegates Overview
-    </button>
-    <button
-      class="toggle-btn"
-      @click="switchView('school-overview')"
-    >
-      School Overview
-    </button>
-    <button
-      class="toggle-btn"
-      @click="switchView('advisor-waivers')"
-    >
-      Waivers
-    </button>
-    </div>
+    <!-- TOP VIEW TABS: pills on desktop, a hamburger menu on phones. -->
+    <AdvisorTabs />
 
     <!-- STATS SUMMARY -->
     <div class="stats-bar">
@@ -30,79 +11,111 @@
       </span>
     </div>
 
-    <!-- DELEGATE LIST CONTAINER -->
+    <!-- DELEGATE LIST CONTAINER: one compact pill per delegate; the full record opens on click. -->
     <div class="list-container">
-      <!-- COLUMN HEADER LABELS -->
-      <div class="table-headers">
-        <span class="header-col">Assignment</span>
-        <span class="header-col">Position Paper Status</span>
-        <span class="header-col">Position Paper Grade</span>
-        <span class="header-col">Delegate Hash</span>
-        <span class="header-col">Registration Status</span>
-        <span class="header-col">Waivers</span>
-        <span class="header-col">Action</span>
-      </div>
-
-      <!-- DELEGATE ROWS / BOXES -->
-      <div
+      <button
         v-for="delegate in delegates"
         :key="delegate.id"
-        class="delegate-box"
+        type="button"
+        class="delegate-row"
+        :class="rowStatusClass(delegate)"
+        @click="openDelegate(delegate)"
       >
-        <!-- Assignment -->
-        <div class="col-cell">
-          <strong class="primary-text">{{ delegate.country }}</strong>
-          <span class="sub-text">
-            {{ delegate.committee }}
-            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
-              ×2
-            </span>
-          </span>
-        </div>
+        <span class="row-assignment">
+          <strong class="row-country">{{ delegate.country || 'Unassigned' }}</strong>
+          <span class="row-committee">{{ delegate.committee || 'No committee' }}</span>
+        </span>
+        <code class="row-hash">{{ hashesRevealed ? delegate.hash : '••••••••' }}</code>
+      </button>
+    </div>
 
-        <!-- Position Paper Status -->
-        <div class="col-cell">
-          <span :class="['status-badge', getStatusClass(delegate.paperStatus)]">
-            {{ delegate.paperStatus.toUpperCase() }}
-          </span>
-        </div>
+    <!-- DELEGATE DETAILS: every field for the selected row, in a card over the page. -->
+    <div
+      v-if="selectedDelegate"
+      class="modal-overlay detail-overlay"
+      @click.self="closeDelegate"
+    >
+      <div
+        class="detail-card"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="`${selectedDelegate.country || 'Delegate'} details`"
+      >
+        <button
+          type="button"
+          class="detail-close"
+          aria-label="Close delegate details"
+          @click="closeDelegate"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+               stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+               aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
 
-        <!-- Position Paper Grade -->
-        <div class="col-cell">
-          <span class="grade-text">{{ delegate.paperGrade || 'N/A' }}</span>
-        </div>
+        <header class="detail-head">
+          <h3 class="detail-title">{{ selectedDelegate.country || 'Unassigned' }}</h3>
+          <p class="detail-subtitle">
+            {{ selectedDelegate.committee || 'No committee' }}
+            <span
+              v-if="selectedDelegate.doubleDelegation"
+              class="double-chip"
+              title="This sign-in represents two delegates"
+            >×2</span>
+          </p>
+        </header>
 
-        <!-- Delegate Hash -->
-        <div class="col-cell">
-          <code class="hash-text">
-            {{ hashesRevealed ? delegate.hash : '••••••••' }}
-          </code>
-        </div>
-
-        <!-- Registration Status -->
-        <div class="col-cell">
-          <span :class="['reg-badge', delegate.registered ? 'reg-yes' : 'reg-no']">
-            {{ delegate.registered ? 'Registered' : 'Pending' }}
-          </span>
-        </div>
-
-        <!-- Waivers (mock until /advisor/delegates carries the field) -->
-        <div class="col-cell">
-          <span :class="['waiver-chip', waiverClass(delegate)]">
-            {{ waiverLabel(delegate) }}
-          </span>
-        </div>
-
-        <!-- Action / Download Button -->
-        <div class="col-cell">
-          <button
-            class="btn-download"
-            :disabled="delegate.paperStatus === 'unsubmitted'"
-            @click="downloadPaper(delegate.id)"
-          >
-            Download PDF
-          </button>
-        </div>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Position Paper Status</dt>
+            <dd>
+              <span :class="['status-badge', getStatusClass(selectedDelegate.paperStatus)]">
+                {{ selectedDelegate.paperStatus.toUpperCase() }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Position Paper Grade</dt>
+            <dd class="grade-text">{{ selectedDelegate.paperGrade || 'N/A' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Delegate Hash</dt>
+            <dd>
+              <code class="hash-text">
+                {{ hashesRevealed ? selectedDelegate.hash : '••••••••' }}
+              </code>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Registration Status</dt>
+            <dd>
+              <span :class="['reg-badge', selectedDelegate.registered ? 'reg-yes' : 'reg-no']">
+                {{ selectedDelegate.registered ? 'Registered' : 'Pending' }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Waivers</dt>
+            <dd>
+              <span :class="['waiver-chip', waiverClass(selectedDelegate)]">
+                {{ waiverLabel(selectedDelegate) }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Paper Download</dt>
+            <dd>
+              <button
+                class="btn-download"
+                :disabled="selectedDelegate.paperStatus === 'unsubmitted'"
+                @click="downloadPaper(selectedDelegate.id)"
+              >
+                Download PDF
+              </button>
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
 
@@ -152,17 +165,38 @@
 
 <script setup>
 import apiClient from '@/api/client'
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useToastStore } from '@/stores/toast'
+import AdvisorTabs from '@/components/AdvisorTabs.vue'
 
-const router = useRouter()
 const toastStore = useToastStore()
 
 // Reactive State
 const totalDelegates = ref(0)
 const delegates = ref([])
 const hashesRevealed = ref(false)
+
+// Rows are compact pills; the full record for the selected row opens in a card.
+const selectedDelegateId = ref(null)
+const selectedDelegate = computed(
+  () => delegates.value.find((delegate) => delegate.id === selectedDelegateId.value) || null
+)
+const openDelegate = (delegate) => {
+  selectedDelegateId.value = delegate.id
+}
+const closeDelegate = () => {
+  selectedDelegateId.value = null
+}
+
+// Row tint follows the furthest progress the delegate has reached:
+// unregistered (light red) -> registered but no paper (gold) -> submitted (light blue)
+// -> graded (light green). Text stays black in every state.
+const rowStatusClass = (delegate) => {
+  if (!delegate.registered) return 'row-unregistered'
+  if (delegate.paperStatus === 'graded') return 'row-graded'
+  if (delegate.paperStatus === 'submitted') return 'row-submitted'
+  return 'row-unsubmitted'
+}
 
 // `total` already counts people (a double-delegation row is two), so this only decides
 // whether the explanatory note is shown and which rows carry the ×2 chip.
@@ -174,11 +208,6 @@ const doubleDelegationCount = computed(
 const showPasswordModal = ref(false)
 const passwordInput = ref('')
 const errorMessage = ref('')
-
-// Navigation toggle
-const switchView = (routeName) => {
-  router.push({ name: routeName })
-}
 
 // `GET /advisor/delegates` carries `waivers: {signed, total}`; the fallback keeps an older
 // payload from breaking the column.
@@ -260,6 +289,13 @@ const closeModal = () => {
   passwordInput.value = ''
   errorMessage.value = ''
 }
+
+const handleKeydown = (event) => {
+  if (event.key === 'Escape' && selectedDelegateId.value != null) closeDelegate()
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 // 3. Refactored Initial Data Fetch on Mount
 onMounted(async () => {
@@ -785,6 +821,188 @@ onMounted(async () => {
   color: #8a4b00;
 }
 
+/* ======================================================= DELEGATE ROWS ===== */
+.delegate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 20px;
+  border: 1px solid rgba(3, 4, 94, 0.1);
+  border-radius: 999px;
+  /* Each status tint is light and translucent; the text is always black. */
+  background-color: transparent;
+  color: #000000;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+  animation: row-in 0.7s var(--ease) both;
+}
+
+.delegate-row:hover {
+  border-color: rgba(3, 4, 94, 0.2);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px -22px rgba(3, 4, 94, 0.55);
+}
+
+.delegate-row.row-unregistered {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.delegate-row.row-unsubmitted {
+  background-color: rgba(232, 198, 4, 0.18);
+}
+
+.delegate-row.row-submitted {
+  background-color: rgba(0, 157, 219, 0.12);
+}
+
+.delegate-row.row-graded {
+  background-color: rgba(22, 163, 74, 0.12);
+}
+
+.delegate-row .row-assignment,
+.delegate-row .row-country,
+.delegate-row .row-committee,
+.delegate-row .row-hash {
+  color: #000000;
+}
+
+.row-assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.row-country,
+.row-committee {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-country {
+  font-size: 0.98em;
+  font-weight: 700;
+}
+
+.row-committee {
+  font-size: 0.8em;
+}
+
+.row-hash {
+  flex: none;
+  max-width: 45vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 11px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.4);
+  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ==================================================== DELEGATE DETAIL CARD === */
+.detail-overlay {
+  z-index: 120;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+.detail-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 760px);
+  max-height: min(88dvh, 900px);
+  overflow-y: auto;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background-color: #ffffff;
+  box-shadow: 0 40px 90px -40px rgba(3, 4, 94, 0.65);
+  animation: modal-in 0.45s var(--ease) both;
+}
+
+.detail-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.detail-close:hover,
+.detail-close:focus-visible {
+  border-color: rgba(0, 157, 219, 0.4);
+  background-color: #f2f9fe;
+  outline: none;
+}
+
+.detail-head {
+  padding-right: 48px;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.detail-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.95em;
+  color: var(--muted);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #f7fafd;
+}
+
+.detail-item dt {
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.detail-item dd {
+  margin: 0;
+  min-width: 0;
+}
+
 /* ========================================================== RESPONSIVE === */
 @media (max-width: 900px) {
   .table-headers {
@@ -809,8 +1027,22 @@ onMounted(async () => {
   }
 }
 
+@media (max-width: 600px) {
+  .detail-card {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+
+  .delegate-row {
+    padding: 12px 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .delegate-box,
+  .delegate-row,
+  .detail-card,
   .modal-card {
     animation: none;
   }
