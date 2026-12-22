@@ -111,7 +111,11 @@ const routes = [
 
 const router = createRouter({
   history: createWebHistory(),
-  routes
+  routes,
+  // Without this the browser keeps the previous page's scroll offset, so signing in
+  // from the bottom of the login screen opens the dashboard halfway down. Back/forward
+  // navigation still restores the position it saved.
+  scrollBehavior: (to, from, savedPosition) => savedPosition || { top: 0 }
 })
 
 // Helper function to map role to home route.

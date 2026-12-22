@@ -1,26 +1,7 @@
 <template>
   <div class="advisor-page">
-    <!-- TOP VIEW TOGGLE BUTTONS -->
-    <div class="toggle-container">
-      <button
-        class="toggle-btn"
-        @click="switchView('/advisor/delegates')"
-      >
-        Delegates Overview
-      </button>
-      <button
-        class="toggle-btn active"
-        @click="switchView('/advisor/school')"
-      >
-        School Overview
-      </button>
-      <button
-        class="toggle-btn"
-        @click="switchView('/advisor/waivers')"
-      >
-        Waivers
-      </button>
-    </div>
+    <!-- TOP VIEW TABS: pills on desktop, a hamburger menu on phones. -->
+    <AdvisorTabs />
 
     <!-- MAIN 50/50 TWO-COLUMN GRID -->
     <div class="overview-grid">
@@ -134,13 +115,12 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import apiClient from '@/api/client'
 import { useToastStore } from '@/stores/toast'
 import { safeHref } from '@/utils/url'
+import AdvisorTabs from '@/components/AdvisorTabs.vue'
 
 const toastStore = useToastStore()
-const router = useRouter()
 
 // Reactive State
 const school = ref({
@@ -163,11 +143,6 @@ const billing = ref({
 })
 
 const checklist = ref([])
-
-// Navigation Handler
-const switchView = (path) => {
-  router.push(path)
-}
 
 // Payment Status Badge Styling
 const paymentStatusClass = computed(() => {
