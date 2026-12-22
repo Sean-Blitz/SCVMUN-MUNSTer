@@ -220,6 +220,30 @@ class BroadcastUpdateRequest(BaseModel):
     ends_at: datetime | None = None
 
 
+# --- Admin: full-screen announcements ---------------------------------------------------
+
+
+class AnnouncementCreateRequest(BaseModel):
+    roles: list[str]
+    bodyMarkdown: Annotated[str, Field(max_length=4000)]
+    imageId: int | None = None
+    imageAlt: Annotated[str | None, Field(max_length=200)] = None
+
+
+class AnnouncementUpdateRequest(BaseModel):
+    """Partial edit. Omitted fields are unchanged; imageId null removes the image."""
+
+    expectedRevision: int
+    roles: list[str] | None = None
+    bodyMarkdown: Annotated[str | None, Field(max_length=4000)] = None
+    imageId: int | None = None
+    imageAlt: Annotated[str | None, Field(max_length=200)] = None
+
+
+class AnnouncementAcknowledgeRequest(BaseModel):
+    revision: int
+
+
 class LoginLinkUpdateRequest(BaseModel):
     """Partial edit of one login-screen button; omitted fields keep their value."""
 

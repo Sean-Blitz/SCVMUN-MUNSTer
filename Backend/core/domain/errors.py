@@ -610,3 +610,42 @@ class ProgramImageReferenceMissing(DomainError):
     def __init__(self, image_ids: tuple[int, ...]) -> None:
         super().__init__(f"missing program images: {image_ids}")
         self.image_ids = image_ids
+
+
+# --- Full-screen announcements ---------------------------------------------------------
+
+
+class AnnouncementNotFound(DomainError):
+    """No announcement (or image) with that id, or it is not visible to this role."""
+
+    def __init__(self, announcement_id: int) -> None:
+        super().__init__(f"no visible announcement {announcement_id}")
+        self.announcement_id = announcement_id
+
+
+class AnnouncementInvalid(DomainError):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class AnnouncementRoleConflict(DomainError):
+    def __init__(self, role: str) -> None:
+        super().__init__(f"role {role} already has an announcement")
+        self.role = role
+
+
+class AnnouncementRevisionConflict(DomainError):
+    def __init__(self, revision: int) -> None:
+        super().__init__(f"current announcement revision is {revision}")
+        self.revision = revision
+
+
+class AnnouncementImageTooLarge(DomainError):
+    def __init__(self, limit_mb: int) -> None:
+        super().__init__(f"announcement image larger than {limit_mb} MB")
+        self.limit_mb = limit_mb
+
+
+class AnnouncementImageStorageFailed(DomainError):
+    """The file could not be written to the image directory."""

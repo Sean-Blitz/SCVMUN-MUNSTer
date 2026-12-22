@@ -237,6 +237,8 @@ Backend/crud/pdf_uploads/*
 !Backend/crud/pdf_uploads/.gitkeep
 Backend/crud/program_images/*
 !Backend/crud/program_images/.gitkeep
+Backend/crud/announcement_images/*
+!Backend/crud/announcement_images/.gitkeep
 
 # Audit logs (server filesystem, never in git)
 Backend/logs/*
@@ -259,3 +261,4 @@ WAIVERS_PLAN.md
 /backups/
 SECURITY_AUDIT_AND_REMEDIATION_PLAN.md
 TRAFFIC_TRACKING_PLAN.md
+FULLSCREEN_ANNOUNCEMENT_PLAN.md
