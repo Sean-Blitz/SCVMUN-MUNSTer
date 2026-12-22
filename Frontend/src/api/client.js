@@ -27,11 +27,14 @@ apiClient.interceptors.response.use(
   (error) => {
     const toastStore = useToastStore()
     const authStore = useAuthStore()
+    // Background announcement polling and its image/acknowledgement requests show their
+    // own inline state instead of toasting on every failed poll.
+    const silent = Boolean(error.config?.suppressErrorToast)
 
     if (error.response) {
       // Backend responded with an error message in JSON
       const errorMessage = error.response.data?.message || `Server Error (${error.response.status})`
-      toastStore.showToast(errorMessage, 'error')
+      if (!silent) toastStore.showToast(errorMessage, 'error')
 
       // A role preview is not a real session, so a 401 must not end it - otherwise the first
       // request from a previewed dashboard bounces you straight back to the login screen.
@@ -42,9 +45,11 @@ apiClient.interceptors.response.use(
       }
     } else if (error.request) {
       // Network failure or backend server down
-      toastStore.showToast('The server could not be reached. Check your network connection and try again.', 'error')
+      if (!silent) {
+        toastStore.showToast('The server could not be reached. Check your network connection and try again.', 'error')
+      }
     } else {
-      toastStore.showToast(error.message, 'error')
+      if (!silent) toastStore.showToast(error.message, 'error')
     }
 
     return Promise.reject(error)

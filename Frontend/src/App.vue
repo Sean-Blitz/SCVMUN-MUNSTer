@@ -11,16 +11,19 @@
     </div>
   </div>
 
-  <router-view />
+  <div class="app-content" :inert="announcements.panelOpen || null">
+    <router-view />
 
-  <!-- Public pages have no topbar of their own, so the launcher floats here. Protected
-       pages place the same button inside their topbar, and so does a public page that
-       draws its own header (meta.hideFloatingScreensaver). -->
-  <ScreensaverButton
-    v-if="!route.meta.requiresAuth && !route.meta.hideFloatingScreensaver"
-    floating
-  />
+    <!-- Public pages have no topbar of their own, so the launcher floats here. Protected
+         pages place the same button inside their topbar, and so does a public page that
+         draws its own header (meta.hideFloatingScreensaver). -->
+    <ScreensaverButton
+      v-if="!route.meta.requiresAuth && !route.meta.hideFloatingScreensaver"
+      floating
+    />
+  </div>
   <ScreensaverOverlay v-if="screensaver.isOpen" />
+  <AnnouncementExperience />
 </template>
 
 <script setup>
@@ -28,13 +31,16 @@ import { defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { useToastStore } from './stores/toast'
 import { useScreensaverStore } from './stores/screensaver'
+import { useAnnouncementsStore } from './stores/announcements'
 import ScreensaverButton from './components/ScreensaverButton.vue'
+import AnnouncementExperience from './components/AnnouncementExperience.vue'
 
 // The screensaver is optional, so its canvas and CSS only load when it is opened.
 const ScreensaverOverlay = defineAsyncComponent(() => import('./components/ScreensaverOverlay.vue'))
 
 const toastStore = useToastStore()
 const screensaver = useScreensaverStore()
+const announcements = useAnnouncementsStore()
 const route = useRoute()
 </script>
 
@@ -42,6 +48,10 @@ const route = useRoute()
 body {
   margin: 0;
   background-color: #ffffff;
+}
+
+body.announcement-modal-open {
+  overflow: hidden !important;
 }
 
 .toast-container {

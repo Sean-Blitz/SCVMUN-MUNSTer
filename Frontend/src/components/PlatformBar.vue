@@ -19,11 +19,13 @@
       <!-- PUBLIC VIEW: pages open to people who have not signed in still carry the same
            header, but the session controls become the way back to the sign-in screen. -->
       <template v-if="publicView">
+        <AnnouncementBell />
         <ScreensaverButton />
         <RouterLink to="/" class="btn-signin">Sign in</RouterLink>
       </template>
       <template v-else>
         <span class="user-name">{{ currentUser.name }}</span>
+        <AnnouncementBell />
         <ScreensaverButton />
         <button class="btn-logout" @click="handleLogout">Log out</button>
       </template>
@@ -38,6 +40,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/utils/useLogout'
 import ConferenceCountdown from '@/components/ConferenceCountdown.vue'
 import ScreensaverButton from '@/components/ScreensaverButton.vue'
+import AnnouncementBell from '@/components/AnnouncementBell.vue'
 
 defineProps({
   // True on public pages (the Event Program) that reuse the header without a real session.
@@ -244,12 +247,27 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
 
 @media (max-width: 768px) {
   .platform-bar {
+    display: flex;
+    justify-content: space-between;
     padding: 0 14px;
     gap: 10px;
   }
 
+  .bar-left {
+    display: none;
+  }
+
+  .bar-title {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    overflow: hidden;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+  }
+
   .bar-right {
-    gap: 10px;
+    flex: none;
+    gap: 8px;
   }
 
   /* The launcher is chrome, not content; it has no room beside the wordmark on a phone. */
