@@ -899,6 +899,20 @@ watch(
     --gap: 12px;
   }
 
+  /* A phone is too narrow for the name/description column beside the maps button, so
+     the button drops under the name and the description takes the full width. */
+  .restaurant-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .restaurant-link {
+    justify-self: start;
+  }
+
+  .restaurant-description {
+    grid-column: auto;
+  }
+
   .card-row--three {
     grid-template-columns: minmax(0, 1fr);
   }
