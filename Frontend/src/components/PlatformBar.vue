@@ -252,6 +252,11 @@ const titleGlyphs = TITLE.split('').map((char) => (char === ' ' ? '\u00A0' : cha
     gap: 10px;
   }
 
+  /* The launcher is chrome, not content; it has no room beside the wordmark on a phone. */
+  .bar-right :deep(.screensaver-launcher) {
+    display: none;
+  }
+
   .btn-logout,
   .btn-signin {
     padding: 5px 10px;

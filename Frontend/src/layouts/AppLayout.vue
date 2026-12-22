@@ -221,6 +221,17 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
     padding: 5px 9px;
     font-size: 0.82rem;
   }
+
+  .navbar-right :deep(.screensaver-launcher) {
+    display: none;
+  }
+}
+
+/* Phones keep the same content but reclaim the shell's side padding. */
+@media (max-width: 768px) {
+  .main-content {
+    padding: 12px;
+  }
 }
 
 /* MAIN VIEW CONTAINER */

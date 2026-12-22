@@ -1045,7 +1045,9 @@ onMounted(async () => {
 
 @media (max-width: 768px) {
   .delegate-page {
+    --shell-pad: 12px; /* matches AppLayout's phone padding */
     --gap: 10px;
+    padding: 12px 12px 20px;
   }
 
   .board {

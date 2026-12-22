@@ -1,26 +1,7 @@
 <template>
   <div class="advisor-page">
-    <!-- TOP VIEW TOGGLE BUTTONS -->
-    <div class="toggle-container">
-    <button
-      class="toggle-btn active"
-      @click="switchView('advisor-delegates')"
-    >
-      Delegates Overview
-    </button>
-    <button
-      class="toggle-btn"
-      @click="switchView('school-overview')"
-    >
-      School Overview
-    </button>
-    <button
-      class="toggle-btn"
-      @click="switchView('advisor-waivers')"
-    >
-      Waivers
-    </button>
-    </div>
+    <!-- TOP VIEW TABS: pills on desktop, a hamburger menu on phones. -->
+    <AdvisorTabs />
 
     <!-- STATS SUMMARY -->
     <div class="stats-bar">
@@ -47,62 +28,106 @@
       <div
         v-for="delegate in delegates"
         :key="delegate.id"
-        class="delegate-box"
+        type="button"
+        class="delegate-row"
+        :class="rowStatusClass(delegate)"
+        @click="openDelegate(delegate)"
       >
-        <!-- Assignment -->
-        <div class="col-cell">
-          <strong class="primary-text">{{ delegate.country }}</strong>
-          <span class="sub-text">
-            {{ delegate.committee }}
-            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
-              ×2
-            </span>
-          </span>
-        </div>
+        <span class="row-assignment">
+          <strong class="row-country">{{ delegate.country || 'Unassigned' }}</strong>
+          <span class="row-committee">{{ delegate.committee || 'No committee' }}</span>
+        </span>
+        <code class="row-hash">{{ hashesRevealed ? delegate.hash : '••••••••' }}</code>
+      </button>
+    </div>
 
-        <!-- Position Paper Status -->
-        <div class="col-cell">
-          <span :class="['status-badge', getStatusClass(delegate.paperStatus)]">
-            {{ delegate.paperStatus.toUpperCase() }}
-          </span>
-        </div>
+    <!-- DELEGATE DETAILS: every field for the selected row, in a card over the page. -->
+    <div
+      v-if="selectedDelegate"
+      class="modal-overlay detail-overlay"
+      @click.self="closeDelegate"
+    >
+      <div
+        class="detail-card"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="`${selectedDelegate.country || 'Delegate'} details`"
+      >
+        <button
+          type="button"
+          class="detail-close"
+          aria-label="Close delegate details"
+          @click="closeDelegate"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
+               stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+               aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
 
-        <!-- Position Paper Grade -->
-        <div class="col-cell">
-          <span class="grade-text">{{ delegate.paperGrade || 'N/A' }}</span>
-        </div>
+        <header class="detail-head">
+          <h3 class="detail-title">{{ selectedDelegate.country || 'Unassigned' }}</h3>
+          <p class="detail-subtitle">
+            {{ selectedDelegate.committee || 'No committee' }}
+            <span
+              v-if="selectedDelegate.doubleDelegation"
+              class="double-chip"
+              title="This sign-in represents two delegates"
+            >×2</span>
+          </p>
+        </header>
 
-        <!-- Delegate Hash -->
-        <div class="col-cell">
-          <code class="hash-text">
-            {{ hashesRevealed ? delegate.hash : '••••••••' }}
-          </code>
-        </div>
-
-        <!-- Registration Status -->
-        <div class="col-cell">
-          <span :class="['reg-badge', delegate.registered ? 'reg-yes' : 'reg-no']">
-            {{ delegate.registered ? 'Registered' : 'Pending' }}
-          </span>
-        </div>
-
-        <!-- Waivers (mock until /advisor/delegates carries the field) -->
-        <div class="col-cell">
-          <span :class="['waiver-chip', waiverClass(delegate)]">
-            {{ waiverLabel(delegate) }}
-          </span>
-        </div>
-
-        <!-- Action / Download Button -->
-        <div class="col-cell">
-          <button
-            class="btn-download"
-            :disabled="delegate.paperStatus === 'unsubmitted'"
-            @click="downloadPaper(delegate.id)"
-          >
-            Download PDF
-          </button>
-        </div>
+        <dl class="detail-grid">
+          <div class="detail-item">
+            <dt>Position Paper Status</dt>
+            <dd>
+              <span :class="['status-badge', getStatusClass(selectedDelegate.paperStatus)]">
+                {{ selectedDelegate.paperStatus.toUpperCase() }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Position Paper Grade</dt>
+            <dd class="grade-text">{{ selectedDelegate.paperGrade || 'N/A' }}</dd>
+          </div>
+          <div class="detail-item">
+            <dt>Delegate Hash</dt>
+            <dd>
+              <code class="hash-text">
+                {{ hashesRevealed ? selectedDelegate.hash : '••••••••' }}
+              </code>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Registration Status</dt>
+            <dd>
+              <span :class="['reg-badge', selectedDelegate.registered ? 'reg-yes' : 'reg-no']">
+                {{ selectedDelegate.registered ? 'Registered' : 'Pending' }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Waivers</dt>
+            <dd>
+              <span :class="['waiver-chip', waiverClass(selectedDelegate)]">
+                {{ waiverLabel(selectedDelegate) }}
+              </span>
+            </dd>
+          </div>
+          <div class="detail-item">
+            <dt>Paper Download</dt>
+            <dd>
+              <button
+                class="btn-download"
+                :disabled="selectedDelegate.paperStatus === 'unsubmitted'"
+                @click="downloadPaper(selectedDelegate.id)"
+              >
+                Download PDF
+              </button>
+            </dd>
+          </div>
+        </dl>
       </div>
     </div>
 
@@ -217,17 +242,38 @@
 
 <script setup>
 import apiClient from '@/api/client'
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useToastStore } from '@/stores/toast'
+import AdvisorTabs from '@/components/AdvisorTabs.vue'
 
-const router = useRouter()
 const toastStore = useToastStore()
 
 // Reactive State
 const totalDelegates = ref(0)
 const delegates = ref([])
 const hashesRevealed = ref(false)
+
+// Rows are compact pills; the full record for the selected row opens in a card.
+const selectedDelegateId = ref(null)
+const selectedDelegate = computed(
+  () => delegates.value.find((delegate) => delegate.id === selectedDelegateId.value) || null
+)
+const openDelegate = (delegate) => {
+  selectedDelegateId.value = delegate.id
+}
+const closeDelegate = () => {
+  selectedDelegateId.value = null
+}
+
+// Row tint follows the furthest progress the delegate has reached:
+// unregistered (light red) -> registered but no paper (gold) -> submitted (light blue)
+// -> graded (light green). Text stays black in every state.
+const rowStatusClass = (delegate) => {
+  if (!delegate.registered) return 'row-unregistered'
+  if (delegate.paperStatus === 'graded') return 'row-graded'
+  if (delegate.paperStatus === 'submitted') return 'row-submitted'
+  return 'row-unsubmitted'
+}
 
 // `total` already counts people (a double-delegation row is two), so this only decides
 // whether the explanatory note is shown and which rows carry the ×2 chip.
@@ -239,11 +285,6 @@ const doubleDelegationCount = computed(
 const showPasswordModal = ref(false)
 const passwordInput = ref('')
 const errorMessage = ref('')
-
-// Navigation toggle
-const switchView = (routeName) => {
-  router.push({ name: routeName })
-}
 
 // `GET /advisor/delegates` carries `waivers: {signed, total}`; the fallback keeps an older
 // payload from breaking the column.
@@ -325,6 +366,13 @@ const closeModal = () => {
   passwordInput.value = ''
   errorMessage.value = ''
 }
+
+const handleKeydown = (event) => {
+  if (event.key === 'Escape' && selectedDelegateId.value != null) closeDelegate()
+}
+
+onMounted(() => window.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', handleKeydown))
 
 // 3. Refactored Initial Data Fetch on Mount
 onMounted(async () => {
@@ -1053,8 +1101,22 @@ onMounted(async () => {
   }
 }
 
+@media (max-width: 600px) {
+  .detail-card {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px;
+  }
+
+  .delegate-row {
+    padding: 12px 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .delegate-box,
+  .delegate-row,
+  .detail-card,
   .modal-card {
     animation: none;
   }
