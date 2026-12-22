@@ -525,6 +525,7 @@ onMounted(load)
   border: 1px solid var(--line, #d8dee8);
   border-radius: 16px;
   background-color: #fff;
+  overflow-wrap: anywhere;
 }
 
 .btn-back {
@@ -748,6 +749,15 @@ onMounted(load)
 @media (max-width: 640px) {
   .waivers-page {
     padding: 14px;
+  }
+
+  .toggle-btn {
+    min-height: 44px;
+  }
+
+  .waivers-page.role-advisor .toggle-btn {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
   .waiver-card {
