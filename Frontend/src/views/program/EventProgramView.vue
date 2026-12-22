@@ -24,6 +24,7 @@
           <section
             v-for="(section, index) in row.sections"
             :key="index"
+            :id="section === program.importantNotes ? 'important-notes' : undefined"
             class="panel text-panel"
           >
             <h2 class="panel-title rich" v-html="rich(section.title)"></h2>
@@ -74,7 +75,7 @@
           v-else-if="row.kind === 'schedule-map'"
           class="card-row card-row--schedule-map"
         >
-          <div class="schedule-stack">
+          <div id="timeline" class="schedule-stack">
             <section
               v-for="(day, index) in program.schedule"
               :key="index"
@@ -118,7 +119,7 @@
             </section>
           </div>
 
-          <section class="panel panel-map">
+          <section id="committee-map" class="panel panel-map">
             <header class="map-heading">
               <h2 class="panel-title">{{ committeeMap.title }}</h2>
               <div v-if="committees.length" class="committee-picker">
@@ -138,46 +139,95 @@
               </div>
             </header>
 
-            <img
-              v-if="activeCommittee?.image?.url"
-              :src="apiAssetUrl(activeCommittee.image.url)"
-              :alt="activeCommittee.image.alt || activeCommittee.name"
-              class="committee-map-image"
-              loading="lazy"
-              decoding="async"
-            />
+            <Teleport to="body" :disabled="!mapExpanded">
             <div
-              v-else
-              class="map-placeholder"
-              role="img"
-              :aria-label="committeeMap.placeholder"
+              ref="mapStage"
+              class="map-stage"
+              :class="{ 'is-expanded': mapExpanded }"
+              :role="mapExpanded ? 'dialog' : undefined"
+              :aria-modal="mapExpanded ? 'true' : undefined"
+              :aria-label="mapExpanded ? 'Committee map full screen' : undefined"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+              <img
+                v-if="activeCommittee?.image?.url"
+                :src="apiAssetUrl(activeCommittee.image.url)"
+                :alt="activeCommittee.image.alt || activeCommittee.name"
+                class="committee-map-image"
+                loading="lazy"
+                decoding="async"
+              />
+              <div
+                v-else
+                class="map-placeholder"
+                role="img"
+                :aria-label="committeeMap.placeholder"
               >
-                <path d="M12 21s7-5.4 7-11.2a7 7 0 1 0-14 0C5 15.6 12 21 12 21Z" />
-                <circle cx="12" cy="9.8" r="2.4" />
-              </svg>
-              <strong>
-                {{ activeCommittee ? `${activeCommittee.name} map placeholder` : 'Interactive map placeholder' }}
-              </strong>
-              <span>{{ committeeMap.placeholder }}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 21s7-5.4 7-11.2a7 7 0 1 0-14 0C5 15.6 12 21 12 21Z" />
+                  <circle cx="12" cy="9.8" r="2.4" />
+                </svg>
+                <strong>
+                  {{ activeCommittee ? `${activeCommittee.name} map placeholder` : 'Interactive map placeholder' }}
+                </strong>
+                <span>{{ committeeMap.placeholder }}</span>
+              </div>
+              <button
+                v-if="mapExpanded"
+                type="button"
+                class="map-close"
+                aria-label="Close full screen"
+                @click="closeMapFullscreen"
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
+                     stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
+                     aria-hidden="true">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+              <span v-if="mapExpanded" class="map-rotate-hint" aria-hidden="true">
+                Rotate your device for the widest view
+              </span>
             </div>
-            <a
-              v-if="safeHref(activeCommittee?.pingUrl)"
-              :href="safeHref(activeCommittee.pingUrl)"
-              class="committee-map-link"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open in GPS <span aria-hidden="true">↗</span>
-            </a>
+            </Teleport>
+            <div class="map-actions">
+              <button
+                v-if="activeCommittee?.image?.url"
+                type="button"
+                class="committee-map-link map-fullscreen-button"
+                @click="openMapFullscreen"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                </svg>
+                Full screen
+              </button>
+              <a
+                v-if="safeHref(activeCommittee?.pingUrl)"
+                :href="safeHref(activeCommittee.pingUrl)"
+                class="committee-map-link"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open in GPS
+                <svg class="link-arrow" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 4h6v6" />
+                  <path d="M20 4 10.5 13.5" />
+                  <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+                </svg>
+              </a>
+            </div>
           </section>
         </div>
 
@@ -206,7 +256,14 @@
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Open in Maps <span aria-hidden="true">↗</span>
+                  Open in Maps
+                  <svg class="link-arrow" viewBox="0 0 24 24" fill="none"
+                       stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                       stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 4h6v6" />
+                    <path d="M20 4 10.5 13.5" />
+                    <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+                  </svg>
                 </a>
               </div>
               <p
@@ -222,6 +279,13 @@
         </section>
       </template>
     </main>
+
+    <!-- MOBILE QUICK JUMP: a floating pill at the foot of the phone view. -->
+    <nav v-if="program" class="jump-tabs" aria-label="Jump to section">
+      <button type="button" class="jump-tab" @click="jumpTo('timeline')">Timeline</button>
+      <button type="button" class="jump-tab" @click="jumpTo('committee-map')">Committee Map</button>
+      <button type="button" class="jump-tab" @click="jumpTo('important-notes')">Important Notes</button>
+    </nav>
 
     <!-- The page is data from the public Event Program route; show its load state rather
          than an empty board while that request is in flight or after it fails. -->
@@ -239,7 +303,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import apiClient from '@/api/client'
 import PlatformBar from '@/components/PlatformBar.vue'
 import { apiAssetUrl } from '@/utils/apiAsset'
@@ -274,6 +338,79 @@ const loadProgram = async () => {
 }
 
 onMounted(loadProgram)
+
+// ---------- Mobile quick jump ----------
+const jumpTo = (id) => {
+  const target = document.getElementById(id)
+  if (!target) return
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+}
+
+// ---------- Committee map full screen ----------
+// The Fullscreen API is used where the browser supports it (desktop, Android); a fixed
+// overlay provides the same view on iOS, which does not full-screen arbitrary elements.
+const mapStage = ref(null)
+const mapExpanded = ref(false)
+
+const syncBodyScroll = () => {
+  document.body.style.overflow = mapExpanded.value ? 'hidden' : ''
+}
+
+const openMapFullscreen = async () => {
+  mapExpanded.value = true
+  syncBodyScroll()
+  const stage = mapStage.value
+  try {
+    if (stage?.requestFullscreen && !document.fullscreenElement) {
+      await stage.requestFullscreen({ navigationUI: 'hide' })
+      // A 1600 x 1000 map reads best horizontally; landscape lock is best-effort.
+      await screen.orientation?.lock?.('landscape')
+    }
+  } catch {
+    // The fixed overlay still gives a full-screen view without native full screen.
+  }
+}
+
+const closeMapFullscreen = async () => {
+  mapExpanded.value = false
+  syncBodyScroll()
+  try {
+    await screen.orientation?.unlock?.()
+  } catch {
+    // Orientation lock is optional.
+  }
+  if (document.fullscreenElement) {
+    try {
+      await document.exitFullscreen()
+    } catch {
+      // Already out of full screen.
+    }
+  }
+}
+
+const handleFullscreenChange = () => {
+  // The browser's own exit (Esc, gesture) also closes the overlay state.
+  if (!document.fullscreenElement && mapExpanded.value) {
+    mapExpanded.value = false
+    syncBodyScroll()
+  }
+}
+
+const handleMapKeydown = (event) => {
+  if (event.key === 'Escape' && mapExpanded.value && !document.fullscreenElement) {
+    closeMapFullscreen()
+  }
+}
+
+document.addEventListener('fullscreenchange', handleFullscreenChange)
+window.addEventListener('keydown', handleMapKeydown)
+
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  window.removeEventListener('keydown', handleMapKeydown)
+  document.body.style.overflow = ''
+})
 
 // The board order is fixed; the sections inside each text row stay data-driven.
 const boardRows = computed(() => {
@@ -724,6 +861,12 @@ watch(
   outline-offset: 2px;
 }
 
+.map-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .committee-map-image {
   display: block;
   width: 100%;
@@ -731,6 +874,86 @@ watch(
   border: 1px solid var(--line);
   border-radius: 14px;
   background-color: #f7fafd;
+}
+
+/* Full screen: the native Fullscreen API covers supporting browsers; the fixed overlay
+   covers the rest (notably iOS) and paints above the whole page either way. */
+.map-stage.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 3vw, 40px);
+  background: rgba(3, 4, 94, 0.95);
+}
+
+.map-stage.is-expanded .committee-map-image {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+  border: none;
+  border-radius: 10px;
+}
+
+.map-close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.map-close:hover,
+.map-close:focus-visible {
+  background: rgba(255, 255, 255, 0.28);
+  outline: none;
+}
+
+.map-rotate-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+@media (orientation: landscape), (min-width: 900px) {
+  .map-rotate-hint {
+    display: none;
+  }
+}
+
+.map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link-arrow {
+  flex: none;
+  width: 0.82em;
+  height: 0.82em;
+}
+
+.map-fullscreen-button {
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .committee-map-link {
@@ -893,10 +1116,61 @@ watch(
   }
 }
 
+/* The mobile quick-jump pill is hidden on wider screens. */
+.jump-tabs {
+  display: none;
+}
+
 /* One column on phones. */
 @media (max-width: 760px) {
   .event-program-page {
     --gap: 12px;
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .jump-tabs {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: flex;
+    gap: 4px;
+    max-width: calc(100vw - 24px);
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 14px 34px -16px rgba(3, 4, 94, 0.45);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transform: translateX(-50%);
+  }
+
+  .jump-tab {
+    flex: 1 1 auto;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .jump-tab:active,
+  .jump-tab:focus-visible {
+    background-color: rgba(0, 157, 219, 0.16);
+    outline: none;
+  }
+
+  #committee-map,
+  #timeline,
+  #important-notes {
+    scroll-margin-top: 14px;
   }
 
   /* A phone is too narrow for the name/description column beside the maps button, so
