@@ -31,7 +31,7 @@
     </div>
 
     <!-- DELEGATE LIST CONTAINER -->
-    <div class="list-container">
+    <div class="list-container desktop-list">
       <!-- COLUMN HEADER LABELS -->
       <div class="table-headers">
         <span class="header-col">Assignment</span>
@@ -45,6 +45,71 @@
 
       <!-- DELEGATE ROWS / BOXES -->
       <div
+        v-for="delegate in delegates"
+        :key="delegate.id"
+        class="delegate-box"
+      >
+        <!-- Assignment -->
+        <div class="col-cell">
+          <strong class="primary-text">{{ delegate.country }}</strong>
+          <span class="sub-text">
+            {{ delegate.committee }}
+            <span v-if="delegate.doubleDelegation" class="double-chip" title="This sign-in represents two delegates">
+              ×2
+            </span>
+          </span>
+        </div>
+
+        <!-- Position Paper Status -->
+        <div class="col-cell">
+          <span :class="['status-badge', getStatusClass(delegate.paperStatus)]">
+            {{ delegate.paperStatus.toUpperCase() }}
+          </span>
+        </div>
+
+        <!-- Position Paper Grade -->
+        <div class="col-cell">
+          <span class="grade-text">{{ delegate.paperGrade || 'N/A' }}</span>
+        </div>
+
+        <!-- Delegate Hash -->
+        <div class="col-cell">
+          <code class="hash-text">
+            {{ hashesRevealed ? delegate.hash : '••••••••' }}
+          </code>
+        </div>
+
+        <!-- Registration Status -->
+        <div class="col-cell">
+          <span :class="['reg-badge', delegate.registered ? 'reg-yes' : 'reg-no']">
+            {{ delegate.registered ? 'Registered' : 'Pending' }}
+          </span>
+        </div>
+
+        <!-- Waivers (mock until /advisor/delegates carries the field) -->
+        <div class="col-cell">
+          <span :class="['waiver-chip', waiverClass(delegate)]">
+            {{ waiverLabel(delegate) }}
+          </span>
+        </div>
+
+        <!-- Action / Download Button -->
+        <div class="col-cell">
+          <button
+            class="btn-download"
+            :disabled="delegate.paperStatus === 'unsubmitted'"
+            @click="downloadPaper(delegate.id)"
+          >
+            Download PDF
+          </button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- MOBILE DELEGATE LIST: one compact pill per delegate; the full record opens on click. -->
+    <div class="list-container mobile-list">
+      <button
         v-for="delegate in delegates"
         :key="delegate.id"
         class="delegate-box"
@@ -785,22 +850,201 @@ onMounted(async () => {
   color: #8a4b00;
 }
 
+/* The compact pill list is the phone view; desktop keeps the wide table. */
+.mobile-list {
+  display: none;
+}
+
+/* ======================================================= DELEGATE ROWS ===== */
+.delegate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 20px;
+  border: 1px solid rgba(3, 4, 94, 0.1);
+  border-radius: 999px;
+  /* Each status tint is light and translucent; the text is always black. */
+  background-color: transparent;
+  color: #000000;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.25s var(--ease),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+  animation: row-in 0.7s var(--ease) both;
+}
+
+.delegate-row:hover {
+  border-color: rgba(3, 4, 94, 0.2);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px -22px rgba(3, 4, 94, 0.55);
+}
+
+.delegate-row.row-unregistered {
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.delegate-row.row-unsubmitted {
+  background-color: rgba(232, 198, 4, 0.18);
+}
+
+.delegate-row.row-submitted {
+  background-color: rgba(0, 157, 219, 0.12);
+}
+
+.delegate-row.row-graded {
+  background-color: rgba(22, 163, 74, 0.12);
+}
+
+.delegate-row .row-assignment,
+.delegate-row .row-country,
+.delegate-row .row-committee,
+.delegate-row .row-hash {
+  color: #000000;
+}
+
+.row-assignment {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.row-country,
+.row-committee {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-country {
+  font-size: 0.98em;
+  font-weight: 700;
+}
+
+.row-committee {
+  font-size: 0.8em;
+}
+
+.row-hash {
+  flex: none;
+  max-width: 45vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 11px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.4);
+  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ==================================================== DELEGATE DETAIL CARD === */
+.detail-overlay {
+  z-index: 120;
+  padding: clamp(12px, 3vw, 32px);
+}
+
+.detail-card {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 760px);
+  max-height: min(88dvh, 900px);
+  overflow-y: auto;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background-color: #ffffff;
+  box-shadow: 0 40px 90px -40px rgba(3, 4, 94, 0.65);
+  animation: modal-in 0.45s var(--ease) both;
+}
+
+.detail-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-color: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.detail-close:hover,
+.detail-close:focus-visible {
+  border-color: rgba(0, 157, 219, 0.4);
+  background-color: #f2f9fe;
+  outline: none;
+}
+
+.detail-head {
+  padding-right: 48px;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.detail-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.95em;
+  color: var(--muted);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #f7fafd;
+}
+
+.detail-item dt {
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.detail-item dd {
+  margin: 0;
+  min-width: 0;
+}
+
 /* ========================================================== RESPONSIVE === */
 @media (max-width: 900px) {
-  .table-headers {
+  .desktop-list {
     display: none;
   }
 
-  .delegate-box {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .col-cell {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+  .mobile-list {
+    display: flex;
   }
 
   .toggle-btn {
