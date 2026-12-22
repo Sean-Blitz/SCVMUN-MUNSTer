@@ -3,14 +3,30 @@
     <!-- Conference buttons live in the blue strip, above the cream panel. The Event
          Program is built into the frontend and always leads the group; the admin-managed
          buttons follow it, so both are centred together as one row. -->
+    <button
+      type="button"
+      class="login-menu-toggle"
+      aria-label="Conference links"
+      aria-controls="login-links"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path v-if="!menuOpen" d="M4 7h16M4 12h16M4 17h16" />
+        <path v-else d="m6 6 12 12M18 6 6 18" />
+      </svg>
+    </button>
+
     <nav
+      id="login-links"
       class="login-links"
-      :class="{ 'is-revealed': linksRevealed }"
+      :class="{ 'is-revealed': linksRevealed, 'is-open': menuOpen }"
       :inert="!revealed"
       :aria-hidden="!revealed"
       aria-label="Conference links"
     >
-      <div class="login-links-inner">
+      <div class="login-links-inner" @click="menuOpen = false">
         <RouterLink :to="{ name: 'event-program' }" class="login-link">
           <span>Event Program</span>
         </RouterLink>
@@ -185,6 +201,8 @@ const isLoading = ref(false)
 // Displays. Absolute http(s) addresses open in a new tab (hence the exit icon); a same-site
 // path like "/program" uses the router.
 const loginLinks = ref([])
+// Phones show one hamburger button instead of the full row; this is its open state.
+const menuOpen = ref(false)
 // The Event Program button is always rendered, so `linksLoaded` lets the reverse fade wait
 // for the admin-managed buttons too; the group arrives together instead of some buttons
 // popping in after the wipe has finished.
@@ -977,6 +995,87 @@ const handleRegister = async () => {
   .btn-glass {
     min-height: 56px;
     font-size: 1rem;
+  }
+}
+
+/* The hamburger is the only link control on phones; it stays hidden on wider screens. */
+.login-menu-toggle {
+  display: none;
+}
+
+/* ---------- MOBILE: hamburger links, no globe ----------
+   The blue strip is too short for the full row on a phone, so the links move into a
+   dropdown opened from the top-left and the decorative globe is dropped entirely. */
+@media (max-width: 768px) {
+  .globe-backdrop {
+    display: none;
+  }
+
+  .login-menu-toggle {
+    display: inline-grid;
+    place-items: center;
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 4;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(232, 198, 4, 0.45);
+    border-radius: 12px;
+    background-color: transparent;
+    color: var(--gold);
+    cursor: pointer;
+  }
+
+  .login-menu-toggle:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .login-links {
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    display: none;
+    justify-content: stretch;
+    padding: 0;
+  }
+
+  .login-links.is-open {
+    display: flex;
+  }
+
+  .login-links-inner {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0;
+    width: 100%;
+    padding: 6px;
+    border: 1px solid rgba(232, 198, 4, 0.35);
+    max-height: calc(100svh - 84px);
+    overflow-y: auto;
+    border-radius: 14px;
+    background-color: var(--deep-blue);
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.55);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .login-links.is-revealed .login-links-inner {
+    animation: none;
+  }
+
+  .login-link {
+    justify-content: space-between;
+    padding: 12px 10px;
+    border-bottom: 1px solid rgba(232, 198, 4, 0.16);
+    font-size: 1.02rem;
+  }
+
+  .login-link:last-child {
+    border-bottom: none;
   }
 }
 
