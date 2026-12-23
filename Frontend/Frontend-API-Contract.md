@@ -587,7 +587,7 @@ Response: body is not read.
 
 ## 8. Admin — `AdminDashboardView.vue`
 
-### 8.1 `GET /admin/dashboard-stats`
+### 8.1 `GET /admin/dashboard-stats?tz=UTC`
 
 ```json
 {
@@ -607,7 +607,18 @@ Response: body is not read.
       "duration": "string",
       "reason": "string"
     }
-  ]
+  ],
+  "traffic": {
+    "timeZone": "UTC",
+    "totalVisits": 120,
+    "totalLogins": 34,
+    "visitsToday": 18,
+    "uniqueVisitorsToday": 9,
+    "loginsToday": 4,
+    "daily": [
+      { "date": "2026-12-09", "visits": 7, "uniqueVisitors": 6, "logins": 2 }
+    ]
+  }
 }
 ```
 
@@ -625,6 +636,19 @@ Field notes:
   know the browser's timezone and these are read by whoever is on call.
 - An empty `downtimeEvents` array renders the "No downtime incidents" message. That is also what
   a fresh install shows before the monitor has any data.
+- `tz` is the IANA time zone used for the `traffic` daily rows and "today"; it defaults to
+  `UTC`. The admin's Diagnostics picker sends its selection. Aggregating in PostgreSQL is
+  required because a day is not a fixed set of hours across daylight-saving changes; an
+  unknown zone is a `400` with `{"message": "Unknown time zone."}`.
+- `traffic.totalVisits` and `traffic.totalLogins` are all-time totals since the release that
+  added the tracker. `daily` always has 14 rows, oldest first, zero-filled. Page views are
+  counted by a browser beacon (`POST /telemetry/visit`); admin pages and obvious bots are
+  ignored on both sides. Logins are successful `/auth/login` calls only - registration's
+  automatic sign-in is not included. No historical backfill exists.
+
+The beacon is unauthenticated and takes `{"visitorId": "...", "path": "/route"}`; it always
+answers `204` so a filtered request reveals nothing. `visitorId` is a random browser value
+stored in localStorage, and the database keeps only a salted hash scoped to the UTC day.
 
 **Where downtime comes from.** There is no uptime service to ask, so a separate `monitor`
 service keeps the evidence (see `core/monitor.py` and `compose.yaml`). Every 30 s it requests
@@ -1873,6 +1897,7 @@ treated as released, preserving the pre-toggle behaviour.
 | 76 | Admin | POST | `/admin/program/images` | image entry `{id,url,alt}` |
 | 77 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
 | 78 | Admin | PATCH | `/admin/program/release` | `{released}` |
+| 79 | Public | POST | `/telemetry/visit` | (204, no body) |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

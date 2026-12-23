@@ -2,7 +2,7 @@ import os
 from dotenv import load_dotenv; load_dotenv()  # Load environment variables from .env file
 from typing import Optional, List, Dict, Any
 from sqlalchemy import (
-    String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, UniqueConstraint,
+    BigInteger, String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, UniqueConstraint,
     Date, create_engine, false, func, true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -511,3 +511,32 @@ class AnnouncementAck(Base):
     role: Mapped[str] = mapped_column(String(20), primary_key=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     acknowledged_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class WebEvent(Base):
+    """One traffic event: a page view or a successful login.
+
+    Append-only on purpose. `sessions` is not a login history (logout deletes the row, and
+    dropping a hash deletes all of the account's sessions), so a login gets its own row
+    here. Visits are reported by the browser beacon; the server has no view of the SPA's
+    client-side navigation otherwise.
+
+    Timestamps are naive UTC like every other table, and the dashboard groups them into
+    days in the time zone the admin picks. `visitor_hash` is an HMAC of a random browser id
+    plus the UTC day, so daily unique counts work without raw IPs or a durable identifier.
+    There is deliberately no FK to `accounts`: login history outlives the account, and
+    `role` is the snapshot the dashboard needs.
+    """
+    __tablename__ = "web_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('visit', 'login')", name="ck_web_events_kind"),
+        Index("ix_web_events_kind_time", "kind", "occurred_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+    visitor_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    path: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    role: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    method: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)

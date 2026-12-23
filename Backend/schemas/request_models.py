@@ -556,3 +556,15 @@ class ProgramReleaseRequest(BaseModel):
     """The Admin -> Event Program "Display program" switch."""
 
     released: bool
+
+
+class VisitRequest(BaseModel):
+    """One client-reported page view from the SPA beacon.
+
+    The browser id is a random value from localStorage, never an account identifier. The
+    path is a router path (no query string); the server rejects /admin and /api paths, so
+    an admin viewing the dashboard cannot inflate the count.
+    """
+
+    visitorId: Annotated[str, Field(max_length=100)]
+    path: Annotated[str, Field(max_length=200)]
