@@ -11,6 +11,9 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Registered from a module, not an inline script: the CSP has no 'unsafe-inline'.
+         This only runs in a production build, see src/registerServiceWorker.js. -->
+    <script type="module" src="/src/registerServiceWorker.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
