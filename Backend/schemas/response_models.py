@@ -259,11 +259,33 @@ class DowntimeEvent(BaseModel):
     reason: str
 
 
+class TrafficDay(BaseModel):
+    """One local calendar day of traffic, oldest first in the daily list."""
+
+    date: str  # ISO date (YYYY-MM-DD) in the requested time zone
+    visits: int
+    uniqueVisitors: int
+    logins: int
+
+
+class TrafficStats(BaseModel):
+    """Page views and successful logins, total and over the last 14 local days."""
+
+    timeZone: str
+    totalVisits: int
+    totalLogins: int
+    visitsToday: int
+    uniqueVisitorsToday: int
+    loginsToday: int
+    daily: list[TrafficDay] = []
+
+
 class AdminDashboardStatsResponse(BaseModel):
     totalDelegates: int
     committeeCounts: list[CommitteeCount] = []
     storage: StorageUsage
     downtimeEvents: list[DowntimeEvent] = []
+    traffic: TrafficStats
 
 
 # --- Admin: hash management & award reporting ---

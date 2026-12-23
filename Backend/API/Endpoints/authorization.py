@@ -18,6 +18,7 @@ from crud.database_schema import Account, AuthSession
 import core.admin_key
 import core.audit
 import core.security
+import core.telemetry
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 SESSION_TTL = timedelta(days=3)
 
 
-def _start_session(db: Session, user: Account) -> str:
+def _start_session(db: Session, user: Account, *, login_method: str | None = None) -> str:
     """Log `user` in: persist a session row and return the raw token.
 
     The raw token is never stored - only its SHA-256 digest - so a database leak
@@ -43,6 +44,10 @@ def _start_session(db: Session, user: Account) -> str:
         )
     )
     user.last_login = utcnow()
+    # A real login gets a traffic row. Registration also calls this helper to sign the new
+    # account in, but that is a sign-up rather than the "people logging in" metric.
+    if login_method is not None:
+        core.telemetry.record_login(db, user.role, login_method)
     db.commit()
 
     return token
@@ -88,7 +93,7 @@ def login(
             )
 
         core.audit.technical("login.ok", actor=core.audit.actor(admin), method="admin_key")
-        token = _start_session(db, admin)
+        token = _start_session(db, admin, login_method="admin_key")
         return LoginResponse(user=User(name=admin.name, role=admin.role), token=token)
 
     if payload is None:
@@ -118,7 +123,7 @@ def login(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid access code or password. Check if you have registered yet.")
 
     core.audit.technical("login.ok", actor=core.audit.actor(user))
-    token = _start_session(db, user)
+    token = _start_session(db, user, login_method="password")
 
     # Build the small `User` model explicitly: Pydantic does not read attributes off
     # an arbitrary ORM object unless the model opts into `from_attributes`.

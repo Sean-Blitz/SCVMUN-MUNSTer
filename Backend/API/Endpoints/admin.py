@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from API.dependencies import CurrentUser, get_current_user, require_roles
 
 import core.audit
+import core.telemetry
 from core.domain.admin import awards as awards_domain
 from core.domain.admin import broadcasts as broadcasts_domain
 from core.domain.admin import committees as committees_domain
@@ -62,6 +63,7 @@ router = APIRouter(prefix="/admin",tags=["admin"],dependencies=[Depends(require_
 def get_dashboard_stats(
     user: Annotated[CurrentUser, Depends(get_current_user)],
     db: Session = Depends(get_db),
+    tz: Annotated[str, Query(max_length=64)] = "UTC",
 ) -> AdminDashboardStatsResponse:
     """
         Return delegate distribution, server storage usage, and the past week's downtime.
@@ -73,8 +75,16 @@ def get_dashboard_stats(
         an outage while the host is down. The times and durations are pre-formatted display
         strings in UTC - the frontend renders them verbatim - and an empty list is meaningful:
         it renders the "No downtime" message, which is also what a fresh install with no probe
-        data shows."""
-    return interface_domain.get_dashboard_stats(db)
+        data shows.
+
+        `traffic` reports page views and successful logins starting from the release that
+        added the tracker. `tz` is the IANA time zone used for the daily rows and for
+        "today" - the data is stored in UTC; the admin's picker sends its choice here
+        because day boundaries cannot be changed after aggregation."""
+    try:
+        return interface_domain.get_dashboard_stats(db, time_zone=tz)
+    except core.telemetry.UnknownTimeZone:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown time zone.") from None
 
 
 # --- Displays tab aggregate read ---

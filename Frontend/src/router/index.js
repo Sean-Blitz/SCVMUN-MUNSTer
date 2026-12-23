@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { trackVisit } from '../utils/visitTracker'
 
 // Layout Import
 import AppLayout from '../layouts/AppLayout.vue'
@@ -161,6 +162,11 @@ router.beforeEach((to, from, next) => {
   }
 
   next()
+})
+
+// Count each completed SPA navigation after the guard has settled on the destination.
+router.afterEach((to, from, failure) => {
+  if (!failure) trackVisit(to)
 })
 
 export default router

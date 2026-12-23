@@ -22,12 +22,14 @@ from sqlalchemy.orm import Session
 
 import core.audit
 import core.monitor
+import core.telemetry
 from crud.database_schema import Base, Committees, Delegates
 from schemas.response_models import (
     AdminDashboardStatsResponse,
     CommitteeCount,
     DowntimeEvent,
     StorageUsage,
+    TrafficStats,
 )
 
 # The volume whose capacity the dashboard reports: the whole filesystem the application
@@ -74,8 +76,10 @@ def _display_duration(length: timedelta) -> str:
 # --- Dashboard stats (§8.1) -------------------------------------------------------------
 
 
-def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
-    """Delegate distribution, server storage usage, and the past week's downtime.
+def get_dashboard_stats(
+    db: Session, time_zone: str = "UTC"
+) -> AdminDashboardStatsResponse:
+    """Delegate distribution, storage, downtime, traffic and login counts.
 
     Storage is the filesystem the app runs on (`STORAGE_PATH`), as used/total GiB.
 
@@ -133,6 +137,9 @@ def get_dashboard_stats(db: Session) -> AdminDashboardStatsResponse:
             )
             for outage in core.monitor.recent_outages(DOWNTIME_WINDOW_DAYS)
         ],
+        traffic=TrafficStats(
+            **core.telemetry.summary(db, time_zone=time_zone)
+        ),
     )
 
 

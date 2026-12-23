@@ -322,6 +322,12 @@
   gap: 20px;
 }
 
+/* Delegate Distribution fills the left column for both rows, while the right column
+   stacks Server Storage above Traffic & Logins. */
+.admin-dashboard .metrics-grid > .section-card:first-child {
+  grid-row: span 2;
+}
+
 .admin-dashboard .total-badge {
   display: flex;
   justify-content: space-between;
@@ -418,6 +424,103 @@
   font-size: 0.92rem;
   color: #5b6b7d;
   text-align: right;
+}
+
+/* TRAFFIC & LOGIN COUNTS */
+.admin-dashboard .traffic-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.admin-dashboard .traffic-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background-color: #f5fafd;
+  border-radius: 6px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.admin-dashboard .traffic-tile span {
+  color: #5b6b7d;
+  font-size: 0.92rem;
+}
+
+.admin-dashboard .traffic-tile strong {
+  color: #00007e;
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.admin-dashboard .no-traffic {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #f5fafd;
+  color: #5b6b7d;
+  padding: 14px 16px;
+  border-radius: 6px;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.admin-dashboard .traffic-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-dashboard .traffic-table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.admin-dashboard .traffic-table th {
+  text-align: left;
+  color: #5b6b7d;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8c604;
+}
+
+.admin-dashboard .traffic-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef2f7;
+  vertical-align: middle;
+}
+
+.admin-dashboard .traffic-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 130px;
+}
+
+.admin-dashboard .traffic-bar-row > span {
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-dashboard .traffic-bar-track {
+  flex: 1;
+  height: 9px;
+  background-color: #eef2f7;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.admin-dashboard .traffic-bar-fill {
+  height: 100%;
+  background-color: #009ddb;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.admin-dashboard .traffic-bar-fill.logins {
+  background-color: #16a34a;
 }
 
 /* DOWNTIME TIMELINE */
@@ -1277,7 +1380,11 @@
   .action-buttons-grid,
   .metrics-grid {
     grid-template-columns: 1fr;
-}
+  }
+
+  .admin-dashboard .metrics-grid > .section-card:first-child {
+    grid-row: auto;
+  }
 
 /* Two cards side by side need room for the right one's selects; below this they stack and
    the page scrolls vertically as it did before. */

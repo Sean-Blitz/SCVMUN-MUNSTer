@@ -18,7 +18,7 @@
   </div>
 </div>
 
-<!-- METRICS GRID: DELEGATES & STORAGE -->
+<!-- METRICS GRID: DELEGATES ON THE LEFT; STORAGE AND TRAFFIC STACK ON THE RIGHT -->
 <div class="metrics-grid">
   <!-- DELEGATE COUNTS -->
   <div class="section-card">
@@ -64,6 +64,96 @@
       <div class="percentage-label">{{ storagePercentage }}% used</div>
     </div>
   </div>
+
+<!-- TRAFFIC & LOGIN COUNTS -->
+<div class="section-card">
+  <div class="card-header-action downtime-head">
+    <h2>Traffic &amp; Logins</h2>
+    <select
+      v-model="trafficTimeZone"
+      class="text-input downtime-zone"
+      aria-label="Traffic time zone"
+      @change="loadStats"
+    >
+      <option v-for="zone in TIME_ZONES" :key="zone.value" :value="zone.value">
+        {{ zone.label }}
+      </option>
+    </select>
+  </div>
+  <p class="section-desc">
+    Page views and successful logins since this release was deployed. Admin pages are not
+    counted. Days and "today" are grouped in {{ trafficTimeZoneLabel }}.
+  </p>
+
+  <div class="traffic-summary">
+    <div class="traffic-tile">
+      <span>Total Visits</span>
+      <strong>{{ traffic.totalVisits }}</strong>
+    </div>
+    <div class="traffic-tile">
+      <span>Visits Today</span>
+      <strong>{{ traffic.visitsToday }}</strong>
+    </div>
+    <div class="traffic-tile">
+      <span>Unique Visitors Today</span>
+      <strong>{{ traffic.uniqueVisitorsToday }}</strong>
+    </div>
+    <div class="traffic-tile">
+      <span>Total Logins</span>
+      <strong>{{ traffic.totalLogins }}</strong>
+    </div>
+    <div class="traffic-tile">
+      <span>Logins Today</span>
+      <strong>{{ traffic.loginsToday }}</strong>
+    </div>
+  </div>
+
+  <div v-if="!hasTraffic" class="no-traffic">
+    <AppIcon name="chart" />
+    <span>No visits or logins have been recorded yet.</span>
+  </div>
+
+  <div v-else class="traffic-table-wrap">
+    <table class="traffic-table">
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">Visits</th>
+          <th scope="col">Unique</th>
+          <th scope="col">Logins</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="day in reversedTrafficDays" :key="day.date">
+          <td>{{ formatTrafficDay(day.date) }}</td>
+          <td>
+            <div class="traffic-bar-row">
+              <span>{{ day.visits }}</span>
+              <div class="traffic-bar-track">
+                <div
+                  class="traffic-bar-fill"
+                  :style="{ width: barWidth(day.visits, maxDailyVisits) }"
+                ></div>
+              </div>
+            </div>
+          </td>
+          <td>{{ day.uniqueVisitors }}</td>
+          <td>
+            <div class="traffic-bar-row">
+              <span>{{ day.logins }}</span>
+              <div class="traffic-bar-track">
+                <div
+                  class="traffic-bar-fill logins"
+                  :style="{ width: barWidth(day.logins, maxDailyLogins) }"
+                ></div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 </div>
 
 <!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
@@ -134,6 +224,15 @@ const totalDelegates = ref(0)
 const committeeCounts = ref([])
 const storage = ref({ usedGb: 0, totalGb: 0 })
 const downtimeEvents = ref([])
+const traffic = ref({
+  timeZone: 'UTC',
+  totalVisits: 0,
+  totalLogins: 0,
+  visitsToday: 0,
+  uniqueVisitorsToday: 0,
+  loginsToday: 0,
+  daily: []
+})
 
 // How many incidents the timeline renders. The API returns the whole 7-day window newest
 // first (core.monitor.recent_outages reverses the log), so the first N are the last N.
@@ -168,6 +267,30 @@ const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const selectedTimeZone = ref(
   TIME_ZONES.some((zone) => zone.value === localZone) ? localZone : 'UTC'
 )
+
+// The traffic summary is aggregated into local days by the API, so changing this picker
+// refetches the stats with the new zone. The downtime picker above only reformats times
+// already present in the response. It starts on the same zone for a consistent first view.
+const trafficTimeZone = ref(selectedTimeZone.value)
+const trafficTimeZoneLabel = computed(
+  () => TIME_ZONES.find((zone) => zone.value === trafficTimeZone.value)?.label || trafficTimeZone.value
+)
+const reversedTrafficDays = computed(() => [...traffic.value.daily].reverse())
+const hasTraffic = computed(() => traffic.value.totalVisits > 0 || traffic.value.totalLogins > 0)
+const maxDailyVisits = computed(() =>
+  Math.max(1, ...traffic.value.daily.map((day) => day.visits))
+)
+const maxDailyLogins = computed(() =>
+  Math.max(1, ...traffic.value.daily.map((day) => day.logins))
+)
+const barWidth = (value, max) => `${Math.round((value / max) * 100)}%`
+const formatTrafficDay = (value) =>
+  new Date(`${value}T12:00:00Z`).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric'
+  })
 
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }
 
@@ -237,18 +360,23 @@ const downloadFile = async (endpoint, fileName) => {
   }
 }
 
-// Loaded once, not on every tab entry: the stats only change when the data does.
-onMounted(async () => {
+// Loaded on entry and again when the traffic time zone changes.
+const loadStats = async () => {
   try {
-    const response = await apiClient.get('/admin/dashboard-stats')
+    const response = await apiClient.get('/admin/dashboard-stats', {
+      params: { tz: trafficTimeZone.value }
+    })
 
     totalDelegates.value = response.data.totalDelegates
     committeeCounts.value = response.data.committeeCounts
     storage.value = response.data.storage
     downtimeEvents.value = response.data.downtimeEvents
+    traffic.value = response.data.traffic
   } catch (error) {
     // Backend errors will automatically pop up via your global toast store!
   }
-})
+}
+
+onMounted(loadStats)
 
 </script>

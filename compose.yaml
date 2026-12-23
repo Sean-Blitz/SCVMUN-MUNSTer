@@ -14,6 +14,7 @@
 #   TURNSTILE_SECRET        server-side secret; must agree with the key above
 #   TURNSTILE_HOSTNAMES     required whenever the secret is set, e.g. scvmun.esuhsd.org
 #   CORS_ALLOW_ORIGINS      only needed if the SPA ever calls a different origin
+#   ANALYTICS_SALT          salts the daily visitor hashes; random, empty is allowed
 #   SCVMUN_TAG              image tag to build/pull, default "local"
 #   WEB_PORT / WEB_TLS_PORT host ports to publish, default 80 and 443
 #   TLS_DIR                 directory holding fullchain.pem and privkey.pem, default ./tls
@@ -89,6 +90,10 @@ services:
       # Optional admin CLI key: POST /api/auth/login with this as the bearer token logs
       # in as admin without Turnstile. Empty disables the carve-out.
       ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      # Salt for the daily visitor hashes behind Diagnostics -> Traffic & Logins. A
+      # random value keeps two deployments from producing the same hashes; empty still
+      # works but is weaker. Generate with: python -c "import secrets; print(secrets.token_hex(32))"
+      ANALYTICS_SALT: ${ANALYTICS_SALT:-}
       # The SPA and the API share an origin through nginx, so CORS is not exercised in
       # this topology. Set this only if something will call the API cross-origin.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}

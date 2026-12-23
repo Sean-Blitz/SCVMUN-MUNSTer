@@ -17,6 +17,7 @@ from API.Endpoints import (
     conference,
     delegates,
     program,
+    telemetry,
     waivers,
 )
 
@@ -34,3 +35,4 @@ api_router.include_router(announcements.router)
 api_router.include_router(announcements.admin_router)
 api_router.include_router(waivers.router)
 api_router.include_router(waivers.admin_router)
+api_router.include_router(telemetry.router)
