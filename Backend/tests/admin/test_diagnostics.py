@@ -17,6 +17,7 @@ import pytest
 
 import core.audit
 import core.monitor
+from crud.database_schema import WebEvent
 
 DIAGNOSTIC_ROUTES = [
     ("get", "/api/admin/dashboard-stats", {}),
@@ -211,3 +212,137 @@ def test_the_export_is_audited(client, admin_headers):
     written = core.audit.read("technical")[len(before):]
     assert "db.exported" in written
     assert "tables=" in written
+
+
+# ---------------------------------------------------------------------------
+# Traffic & logins
+# ---------------------------------------------------------------------------
+
+
+def _beacon(client, visitor_id="visitor-1", path="/delegate/dashboard", **kwargs):
+    return client.post(
+        "/api/telemetry/visit",
+        json={"visitorId": visitor_id, "path": path},
+        **kwargs,
+    )
+
+
+def test_traffic_starts_empty_on_a_fresh_install(client, admin_headers):
+    traffic = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()[
+        "traffic"
+    ]
+
+    assert traffic["timeZone"] == "UTC"
+    assert traffic["totalVisits"] == 0
+    assert traffic["totalLogins"] == 0
+    assert traffic["visitsToday"] == 0
+    assert traffic["uniqueVisitorsToday"] == 0
+    assert traffic["loginsToday"] == 0
+    assert len(traffic["daily"]) == 14
+    assert all(day["visits"] == 0 and day["logins"] == 0 for day in traffic["daily"])
+
+
+def test_the_beacon_counts_page_views_and_distinct_visitors(client, admin_headers):
+    assert _beacon(client, "visitor-1", "/delegate/dashboard").status_code == 204
+    assert _beacon(client, "visitor-1", "/delegate/waivers").status_code == 204
+    assert _beacon(client, "visitor-2", "/program").status_code == 204
+
+    traffic = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()[
+        "traffic"
+    ]
+
+    assert traffic["totalVisits"] == 3
+    assert traffic["visitsToday"] == 3
+    assert traffic["uniqueVisitorsToday"] == 2
+
+
+def test_the_beacon_ignores_admin_pages_bots_and_bad_paths(client, admin_headers):
+    assert _beacon(client, path="/admin/dashboard").status_code == 204
+    assert _beacon(
+        client, path="/delegate/dashboard", headers={"User-Agent": "Googlebot/2.1"}
+    ).status_code == 204
+    assert _beacon(client, path="not-a-route").status_code == 204
+
+    traffic = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()[
+        "traffic"
+    ]
+
+    assert traffic["totalVisits"] == 0
+
+
+def test_the_beacon_validates_the_payload_shape(client):
+    response = client.post(
+        "/api/telemetry/visit",
+        json={"visitorId": "x" * 101, "path": "/delegate/dashboard"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_the_beacon_does_not_accept_an_admin_route_but_still_returns_204(client):
+    """The filter is silent by design; a blocked row is not an error the page sees."""
+    response = _beacon(client, path="/admin/dashboard")
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+
+def test_login_is_counted_but_registration_is_not(client, factory, admin_headers):
+    factory.account(role="delegate", identifier="TRAFFIC-LOGIN-1", password_hash=None)
+
+    registered = client.post(
+        "/api/auth/register",
+        json={"hash": "TRAFFIC-LOGIN-1", "password": "Str0ng!pass"},
+    )
+    assert registered.status_code == 200
+    traffic = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()[
+        "traffic"
+    ]
+    assert traffic["totalLogins"] == 0
+
+    logged_in = client.post(
+        "/api/auth/login",
+        json={"hash": "TRAFFIC-LOGIN-1", "password": "Str0ng!pass"},
+    )
+    assert logged_in.status_code == 200
+    traffic = client.get("/api/admin/dashboard-stats", headers=admin_headers).json()[
+        "traffic"
+    ]
+    assert traffic["totalLogins"] == 1
+    assert traffic["loginsToday"] == 1
+
+
+def test_daily_counts_are_grouped_in_the_requested_time_zone(client, db, admin_headers):
+    """03:00 UTC is still the previous calendar day in Los Angeles."""
+    event_day = (datetime.now(timezone.utc) - timedelta(days=3)).date()
+    db.add(
+        WebEvent(
+            kind="visit",
+            occurred_at=datetime(event_day.year, event_day.month, event_day.day, 3, 0),
+            visitor_hash="a" * 64,
+            path="/program",
+        )
+    )
+    db.commit()
+
+    utc_traffic = client.get(
+        "/api/admin/dashboard-stats", headers=admin_headers
+    ).json()["traffic"]
+    pacific_traffic = client.get(
+        "/api/admin/dashboard-stats?tz=America/Los_Angeles", headers=admin_headers
+    ).json()["traffic"]
+
+    utc_days = {day["date"]: day for day in utc_traffic["daily"]}
+    pacific_days = {day["date"]: day for day in pacific_traffic["daily"]}
+    assert utc_days[event_day.isoformat()]["visits"] == 1
+    assert pacific_days[(event_day - timedelta(days=1)).isoformat()]["visits"] == 1
+    assert pacific_traffic["timeZone"] == "America/Los_Angeles"
+
+
+def test_an_unknown_time_zone_is_a_400(client, admin_headers):
+    response = client.get(
+        "/api/admin/dashboard-stats?tz=Not/AZone", headers=admin_headers
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"message": "Unknown time zone."}
