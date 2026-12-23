@@ -42,6 +42,7 @@ ENV PYTHONUNBUFFERED=1 \
     TZ=UTC \
     PAPER_UPLOAD_DIR=/data/papers \
     PROGRAM_IMAGE_DIR=/data/program-images \
+    ANNOUNCEMENT_IMAGE_DIR=/data/announcement-images \
     LOG_DIR=/data/logs \
     STORAGE_PATH=/data \
     FORWARDED_ALLOW_IPS=*
@@ -61,7 +62,7 @@ RUN pip install --no-index --find-links=/wheels -r requirements.txt \
 RUN groupadd --system --gid 10001 app \
  && useradd --uid 10001 --gid app --no-create-home --home-dir /app \
             --shell /usr/sbin/nologin app \
- && mkdir -p /data/papers /data/program-images /data/logs \
+ && mkdir -p /data/papers /data/program-images /data/announcement-images /data/logs \
  && chown -R app:app /data
 
 # Copied last and owned by the unprivileged user: the app only reads its code.

@@ -51,9 +51,11 @@ ENV_FILE = BACKEND_DIR / "crud" / ".env"
 _TMP_ROOT = Path(tempfile.mkdtemp(prefix="scvmun-tests-"))
 PAPER_DIR = _TMP_ROOT / "papers"
 PROGRAM_IMAGE_DIR = _TMP_ROOT / "program-images"
+ANNOUNCEMENT_IMAGE_DIR = _TMP_ROOT / "announcement-images"
 LOG_DIR = _TMP_ROOT / "logs"
 PAPER_DIR.mkdir(parents=True, exist_ok=True)
 PROGRAM_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+ANNOUNCEMENT_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -120,6 +122,7 @@ _ensure_database_exists(TEST_DATABASE_URL)
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL.render_as_string(hide_password=False)
 os.environ["PAPER_UPLOAD_DIR"] = str(PAPER_DIR)
 os.environ["PROGRAM_IMAGE_DIR"] = str(PROGRAM_IMAGE_DIR)
+os.environ["ANNOUNCEMENT_IMAGE_DIR"] = str(ANNOUNCEMENT_IMAGE_DIR)
 os.environ["LOG_DIR"] = str(LOG_DIR)
 os.environ["TURNSTILE_SECRET"] = ""
 os.environ["TURNSTILE_HOSTNAMES"] = ""
@@ -195,6 +198,12 @@ def clean_database(schema):
             stale.unlink()
 
     for stale in PROGRAM_IMAGE_DIR.iterdir():
+        if stale.is_dir():
+            shutil.rmtree(stale, ignore_errors=True)
+        else:
+            stale.unlink()
+
+    for stale in ANNOUNCEMENT_IMAGE_DIR.iterdir():
         if stale.is_dir():
             shutil.rmtree(stale, ignore_errors=True)
         else:

@@ -325,6 +325,44 @@ class BroadcastListResponse(BaseModel):
     broadcasts: list[BroadcastEntry] = []
 
 
+# --- Full-screen announcements ----------------------------------------------------------
+
+
+class AnnouncementImageView(BaseModel):
+    id: int
+    alt: str
+
+
+class AnnouncementMessage(BaseModel):
+    id: int
+    revision: int
+    bodyMarkdown: str
+    image: AnnouncementImageView | None = None
+    acknowledged: bool
+
+
+class AnnouncementAdminMessage(BaseModel):
+    id: int
+    revision: int
+    bodyMarkdown: str
+    image: AnnouncementImageView | None = None
+    roles: list[str]
+    updatedAt: datetime
+
+
+class AnnouncementCurrentResponse(BaseModel):
+    messages: dict[str, AnnouncementMessage | None]
+
+
+class AdminAnnouncementCurrentResponse(BaseModel):
+    messages: dict[str, AnnouncementAdminMessage | None]
+    announcements: list[AnnouncementAdminMessage] = []
+
+
+class AnnouncementImageUploadResponse(BaseModel):
+    id: int
+
+
 # --- Login-screen links ----------------------------------------------------------------
 
 

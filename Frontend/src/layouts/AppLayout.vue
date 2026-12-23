@@ -30,6 +30,7 @@
           <span class="role-badge" :class="currentUser.role">{{ currentUser.role }}</span>
         </div>
 
+        <AnnouncementBell />
         <ScreensaverButton />
 
         <button class="btn-logout" @click="handleLogout">
@@ -52,6 +53,7 @@ import { useAuthStore, isPreviewing } from '../stores/auth'
 import ConferenceCountdown from '../components/ConferenceCountdown.vue'
 import PlatformBar from '../components/PlatformBar.vue'
 import ScreensaverButton from '../components/ScreensaverButton.vue'
+import AnnouncementBell from '../components/AnnouncementBell.vue'
 import { useLogout } from '../utils/useLogout'
 
 const authStore = useAuthStore()
@@ -175,6 +177,7 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
   font-size: 0.9rem;
   font-weight: bold;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.2s ease;
 }
 
@@ -231,6 +234,32 @@ const showPlatformBar = computed(() => isPreviewing() && !route.meta.hideNavbar)
 @media (max-width: 768px) {
   .main-content {
     padding: 12px;
+  }
+}
+
+/* Phones: the logo already carries the brand, so keep the session actions readable. */
+@media (max-width: 600px) {
+  .brand-title {
+    display: none;
+  }
+
+  .global-navbar {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .navbar-right {
+    gap: 6px;
+  }
+
+  .btn-logout {
+    padding: 5px 7px;
+  }
+}
+
+@media (max-width: 360px) {
+  .role-badge {
+    display: none;
   }
 }
 

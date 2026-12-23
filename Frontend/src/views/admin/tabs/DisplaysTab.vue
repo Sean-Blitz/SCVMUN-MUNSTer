@@ -1,4 +1,9 @@
 <template>
+<!-- FULL-SCREEN ANNOUNCEMENTS: the only display that intentionally interrupts the page. -->
+<section class="displays-section">
+  <AnnouncementManagerCard />
+</section>
+
 <!-- LOGIN SCREEN: the buttons in the blue strip above the cream panel, before sign-in. -->
 <section class="displays-section">
   <header class="displays-section-head">
@@ -61,6 +66,7 @@
 
 <script setup>
 import { onActivated } from 'vue'
+import AnnouncementManagerCard from './displays/AnnouncementManagerCard.vue'
 import BroadcastEditorCard from './displays/BroadcastEditorCard.vue'
 import BroadcastListCard from './displays/BroadcastListCard.vue'
 import ChecklistLabelsCard from './displays/ChecklistLabelsCard.vue'

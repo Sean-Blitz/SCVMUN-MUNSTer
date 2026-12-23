@@ -432,3 +432,82 @@ class WaiverSignature(Base):
     amendments: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
 
     form: Mapped["WaiverForm"] = relationship(back_populates="signatures")
+
+
+class AnnouncementImage(Base):
+    """Metadata for an image uploaded for a full-screen announcement.
+
+    Bytes live under ANNOUNCEMENT_IMAGE_DIR, following the Event Program pattern. A row
+    starts unlinked (a staged upload) and is attached by an announcement save. Alt text is
+    filled when it is attached.
+    """
+    __tablename__ = "announcement_images"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    content_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    alt: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Announcement(Base):
+    """One live full-screen announcement.
+
+    `revision` changes only when the reader-visible content (body, image, image alt text)
+    changes. Audience-only edits preserve it so existing readers are not reprompted.
+    """
+    __tablename__ = "announcements"
+    __table_args__ = (
+        UniqueConstraint("image_id", name="uq_announcements_image"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    body_markdown: Mapped[str] = mapped_column(String(4000), nullable=False)
+    image_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("announcement_images.id", ondelete="SET NULL"), nullable=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+
+
+class AnnouncementRole(Base):
+    """Which non-admin role sees an announcement.
+
+    `role` is UNIQUE, so the database itself allows at most one live announcement per role.
+    """
+    __tablename__ = "announcement_roles"
+    __table_args__ = (
+        CheckConstraint("role IN ('delegate', 'advisor', 'chair')", name="ck_announcement_roles_role"),
+        UniqueConstraint("role", name="uq_announcement_roles_role"),
+    )
+
+    announcement_id: Mapped[int] = mapped_column(
+        ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class AnnouncementAck(Base):
+    """The last revision an account accepted for one announcement and role.
+
+    One row per account and role; a later acknowledgement replaces the stored revision.
+    Rows for a role are removed when that role is taken out of the audience, so re-adding it
+    prompts the user again. The account id, not a session, is the tracking key.
+    """
+    __tablename__ = "announcement_acknowledgements"
+    __table_args__ = (
+        CheckConstraint("role IN ('delegate', 'advisor', 'chair')", name="ck_announcement_ack_role"),
+        Index("ix_announcement_ack_account", "account_id"),
+    )
+
+    announcement_id: Mapped[int] = mapped_column(
+        ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(20), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    acknowledged_at: Mapped[datetime] = mapped_column(server_default=func.now())
