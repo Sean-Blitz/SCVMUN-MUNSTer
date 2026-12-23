@@ -885,7 +885,7 @@ watch(
   align-items: center;
   justify-content: center;
   padding: clamp(12px, 3vw, 40px);
-  background: rgba(3, 4, 94, 0.95);
+  background: rgba(0, 157, 219, 0.95);
 }
 
 .map-stage.is-expanded .committee-map-image {
