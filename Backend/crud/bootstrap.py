@@ -1,17 +1,20 @@
-"""First-run setup: the schema, the first admin, and the schools.
+"""First-run setup: the first admin, the schools, and the rows the API expects.
 
+    alembic upgrade head
     python -m crud.bootstrap --admin-name "Ethan Santiago"
     python -m crud.bootstrap --admin-name "Ethan" --schools ../deploy/schools.example.json
     docker compose run --rm api python -m crud.bootstrap --admin-name "Ethan" ...
 
-Why this exists, and why it is not part of `seed.py`: `seed.py` creates the tables and
-nothing else, which is safe to re-run forever. Filling in *rows* is not - inserting an
-admin or a school twice is a different outcome - so that step lives here, guarded, and
-reuses `seed.ensure_schema()` for the DDL rather than reimplementing it.
+Why this exists, and why it is not part of `seed.py`: `seed.py` inserts the fixed seed rows
+and nothing else, which is safe to re-run forever. Filling in *rows* is not - inserting
+an admin or a school twice is a different outcome - so that step lives here, guarded. The
+schema is not created by either script: `alembic upgrade head` owns DDL (and the test
+suite runs the same chain), so `seed.require_schema()` only confirms the migrations have
+been applied rather than reimplementing them.
 
 What it creates:
 
-* every missing table;
+* the seed rows `seed.py` would add, if they are absent;
 * one `admin` account with `password_hash = NULL`. Claim it through the login screen's
   "First-Time Register" using the access code printed at the end. Nothing secret is stored
   by this script and no password is invented;
@@ -52,7 +55,7 @@ from crud.seed import (
     ensure_login_links,
     ensure_program_content,
     ensure_rubrics,
-    ensure_schema,
+    require_schema,
 )
 
 # Shared with POST /admin/schools, so a school created here and a school created through the
@@ -127,7 +130,7 @@ def ensure_school(db, entry: dict[str, Any]) -> tuple[str | None, str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Create the schema, the first admin, and the schools.",
+        description="Create the first admin and schools after `alembic upgrade head`.",
     )
     parser.add_argument(
         "--admin-name",
@@ -155,8 +158,8 @@ def main() -> None:
     target = engine.url.render_as_string(hide_password=True)
     print(f"Target database: {target}")
 
-    tables = ensure_schema(engine)
-    print(f"Schema ready: {len(tables)} tables.")
+    tables = require_schema(engine)
+    print(f"Schema ready (from Alembic): {len(tables)} tables.")
 
     if ensure_conference_start(engine):
         print("Seeded the pinned 'Conference Start' timeline event (placeholder date).")

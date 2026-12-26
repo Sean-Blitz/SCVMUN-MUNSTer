@@ -15,8 +15,8 @@ bootstrapped before `rubrics` existed looks like, and it is also what keeps a te
 monkeypatches `core.controls.paper_rubric_data` in control of the rubric: the attribute is
 read at call time, never copied into a local at import time.
 
-A missing *table* is not covered here - that is a database that needs `crud/seed.py` run
-once after deploying, exactly like any other new table.
+A missing *table* is not covered here - that is a database whose migrations have not been
+applied yet (`alembic upgrade head`), exactly like any other new table.
 """
 
 from sqlalchemy.orm import Session

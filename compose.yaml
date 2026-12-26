@@ -1,9 +1,10 @@
-# SCVMUN Platform - four containers on one host.
+# SCVMUN Platform - four long-running containers plus a one-shot migration job on one host.
 #
 #   web      nginx + the Vite build, terminates TLS, publishes 80 and 443, proxies /api to api
 #   api      FastAPI + uvicorn, reachable only from web
 #   db       PostgreSQL 18.6, reachable only from api
 #   monitor  probes the published HTTP/HTTPS ports and records availability/downtime
+#   migrate  one-shot: applies pending Alembic migrations, then exits; api waits for it
 #
 # Everything is configured from a .env file next to this one (gitignored). The keys:
 #
@@ -23,12 +24,20 @@
 # before the first `up` - deploy/TLS.md explains how to build them and what permissions
 # they need. The directory is gitignored, and it must stay that way.
 #
-# First run, on a fresh volume, schema and data come from one-shot jobs - never from an
-# entrypoint, which would re-mint access codes on every restart:
+# The schema comes from Alembic. `up` runs the migrate service to completion before the
+# api starts, both on a fresh volume and after an upgrade, so there is no hand-run SQL.
+# Rows come from one-shot jobs - never from an entrypoint, which would re-mint access
+# codes on every restart:
 #
 #   docker compose up -d --build
 #   docker compose run --rm api python crud/seed.py
 #   docker compose run --rm api python -m crud.bootstrap --admin-name "..."
+#
+# To apply migrations without starting anything else (build first so the image contains
+# the new revisions):
+#
+#   docker compose build api
+#   docker compose run --rm migrate
 #
 # See deploy/README.md for the full self-hosting walkthrough.
 
@@ -41,6 +50,10 @@ x-api-image: &api-image
   image: scvmun-api:${SCVMUN_TAG:-local}
   build:
     context: ./Backend
+
+# The API and the one-shot migration job connect to the same database. Defined once so a
+# credential change cannot leave one of them pointing somewhere else.
+x-database-url: &database-url postgresql+psycopg2://${POSTGRES_USER:-scvmun}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-scvmun}
 
 services:
   # --- database --------------------------------------------------------------
@@ -74,6 +87,22 @@ services:
     stop_grace_period: 1m
     # No ports: nothing outside the compose network should reach the database.
 
+  # --- schema migrations ------------------------------------------------------
+  migrate:
+    <<: *api-image
+    environment:
+      # The driver is spelled out on purpose (see the api service comment).
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    # alembic.ini and the migrations are in the image (Backend/ is copied into /app), so
+    # this is the same command a developer runs in Backend/: the chain is identical.
+    command: ["alembic", "upgrade", "head"]
+    # A one-shot job must not be restarted by Docker: a failing migration should stop the
+    # deployment where the logs are, not loop forever. `api` waits for exit code 0.
+    restart: "no"
+
   # --- backend ---------------------------------------------------------------
   api:
     <<: *api-image
@@ -81,7 +110,7 @@ services:
       # The driver is spelled out on purpose. A bare postgresql:// makes SQLAlchemy load
       # psycopg 3, which requirements.txt does not install, and the container dies at
       # import with ModuleNotFoundError: No module named 'psycopg'.
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-scvmun}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-scvmun}
+      DATABASE_URL: *database-url
       # Empty secret = the human check is off (development). A secret with no hostname
       # list is a misconfiguration that rejects every login by design, so set both or
       # neither.
@@ -105,6 +134,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # The API must not serve requests against a schema that is one migration behind.
+      migrate:
+        condition: service_completed_successfully
     # uvicorn finishes an upload in flight before shutting down on SIGTERM.
     # The healthcheck is defined in Backend/Dockerfile - it is inherited, not repeated,
     # and web's depends_on below relies on it.

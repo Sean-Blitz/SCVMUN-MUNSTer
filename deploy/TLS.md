@@ -114,16 +114,17 @@ docker compose up -d --build
 docker compose ps      # web should reach "healthy"
 ```
 
-> **Fresh install?** The database needs its schema before the site is useful. After `up`:
+> **Fresh install?** `up` applies the schema migrations first; the seed and bootstrap rows
+> come next. After `up`:
 >
 > ```bash
 > docker compose run --rm api python crud/seed.py
 > docker compose run --rm api python -m crud.bootstrap --admin-name "Your Name"
 > ```
 >
-> `seed.py` creates the tables and the pinned "Conference Start" event; `bootstrap.py` mints
-> the first admin access code and prints it **once**. Claim it with "First-Time Register" on
-> the login page. If you lose it:
+> `seed.py` inserts the pinned "Conference Start" event and the other starting rows;
+> `bootstrap.py` mints the first admin access code and prints it **once**. Claim it with
+> "First-Time Register" on the login page. If you lose it:
 > `docker compose exec db psql -U scvmun -d scvmun -c "select name, identifier from accounts where role='admin';"`
 
 Then, from outside the host:

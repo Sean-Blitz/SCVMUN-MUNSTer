@@ -1,22 +1,25 @@
-"""Create the database tables, plus the one row the schema is useless without.
+"""Insert the rows the migrated schema is useless without.
 
-Run this once, after the Postgres database named in DATABASE_URL exists and
-before the API is started for the first time:
+Run this once, after Alembic has created the tables and before the API is started for the
+first time. It does not create or alter tables - migrations do that:
 
+    alembic upgrade head
     python crud/seed.py        # from the Backend/ directory
     # or, equivalently:
     python -m crud.seed
 
-It creates tables and inserts the pinned "Conference Start" timeline event (whose time is
-the conference's start and therefore the target of the header countdown), the seeded
-login-screen button(s), and the starting Event Program document. Those rows are seeded
-rather than left to the admin because the countdown, login screen and program page both
-assume they exist. Everything else is left empty: accounts appear when an admin issues
-hashes (POST /admin/hashes) and each holder claims theirs through POST /auth/register.
+It inserts the pinned "Conference Start" timeline event (whose time is the conference's
+start and therefore the target of the header countdown), the seeded login-screen
+button(s), and the starting Event Program document. Those rows are seeded rather than left
+to the admin because the countdown, login screen and program page all assume they exist.
+The rubrics and other documents are added too, when absent. Everything else is left empty:
+accounts appear when an admin issues hashes (POST /admin/hashes) and each holder claims
+theirs through POST /auth/register.
 
-`create_all()` is idempotent - it checks for each table before emitting DDL - and the
-seed row is only inserted when it is missing, so re-running this script is safe and never
-touches existing data.
+Every seed row is only inserted when it is missing, so re-running this script is safe and
+never touches existing data. Only the *schema* is refused: if a table is missing, the
+script exits with the command to run because `alembic upgrade head` is the one place that
+creates tables (the same chain tests and production use).
 """
 
 import os
@@ -29,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -42,22 +45,34 @@ from crud.database_schema import Base, LoginLink, ProgramContent, Rubric, Timeli
 from crud.db import DATABASE_URL, engine, utcnow
 
 
-def ensure_schema(bind) -> list[str]:
-    """Create every table in Base.metadata that is missing; return their names.
+def require_schema(bind) -> list[str]:
+    """Confirm the migrations have created every table the models expect.
 
-    The one place that knows how to make the schema, shared with crud/bootstrap.py so the
-    two scripts cannot drift. Safe to call any number of times, and a no-op when the tables
-    already exist - `create_all` checks before emitting DDL.
+    This deliberately creates nothing. ``Base.metadata.create_all()`` used to run here,
+    but it only knows how to add missing *tables* and silently skipped columns - so a
+    deployment could look seeded while the API then failed on the missing column. Alembic
+    is the single owner of DDL now, shared by the test suite and production.
 
-    Raises SystemExit with the driver's own message (Postgres not running, database or
-    credentials missing) rather than a bare traceback, because that is the likely cause.
+    Shared with crud/bootstrap.py so both scripts fail the same way. Raises SystemExit
+    with the command to run rather than a traceback: "not migrated yet" is an operator
+    action, not a bug in this script.
     """
     try:
-        Base.metadata.create_all(bind=bind)
+        existing = set(inspect(bind).get_table_names())
     except SQLAlchemyError as exc:
-        raise SystemExit(f"Could not create tables: {exc}") from exc
+        raise SystemExit(f"Could not inspect the database: {exc}") from exc
 
-    return sorted(Base.metadata.tables)
+    expected = sorted(Base.metadata.tables)
+    missing = [name for name in expected if name not in existing]
+    if missing:
+        raise SystemExit(
+            "The database schema is not ready: missing table(s) "
+            + ", ".join(missing)
+            + ". Run `alembic upgrade head` from Backend/ (in Docker: "
+            "`docker compose run --rm migrate`) first."
+        )
+
+    return expected
 
 
 def ensure_conference_start(bind, *, lead_days: int = 30) -> bool:
@@ -130,8 +145,8 @@ def ensure_login_links(bind) -> list[str]:
     """Insert the seeded login-screen buttons if they are missing; return labels inserted.
 
     Idempotent by label: an existing button is never touched, so an admin's destination
-    cannot be reset by re-running this. Existing databases get the same row from
-    deploy/migrations/2026-12-17-login-links.sql.
+    cannot be reset by re-running this. A pre-Alembic database already has the row from
+    the historical deploy/migrations/2026-12-17-login-links.sql; it is left untouched.
     """
     inserted: list[str] = []
     with Session(bind) as db:
@@ -149,8 +164,8 @@ def ensure_program_content(bind) -> bool:
     """Insert the starting Event Program document if the singleton row is missing.
 
     Idempotent: an existing row is never touched, so an admin's saved content cannot be
-    reset by re-running the seed script. A deployment that only runs the SQL migration
-    still works because readers fall back to the same defaults until the first save.
+    reset by re-running the seed script. A deployment that never seeded the row still
+    works because readers fall back to the same defaults until the first save.
     """
     with Session(bind) as db:
         if db.get(ProgramContent, 1) is not None:
@@ -167,7 +182,7 @@ def ensure_program_content(bind) -> bool:
 
 
 def main() -> None:
-    """Create every table in Base.metadata; skip any that already exist."""
+    """Seed the rows the API needs; the tables themselves come from Alembic."""
     if not DATABASE_URL:
         # crud/db.py reads DATABASE_URL at import time, so reaching this point with
         # an empty value means Backend/crud/.env is missing that key.
@@ -176,11 +191,11 @@ def main() -> None:
         )
 
     target = engine.url.render_as_string(hide_password=True)
-    print(f"Creating tables in {target} ...")
+    print(f"Checking the schema in {target} ...")
 
-    tables = ensure_schema(engine)
+    tables = require_schema(engine)
 
-    print("Tables present: " + ", ".join(tables))
+    print("Schema present: " + ", ".join(tables))
 
     if ensure_conference_start(engine):
         print(
@@ -213,7 +228,7 @@ def main() -> None:
     # this script as another user (root, say) must not leave root-owned 0600 log files
     # that the API then cannot append to.
     if core.audit.log_dir().is_dir():
-        core.audit.technical("db.tables_created", tables=len(Base.metadata.tables))
+        core.audit.technical("db.seeded", tables=len(Base.metadata.tables))
 
 
 if __name__ == "__main__":

@@ -160,8 +160,8 @@ Startup tells you which state you are in, in the technical log:
 
 ## Self-hosting with Docker Compose
 
-The supported deployment is four containers, defined in [`compose.yaml`](../compose.yaml)
-at the repository root:
+The supported deployment is four long-running containers plus a one-shot migration job,
+defined in [`compose.yaml`](../compose.yaml) at the repository root:
 
 | Container | What it runs | Published |
 | --- | --- | --- |
@@ -169,9 +169,15 @@ at the repository root:
 | `api` | FastAPI + uvicorn | nothing |
 | `db` | PostgreSQL 18.6 | nothing |
 | `monitor` | probes the published HTTP/HTTPS entrypoints | nothing |
+| `migrate` | `alembic upgrade head`, then exits | nothing |
 
 Only `web` is reachable from outside. Because the SPA and the API share an origin through
 nginx, CORS is not exercised in this topology.
+
+`api` waits for `migrate` to exit successfully, so every `docker compose up` applies the
+pending migrations before the new code can serve a request. A migration that fails stops
+the API from starting and leaves the reason in `docker compose logs migrate`, rather than
+letting the API answer 500s against a half-updated schema.
 
 The `monitor` service is separate from the API on purpose: an API restart must not be
 reported as site downtime, and nginx/TLS outages must still be observed while the API is
@@ -211,8 +217,10 @@ docker compose up -d --build
 docker compose ps
 ```
 
-`web` failing immediately is almost always the TLS mount — `docker compose logs web` says
-which file it could not load.
+`up` runs the `migrate` service first. `web` failing immediately is almost always the TLS
+mount — `docker compose logs web` says which file it could not load. If `api` never starts,
+read `docker compose logs migrate`; the dependencies of `api` are only started after every
+migration succeeds.
 
 ### 4. First-run data
 
@@ -222,8 +230,9 @@ docker compose run --rm api python -m crud.bootstrap --admin-name "Your Name"
 ```
 
 Both are one-shot jobs on purpose, never entrypoint steps: bootstrap mints access codes and
-must not run again on every restart. `seed.py` creates the tables and the pinned
-"Conference Start" timeline event; `bootstrap.py` prints the admin code **once**. See
+must not run again on every restart. The schema is already at the latest migration by the
+time `up` finishes; `seed.py` inserts the seed rows (the pinned "Conference Start" timeline
+event and the starting documents) and `bootstrap.py` prints the admin code **once**. See
 [First-run bootstrap](#first-run-bootstrap) below.
 
 ### 5. Verify
@@ -242,32 +251,61 @@ docker compose logs -f monitor
 ```bash
 git pull
 
-# 1. Apply any SQL you have not run yet (below). Do this BEFORE restarting the API.
-for f in deploy/migrations/*.sql; do
-  docker compose exec -T db sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < "$f"
-done
-
-# 2. Rebuild and restart. Volumes, data and .env are untouched.
+# Build the new image and restart. The one-shot migrate service runs `alembic upgrade head`
+# before the api container is started. Volumes, data and .env are untouched.
 docker compose up -d --build
 ```
 
-Take a backup first (`sudo systemctl start scvmun-backup.service`) whenever a release includes
-a migration; the SQL is small but the database is not reproducible.
+To see or apply the migrations before stopping the running API:
+
+```bash
+docker compose build api
+docker compose run --rm migrate                 # applies pending migrations, then exits
+docker compose run --rm migrate alembic current # which revision the database is on
+docker compose run --rm migrate alembic history # the whole chain
+```
+
+`docker compose run --rm migrate` uses the service's default command, so the first form is
+the one you usually want. Take a backup first
+(`sudo systemctl start scvmun-backup.service`) whenever a release includes a migration; the
+SQL is small but the database is not reproducible.
 
 ### Schema changes
 
-`crud/seed.py` and `crud/bootstrap.py` call `Base.metadata.create_all()`, which creates missing
-**tables** but never alters an existing one. So there are no automatic migrations: a release
-that adds or changes a column ships its `ALTER` as a file in `deploy/migrations/`, and you run
-the pending ones before the new image starts — the API would otherwise query a column that does
-not exist and answer 500s.
+Alembic in [`Backend/alembic/`](../Backend/alembic/) is the only thing that changes the
+schema. `crud/seed.py` and `crud/bootstrap.py` no longer call `Base.metadata.create_all()`;
+they verify the tables exist and otherwise tell you to run a migration. This is deliberate:
+`create_all()` creates missing *tables* but silently ignores missing *columns*, so it could
+make a deployment look healthy until the first query.
 
-Every statement is written with `IF NOT EXISTS` (or an equivalent guard), so re-running a file
-is harmless; you only have to remember which ones you have applied. A release that only changes
-code or a JSONB document needs no migration at all. Keep the directory in
-filename order — the prefix is the date — and never edit a migration that has already been run
-on a deployment.
+To change the schema:
+
+```bash
+cd Backend
+
+# 1. Edit crud/database_schema.py, then write a revision by comparing the models with the
+#    database. The revision file is created under alembic/versions/ - read it before
+#    committing; autogenerate cannot infer data backfills or renames.
+.venv/bin/alembic revision --autogenerate -m "describe the change"
+
+# 2. Apply it locally and prove the models and the migration agree.
+.venv/bin/alembic upgrade head
+.venv/bin/alembic check
+
+# 3. Run the test suite, then commit the revision with the model change.
+.venv/bin/python -m pytest
+```
+
+On the server the next `docker compose up -d --build` runs the pending revision through the
+`migrate` service. To apply it without restarting the API, see
+[Upgrading](#upgrading). The test suite builds its own database with the same
+`alembic upgrade head` and also runs `alembic check`, so a model change without a revision
+fails in CI-like local runs instead of in production.
+
+Never edit a revision that has already run on a deployment; add another one. A release that
+only changes code or a JSONB document needs no migration at all. The files in
+[`migrations/`](migrations/) are the historical SQL this baseline replaces — do not run
+them on a database that is already at revision `0001`.
 
 The database and `/data` (papers, Event Program images, audit logs, availability logs) must
 be backed up together: `position_papers` and `program_images` store relative paths, so
@@ -317,8 +355,9 @@ produces a confusing symptom when ignored.
 
 ## First-run bootstrap
 
-`crud/seed.py` creates tables and nothing else. The first admin and the schools come from
-`crud/bootstrap.py`, which calls the same `ensure_schema()` and then fills in rows:
+The schema comes from `alembic upgrade head` (run by the `migrate` service). `crud/seed.py`
+inserts the starting rows and nothing else. The first admin and the schools come from
+`crud/bootstrap.py`, which requires the migrated schema and then fills in rows:
 
 ```bash
 # native
@@ -328,8 +367,9 @@ python -m crud.bootstrap --admin-name "Ethan Santiago" --schools ../deploy/schoo
 docker compose run --rm api python -m crud.bootstrap --admin-name "Ethan" --schools /schools.json
 ```
 
-- Creates every missing table, one **admin** account with no password, and one **advisor**
-  account plus `School` row per entry in the `--schools` file
+- Refuses to run until the migrations have created the tables, then creates one **admin**
+  account with no password, and one **advisor** account plus `School` row per entry in the
+  `--schools` file
   (`deploy/schools.example.json` shows the shape).
 - **Schools have to exist before anything else works**: `POST /admin/hashes` requires one
   and no endpoint creates it. Committees are *not* needed — minting a hash creates them —

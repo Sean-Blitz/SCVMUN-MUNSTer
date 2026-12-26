@@ -73,26 +73,32 @@ For local builds, not deployment.
 
 Now start the frontend dev server in a second terminal (`cd Frontend && npm run dev`) and open the link Vite prints to test the website!
 
-If the database is new, create its tables and an admin account once. The script has no
-`--env-file` flag, so export the URL first (same reason as above):
+If the database is new, apply the migrations and create an admin account once.
+`bootstrap.py` has no `--env-file` flag, so export the URL first (the same reason as
+above); Alembic reads `crud/.env` itself and also honours the exported value:
 
 ```bash
 export DATABASE_URL="$(.venv/bin/python -c 'from dotenv import dotenv_values; print(dotenv_values("crud/.env")["DATABASE_URL"].strip())')"
+.venv/bin/alembic upgrade head
 python -m crud.bootstrap --admin-name "Your Name"
 ```
 
-It prints the admin access code; claim it with "First-Time Register" on the login page.
+`alembic upgrade head` creates or updates the schema; `bootstrap.py` then creates the first
+admin, prints its access code, and is safe to re-run. Claim the code with "First-Time
+Register" on the login page.
 
 ## Docker Usage
 
 The whole platform runs as four containers — nginx serving the built SPA and terminating
 TLS, the FastAPI backend, PostgreSQL, and the availability monitor that records downtime
-when the published HTTP/HTTPS entrypoints stop reaching a healthy API and database:
+when the published HTTP/HTTPS entrypoints stop reaching a healthy API and database — plus
+a one-shot migration job that runs before the API:
 
 ```bash
 cp .env.example .env          # set POSTGRES_PASSWORD at minimum
 # put fullchain.pem and privkey.pem in tls/  (see deploy/TLS.md)
 docker compose up -d --build
+# ^ applies the migrations first through the one-shot migrate service
 docker compose run --rm api python crud/seed.py
 docker compose run --rm api python -m crud.bootstrap --admin-name "Your Name"
 ```
@@ -113,7 +119,7 @@ npm run dev
 
 ## Roadmap
 - [X] First release and conference use at SCVMUN LVI
-- [ ] Additional test suites and migration scripts
+- [X] Alembic migrations, applied by the test suite and before every production start
 - [ ] Server hosting and expansion to other conferences
 
 ## Contributing

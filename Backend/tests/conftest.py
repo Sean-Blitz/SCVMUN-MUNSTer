@@ -35,6 +35,8 @@ from pathlib import Path
 
 import psycopg2
 import pytest
+from alembic import command as alembic_command
+from alembic.config import Config as AlembicConfig
 from dotenv import dotenv_values
 from sqlalchemy import text
 from sqlalchemy.engine import URL, make_url
@@ -45,6 +47,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 ENV_FILE = BACKEND_DIR / "crud" / ".env"
+ALEMBIC_INI = BACKEND_DIR / "alembic.ini"
 
 # Throwaway locations for everything the app writes. One per test session, emptied between
 # tests by `clean_database` below.
@@ -160,15 +163,22 @@ _TABLES = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
 
 @pytest.fixture(scope="session")
 def schema():
-    """Drop and recreate every table once per session.
+    """Replace the test database's schema with ``alembic upgrade head``, once per session.
 
-    ``drop_all`` first, not just ``create_all``: ``create_all`` skips tables that already
-    exist, so a schema left over from an older revision of the models would silently keep
-    its old columns. Recreating is the cheap fix that makes a stale test database
-    self-healing.
+    The suite builds its schema from the same migration chain production runs, not from
+    ``Base.metadata.create_all``. That is what makes a bad or skipped migration fail here:
+    a model change with no revision leaves the tests querying a column the migrated schema
+    does not have, exactly as production would.
+
+    Everything is dropped first because the test database may be left over from an older
+    revision (or from the old create_all-based fixture) and ``upgrade head`` only applies
+    pending revisions. ``alembic_version`` has to go too: without it Alembic would believe
+    the emptied database was already at head and create nothing.
     """
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
     Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    alembic_command.upgrade(AlembicConfig(str(ALEMBIC_INI)), "head")
     yield
     # Left in place on purpose: a failed run is easier to inspect if its rows are still
     # there. The next run drops them.

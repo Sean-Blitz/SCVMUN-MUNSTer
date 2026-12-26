@@ -81,8 +81,9 @@ def record_visit(db: Session, visitor_id: str, path: str, user_agent: str = "") 
         db.add(event)
         db.commit()
     except SQLAlchemyError:
-        # A missing table (deploy without seed.py) or a transient database error must not
-        # turn a page navigation into an error; the client ignores the response anyway.
+        # A missing table (deploy before the migration ran) or a transient database error
+        # must not turn a page navigation into an error; the client ignores the response
+        # anyway.
         db.rollback()
         return False
     return True
@@ -148,9 +149,9 @@ def summary(db: Session, time_zone: str = "UTC", days: int = REPORT_DAYS) -> dic
             db.execute(select(WebEvent.kind, func.count()).group_by(WebEvent.kind)).all()
         )
     except SQLAlchemyError:
-        # Usually the table is missing because seed.py was not run after upgrading. Show
-        # zeroes rather than failing the whole diagnostics dashboard, which answers many
-        # more questions than traffic does.
+        # Usually the table is missing because the migrations were not run after upgrading.
+        # Show zeroes rather than failing the whole diagnostics dashboard, which answers
+        # many more questions than traffic does.
         db.rollback()
         visit_rows, login_rows, totals = [], [], {}
 

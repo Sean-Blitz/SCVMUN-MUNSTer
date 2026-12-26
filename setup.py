@@ -14,8 +14,9 @@ What it does, in order, explaining each step as it goes:
      asking you about each group and validating the answers.
   3. Puts a TLS certificate in `tls/`: either one you were issued (it assembles and
      verifies the chain) or a self-signed one for testing.
-  4. Builds and starts the four containers, waiting until each reports healthy.
-  5. Creates the database schema and the first admin, and prints the admin access code.
+  4. Builds and starts the four containers plus the one-shot migration job, waiting until
+     each long-running container reports healthy. The migrations run before the API starts.
+  5. Creates the first admin (and the seed rows) and prints the admin access code.
 
 It is safe to run twice. Existing values become the defaults, `.env` is backed up before
 being rewritten, and bootstrap never resets an account that already exists.
@@ -1121,9 +1122,10 @@ def step_containers(values: "dict[str, str]") -> None:
     headline(3, "Building and starting the containers")
 
     info(
-        "Four containers are created:\n"
+        "Four containers and a one-shot migration job are created:\n"
         "\n"
         "  db       PostgreSQL 18.6, holding the conference data (not reachable from outside)\n"
+        "  migrate  applies pending schema migrations, then exits; the api waits for it\n"
         "  api      FastAPI, the application logic (not reachable from outside)\n"
         "  web      nginx: serves the built frontend, terminates TLS, proxies /api to the api\n"
         "  monitor  probes the published HTTP/HTTPS ports and records downtime\n"
@@ -1166,7 +1168,9 @@ def step_containers(values: "dict[str, str]") -> None:
             "    with a different POSTGRES_PASSWORD than the one now in .env. Either put\n"
             "    the old password back, or start over with:  docker compose down -v\n"
             "    (that deletes the conference data - only do it on a fresh install)\n"
-            "  - 'address already in use' means something else owns WEB_PORT or WEB_TLS_PORT"
+            "  - 'address already in use' means something else owns WEB_PORT or WEB_TLS_PORT\n"
+            "  - a failed migration job keeps the api from starting;"
+            " 'docker compose logs migrate' shows why"
         )
         if broken:
             die(f"The {', '.join(broken)} container did not start.", hint)
@@ -1186,7 +1190,8 @@ def step_containers(values: "dict[str, str]") -> None:
                 f"The {service} container never became healthy.",
                 "Read the log above. 'certificate not found' means the two files in the "
                 "TLS directory are missing or misnamed; a database error means the "
-                "password was changed after the data volume was first created.",
+                "password was changed after the data volume was first created. If the "
+                "migration job failed, 'docker compose logs migrate' shows the reason.",
             )
 
     say()
@@ -1201,10 +1206,10 @@ def step_containers(values: "dict[str, str]") -> None:
 
 
 def step_bootstrap(values: "dict[str, str]") -> "str | None":
-    headline(4, "Creating the schema and the first admin")
+    headline(4, "Creating the first admin")
 
     info(
-        "The database starts empty. One command creates every table, the pinned\n"
+        "The migrate job has already applied the schema. This step inserts the pinned\n"
         "\"Conference Start\" timeline event, the two grading rubrics, and the first admin\n"
         "account.\n"
         "\n"
@@ -1223,6 +1228,8 @@ def step_bootstrap(values: "dict[str, str]") -> "str | None":
         die(
             "bootstrap failed.",
             "If it mentions DATABASE_URL, the database container is not reachable. "
+            "If it mentions missing tables, the migration job did not run - "
+            "'docker compose logs migrate' shows why. "
             "If it mentions a duplicate key, the schema was created by an older version - "
             "see deploy/README.md.",
         )
