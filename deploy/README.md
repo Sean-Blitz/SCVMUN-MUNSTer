@@ -313,18 +313,19 @@ restoring the database without `/data` gives rows pointing at files that no long
 
 ### Locked out of an account
 
-A password and an access code are different things, and a restart changes neither. To clear
-one password so its holder can choose a new one (this is what the dashboard's *Reset
-password* button does, with sessions revoked and an audit entry):
+Reissuing a login hash is the recovery operation: it replaces the code, clears the password,
+deletes every session and signs the account out. The dashboard's **Reissue** buttons do this
+for delegates and chairs. For an advisor, admin or any other account, use the CLI:
 
 ```bash
-sudo docker compose exec -T api python -m crud.reset_password --role admin   # list + ids
-sudo docker compose exec -T api python -m crud.reset_password --id 3
-sudo docker compose exec -T api python -m crud.reset_password --code AB12CD34
+sudo docker compose exec -T api python -m crud.reissue_hash --role admin   # list + ids
+sudo docker compose exec -T api python -m crud.reissue_hash --id 3
+sudo docker compose exec -T api python -m crud.reissue_hash --code AB12CD34
 ```
 
-Listing is the default and changes nothing. The reset prints the account's access code; the
-holder then uses **First-Time Register** on the login page with that code.
+Listing is the default and changes nothing. The reissue prints the new access code; the
+holder then uses **First-Time Register** on the login page with that code and chooses a new
+password. The old code and old password no longer work.
 
 `deploy/backup.sh` does exactly that, with a systemd timer, a 10 GiB cap and the last five
 snapshots kept. **[Backups — install, configure and restore](BACKUP.md)** has the commands,

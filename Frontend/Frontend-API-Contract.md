@@ -786,9 +786,10 @@ Response `200`:
 { "name": "France (DISEC)", "hash": "hash789ghi" }
 ```
 
-The new hash replaces the login code and the delegate's sessions are revoked, but **the
-password is untouched**: the old password now pairs with the new hash. Someone who has
-forgotten their password needs §8.12, not a reissue.
+The new hash replaces the login code, clears the delegate's password and revokes their
+sessions. The old hash and old password both stop working; the delegate registers again with
+the new hash through First-Time Register and chooses a new password. Reissue is the recovery
+operation, not a separate reset.
 
 #### 8.4.3 `GET /admin/hashes`
 
@@ -1370,10 +1371,10 @@ technical one.
 { "account_id": 4 }
 ```
 
-Response `200`: `{ "name": "Alex Chair", "hash": "<new>" }`. Mints a new hash, revokes that
-chair's sessions, and the old hash stops working. Chairs are identified by account id because
-they have no committee+country pair; delegate reissue stays §8.4.2. As with delegates, the
-password is not changed — use §8.12 for that.
+Response `200`: `{ "name": "Alex Chair", "hash": "<new>" }`. Mints a new hash, clears the
+chair's password, revokes their sessions, and the old hash and password stop working. Chairs
+are identified by account id because they have no committee+country pair; delegate reissue
+stays §8.4.2. As with delegates, the chair registers again with the new hash.
 
 ### 8.11 Rubrics — the grading and awards criteria
 
@@ -1430,29 +1431,20 @@ Storage: the `rubrics` table, one row per kind (`paper`, `awards`) with the docu
 `core/controls.py` lists (empty today); a database without them falls back to those defaults,
 which is why an older deployment behaves exactly as before.
 
-### 8.12 Passwords — clearing one so its holder can set a new one
+### 8.12 Password recovery — reissue the hash
 
-A hash and a password are separate credentials on the same account row. The hash
-(`accounts.identifier`) is the code the organisers hand out; the password
-(`accounts.password_hash`) is what its holder chose when they first registered. Nothing
-derives one from the other, and reissuing a hash deliberately leaves the password alone.
+There is no separate reset-password operation. A hash and a password are separate credentials
+on the same account row, but reissuing the hash (`§8.4.2` for delegates, `§8.10.8` for
+chairs) also sets `password_hash = NULL`, deletes every session and signs the account out.
+The holder then registers again with the new hash through `POST /auth/register`
+("First-Time Register") and chooses a new password; the old hash and old password both stop
+working.
 
-#### 8.12.1 `POST /admin/accounts/{account_id}/reset-password`
+Advisors and admins have no role-specific reissue route. The CLI covers those accounts:
 
-```json
-{ "name": "France (DISEC)", "role": "delegate", "hash": "hash789ghi" }
+```bash
+docker compose exec -T api python -m crud.reissue_hash --id <account_id>
 ```
-
-Field notes:
-- Sets `password_hash` back to `NULL` and deletes the account's sessions. The account is
-  **unclaimed** again, so the same hash claims it through `POST /auth/register`
-  ("First-Time Register") and the holder picks their own new password. The admin never sees
-  or invents one.
-- The hash is unchanged, and is echoed back because it is what has to be handed over.
-- `409` when the account has never registered: there is no password to clear, and the hash
-  is already usable for First-Time Register. `404` for an unknown account id.
-- Works for any role (delegate, advisor, chair, admin) — it takes an account id, so it is not
-  tied to a committee or a school.
 
 ### 9. Public meta — the header countdown
 
@@ -1878,32 +1870,31 @@ treated as released, preserving the pre-toggle behaviour.
 | 51 | Admin | DELETE | `/admin/committees/{name}/delegates/{aid}` | removal summary |
 | 52 | Admin | POST | `/admin/hashes/regenerate/chair` | `{name, hash}` |
 | 53 | Admin | PUT | `/admin/rubrics` | both rubrics |
-| 54 | Admin | POST | `/admin/accounts/{id}/reset-password` | `{name, role, hash}` |
-| 55 | Admin | PATCH | `/admin/checklist/progress` | `{schools, lines}` |
-| 56 | Public | GET | `/conference` | `{label, starts_at}` |
-| 57 | Delegate/Advisor | GET | `/waivers` | list, no answers |
-| 58 | Delegate/Advisor | GET | `/waivers/{id}` | form + versions |
-| 59 | Delegate/Advisor | GET | `/waivers/{id}/signature` | own answers |
-| 60 | Delegate/Advisor | POST | `/waivers/{id}/sign` | `{resubmitted, signedAt, amendedAt}` |
-| 61 | Admin | GET | `/admin/waivers` | form summaries |
-| 62 | Admin | POST | `/admin/waivers` | form detail (201) |
-| 63 | Admin | GET | `/admin/waivers/{id}` | form detail |
-| 64 | Admin | PUT | `/admin/waivers/{id}` | form detail |
-| 65 | Admin | PATCH | `/admin/waivers/{id}` | form detail |
-| 66 | Admin | DELETE | `/admin/waivers/{id}` | (204, no body) |
-| 67 | Admin | GET | `/admin/waivers/signatures` | rows by school |
-| 68 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
-| 69 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
-| 70 | Public | GET | `/conference/links` | `{links}` |
-| 71 | Admin | PATCH | `/admin/login-links/{id}` | login-link entry |
-| 72 | Public | GET | `/program` | program document |
-| 73 | Public | GET | `/program/images/{id}` | image bytes |
-| 74 | Admin | GET | `/admin/program` | program document |
-| 75 | Admin | PUT | `/admin/program` | program document |
-| 76 | Admin | POST | `/admin/program/images` | image entry `{id,url,alt}` |
-| 77 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
-| 78 | Admin | PATCH | `/admin/program/release` | `{released}` |
-| 79 | Public | POST | `/telemetry/visit` | (204, no body) |
+| 54 | Admin | PATCH | `/admin/checklist/progress` | `{schools, lines}` |
+| 55 | Public | GET | `/conference` | `{label, starts_at}` |
+| 56 | Delegate/Advisor | GET | `/waivers` | list, no answers |
+| 57 | Delegate/Advisor | GET | `/waivers/{id}` | form + versions |
+| 58 | Delegate/Advisor | GET | `/waivers/{id}/signature` | own answers |
+| 59 | Delegate/Advisor | POST | `/waivers/{id}/sign` | `{resubmitted, signedAt, amendedAt}` |
+| 60 | Admin | GET | `/admin/waivers` | form summaries |
+| 61 | Admin | POST | `/admin/waivers` | form detail (201) |
+| 62 | Admin | GET | `/admin/waivers/{id}` | form detail |
+| 63 | Admin | PUT | `/admin/waivers/{id}` | form detail |
+| 64 | Admin | PATCH | `/admin/waivers/{id}` | form detail |
+| 65 | Admin | DELETE | `/admin/waivers/{id}` | (204, no body) |
+| 66 | Admin | GET | `/admin/waivers/signatures` | rows by school |
+| 67 | Admin | GET | `/admin/waivers/signatures/{id}` | signature + versions |
+| 68 | Admin | DELETE | `/admin/waivers/signatures/{id}` | (204, no body) |
+| 69 | Public | GET | `/conference/links` | `{links}` |
+| 70 | Admin | PATCH | `/admin/login-links/{id}` | login-link entry |
+| 71 | Public | GET | `/program` | program document |
+| 72 | Public | GET | `/program/images/{id}` | image bytes |
+| 73 | Admin | GET | `/admin/program` | program document |
+| 74 | Admin | PUT | `/admin/program` | program document |
+| 75 | Admin | POST | `/admin/program/images` | image entry `{id,url,alt}` |
+| 76 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
+| 77 | Admin | PATCH | `/admin/program/release` | `{released}` |
+| 78 | Public | POST | `/telemetry/visit` | (204, no body) |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.

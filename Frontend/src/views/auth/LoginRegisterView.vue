@@ -164,7 +164,8 @@
             </p>
 
             <p class="forgot-password">
-              Forgot your password? Email sg@scvmun.com and we will reset it.
+              Forgot your password? Email sg@scvmun.com and we will reissue your access code so
+              you can choose a new one.
             </p>
           </div>
         </div>

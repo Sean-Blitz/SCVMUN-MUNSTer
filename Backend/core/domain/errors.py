@@ -519,17 +519,6 @@ class AccountNotFound(DomainError):
         self.account_id = account_id
 
 
-class AccountNotRegistered(DomainError):
-    """The account still has no password, so there is nothing to reset."""
-
-    def __init__(self, name: str) -> None:
-        super().__init__(
-            f"{name} has not registered yet - the hash is still unclaimed, so they can "
-            "use First-Time Register with it as it is."
-        )
-        self.name = name
-
-
 # --- waiver use cases ------------------------------------------------------------------
 
 

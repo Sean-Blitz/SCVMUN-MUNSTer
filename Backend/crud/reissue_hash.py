@@ -1,23 +1,23 @@
-"""Recover a locked-out account without the admin dashboard.
+"""Recover a locked-out account by reissuing its login hash.
 
-A hash and a password are two different columns: `accounts.identifier` is the code the
-organisers handed out, `accounts.password_hash` is what its holder chose at first
-registration. This tool prints the first and clears the second, which puts the account back
-in the state it was created in - the holder then claims it again with "First-Time Register".
+`accounts.identifier` is the organisers' login code and `accounts.password_hash` is what
+its holder chose at first registration. Reissuing replaces the code, clears the password
+and deletes every session, so both old credentials stop working. The account returns to
+the unclaimed state and its holder uses "First-Time Register" with the new code to pick a
+new password.
 
-It uses the same use case the dashboard's "Reset password" button calls
-(`core.domain.admin.passwords.reset_password`), so sessions are revoked and the reset is
-written to the audit log; nothing here is a hand-written UPDATE.
+The dashboard's Reissue buttons do this for delegates and chairs. This tool is the fallback
+for any account, including advisors and admins, which have no role-specific button.
 
-Run it inside the API container, from the directory that holds compose.yaml:
+Run inside the API container, from the directory that holds compose.yaml:
 
-    docker compose exec -T api python -m crud.reset_password            # list every account
-    docker compose exec -T api python -m crud.reset_password --role admin
-    docker compose exec -T api python -m crud.reset_password --id 3     # clear that password
-    docker compose exec -T api python -m crud.reset_password --code AB12CD34
+    docker compose exec -T api python -m crud.reissue_hash            # list every account
+    docker compose exec -T api python -m crud.reissue_hash --role admin
+    docker compose exec -T api python -m crud.reissue_hash --id 3
+    docker compose exec -T api python -m crud.reissue_hash --code AB12CD34
 
-Listing is the default and changes nothing. `--id` and `--code` act immediately and print the
-access code to claim the account with.
+Listing is the default and changes nothing. `--id` and `--code` reissue immediately and
+print the new access code.
 """
 
 import argparse
@@ -25,12 +25,11 @@ import sys
 
 from sqlalchemy import select
 
-from core.domain.admin import passwords
-from core.domain.errors import AccountNotRegistered
+from core.domain.admin import hashes
 from crud.database_schema import Account
 from crud.db import SessionLocal
 
-ACTOR = "cli:reset-password"
+ACTOR = "cli:reissue-hash"
 ROLES = ("delegate", "advisor", "chair", "admin")
 
 
@@ -58,39 +57,31 @@ def _print_accounts(db, role: str | None) -> list[Account]:
     for account in accounts:
         print(_describe(account))
     print()
-    print("To clear a password:  --id <ID>   or   --code <ACCESS CODE>")
-    print("The holder then claims the account with 'First-Time Register' and picks a new one.")
+    print("To reissue a hash:  --id <ID>   or   --code <ACCESS CODE>")
+    print("The old hash and password stop working, and the new code is printed.")
     return accounts
 
 
-def _reset(db, account: Account) -> int:
-    try:
-        result = passwords.reset_password(db, account_id=account.id, actor=ACTOR)
-    except AccountNotRegistered:
-        # Nothing to clear: the account never set a password, so it can be claimed already.
-        print(
-            f"{account.name} ({account.role}) has never registered, so there is no password "
-            f"to clear.\nClaim it directly with 'First-Time Register' using: {account.identifier}"
-        )
-        return 0
+def _reissue(db, account: Account) -> int:
+    result = hashes.reissue_account_hash(db, account_id=account.id, actor=ACTOR)
 
     print()
-    print(f'Password cleared for "{result.name}" ({result.role}).')
+    print(f'Hash reissued for "{account.name}" ({account.role}).')
     print(f"Access code: {result.hash}")
     print()
+    print("The old hash and password no longer work, and every session is signed out.")
     print("Next: on the login page enter that code, choose a new password, and press")
     print('"First-Time Register" - not "Log In".')
-    print("Every session that account had is now signed out.")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="python -m crud.reset_password",
-        description="List accounts, or clear one password so its holder can register again.",
+        prog="python -m crud.reissue_hash",
+        description="List accounts, or reissue one login hash and clear its password.",
     )
-    parser.add_argument("--id", type=int, help="account id to reset")
-    parser.add_argument("--code", help="access code (identifier) to reset")
+    parser.add_argument("--id", type=int, help="account id to reissue")
+    parser.add_argument("--code", help="current access code (identifier) to reissue")
     parser.add_argument("--role", choices=ROLES, help="only list this role")
     args = parser.parse_args(argv)
 
@@ -124,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 1
 
-        return _reset(db, account)
+        return _reissue(db, account)
     finally:
         db.close()
 

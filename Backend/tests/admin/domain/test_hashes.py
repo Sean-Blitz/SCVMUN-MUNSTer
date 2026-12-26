@@ -4,8 +4,8 @@ The hash routes are the credential supply, and the domain is where the real rule
 
 * one account per *delegation*, so double-delegation partners share a hash, and a pair that
   already has one is refused - "regenerate" is the intended path, not "mint again";
-* reissuing replaces ``Account.identifier`` **and** revokes live sessions, so the old code
-  cannot log in and an already-open tab stops working;
+* reissuing replaces ``Account.identifier``, clears ``password_hash`` and revokes live
+  sessions, so the old code and password cannot log in and an already-open tab stops working;
 * a reissued chair hash is keyed by account id, because a chair has no committee+country pair.
 
 The exceptions carry the data the endpoints put into their messages (the offending key, the
@@ -17,8 +17,10 @@ import pytest
 from sqlalchemy import select
 
 import core.audit
+import core.security
 from core.domain.admin import hashes
 from core.domain.errors import (
+    AccountNotFound,
     BadAssignmentShape,
     BadAssignmentValue,
     ChairNotFound,
@@ -207,6 +209,35 @@ def test_reissuing_a_delegate_hash_replaces_it_and_ends_the_sessions(
     assert db.scalars(select(Account).where(Account.identifier == old_hash)).first() is None
 
 
+def test_reissuing_a_delegate_hash_clears_the_password(db, factory, committee, school):
+    delegate = factory.new_delegate(committee, school, country="France")
+    account = db.get(Account, delegate.account_id)
+    account.password_hash = core.security.hash_password("Str0ng!pass")
+    db.commit()
+
+    hashes.reissue_delegate_hash(
+        db, committee="DISEC", country="France", actor="admin:1"
+    )
+
+    db.expire_all()
+    assert db.get(Account, account.id).password_hash is None
+
+
+def test_reissuing_a_delegate_leaves_other_accounts_sessions_alone(
+    db, factory, committee, school
+):
+    delegate = factory.new_delegate(committee, school, country="France")
+    bystander = factory.account(role="delegate", password_hash=core.security.hash_password("Other!1"))
+    factory.headers(bystander)
+    keep = select(AuthSession).where(AuthSession.account_id == bystander.id)
+
+    hashes.reissue_delegate_hash(
+        db, committee="DISEC", country="France", actor="admin:1"
+    )
+
+    assert db.scalars(keep).all() != []
+
+
 def test_reissuing_an_unknown_delegation_carries_the_pair(db):
     with pytest.raises(DelegateAssignmentNotFound) as raised:
         hashes.reissue_delegate_hash(
@@ -255,12 +286,48 @@ def test_a_chair_reissue_revokes_their_sessions(db, factory, committee):
     assert db.scalars(select(AuthSession)).all() == []
 
 
+def test_reissuing_a_chair_hash_clears_the_password(db, factory, committee):
+    account = _chair(factory, committee)
+    account.password_hash = core.security.hash_password("Str0ng!pass")
+    factory.db.commit()
+
+    hashes.reissue_chair_hash(db, account_id=account.id, actor="admin:1")
+
+    factory.db.expire_all()
+    assert factory.db.get(Account, account.id).password_hash is None
+
+
 def test_an_account_without_a_chair_profile_is_refused(db, factory):
     """The resource is the chair, not the account, so an unattached id is not a chair."""
     account = factory.account(role="chair")
 
     with pytest.raises(ChairNotFound):
         hashes.reissue_chair_hash(db, account_id=account.id, actor="admin:1")
+
+
+def test_reissuing_an_advisor_hash_clears_password_and_sessions(db, factory):
+    account = factory.account(role="advisor")
+    account.password_hash = core.security.hash_password("Str0ng!pass")
+    factory.db.commit()
+    factory.headers(account)
+    old_hash = account.identifier
+
+    entry = hashes.reissue_account_hash(db, account_id=account.id, actor="cli:reissue-hash")
+
+    factory.db.expire_all()
+    refreshed = factory.db.get(Account, account.id)
+    assert entry.name == account.name
+    assert refreshed.identifier == entry.hash
+    assert refreshed.identifier != old_hash
+    assert refreshed.password_hash is None
+    assert factory.db.scalars(select(AuthSession)).all() == []
+
+
+def test_reissuing_an_unknown_account_carries_its_id(db):
+    with pytest.raises(AccountNotFound) as raised:
+        hashes.reissue_account_hash(db, account_id=999_999, actor="cli:reissue-hash")
+
+    assert raised.value.account_id == 999_999
 
 
 # ---------------------------------------------------------------------------

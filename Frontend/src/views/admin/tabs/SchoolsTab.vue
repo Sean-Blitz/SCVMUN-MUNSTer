@@ -343,14 +343,6 @@
           {{ reissuingId === row.account_id ? 'Reissuing...' : 'Reissue hash' }}
         </button>
         <button
-          class="btn-copy"
-          :disabled="resettingPasswordId === row.account_id"
-          title="Clear their password so they can register again with this hash"
-          @click="resetPassword(row)"
-        >
-          {{ resettingPasswordId === row.account_id ? 'Resetting...' : 'Reset password' }}
-        </button>
-        <button
           class="btn-danger"
           :disabled="deletingDelegateId === row.account_id"
           title="Delete this delegate, their account, hash and stored paper"
@@ -593,33 +585,6 @@ const loadAllHashes = async () => {
   }
 }
 
-// A hash and a password are separate: reissuing a hash gives a new login code but keeps the
-// old password, so a delegate who has forgotten it needs this instead. Clearing the password
-// puts the account back in the unclaimed state, and the same hash registers again.
-const resetPassword = async (row) => {
-  if (
-    !window.confirm(
-      `Reset the password for ${row.name}?\n\nThey will be signed out and will need to choose ` +
-        `a new password through "First-Time Register" using the same hash. The hash itself does not change.`
-    )
-  ) {
-    return
-  }
-
-  resettingPasswordId.value = row.account_id
-  try {
-    const response = await apiClient.post(`/admin/accounts/${row.account_id}/reset-password`)
-    toastStore.showToast(
-      `Password cleared for ${response.data.name}. They can register again with hash ${response.data.hash}.`,
-      'success'
-    )
-  } catch (error) {
-    // 409 (not registered yet) and everything else are toasted by the interceptor
-  } finally {
-    resettingPasswordId.value = null
-  }
-}
-
 // ---------- Existing Schools: per-school detail, editing, deletion ----------
 const selectedSchoolId = ref(null)
 const schoolDetail = ref(null)
@@ -628,8 +593,6 @@ const delegateDrafts = ref([])
 const savingSchool = ref(false)
 const savingDelegateId = ref(null)
 const reissuingId = ref(null)
-// Which account's password is being reset, so its row can show the progress.
-const resettingPasswordId = ref(null)
 const deletingDelegateId = ref(null)
 const deletingSchool = ref(false)
 
@@ -735,7 +698,8 @@ const reissueHash = async (row) => {
   if (delegateDirty(row) && !(await saveDelegate(row))) return
   if (
     !window.confirm(
-      `Reissue the hash for ${row.country} (${row.committee})?\n\nThe current hash will stop working immediately.`
+      `Reissue the hash for ${row.country} (${row.committee})?\n\nThe current hash and password ` +
+        `will stop working, and they will be signed out. They must register again with the new hash.`
     )
   ) {
     return
@@ -750,7 +714,10 @@ const reissueHash = async (row) => {
     row.hash = response.data.hash
     const original = schoolDetail.value.delegates.find((d) => d.account_id === row.account_id)
     if (original) original.hash = response.data.hash
-    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
+    toastStore.showToast(
+      'A new hash has been issued. The old hash and password no longer work, and they are signed out.',
+      'success'
+    )
   } catch (error) {
     // toasted by the interceptor
   } finally {

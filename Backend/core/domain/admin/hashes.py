@@ -17,6 +17,7 @@ import crud.onboarding as onboarding
 from core.domain.admin.committees import require_committee
 from core.domain.errors import (
     AccountMissing,
+    AccountNotFound,
     BadAssignmentShape,
     BadAssignmentValue,
     ChairNotFound,
@@ -42,6 +43,20 @@ def revoke_sessions(db: Session, account_id: int) -> None:
     kill the old sessions even though the account row survives.
     """
     db.execute(delete(AuthSession).where(AuthSession.account_id == account_id))
+
+
+def _replace_hash(db: Session, account: Account) -> str:
+    """Replace an account's login code and clear its password.
+
+    A reissued hash is the recovery operation: it also deletes every session and clears
+    ``password_hash``, returning the account to the unclaimed state. The holder registers
+    again with the new code and chooses a new password. Callers commit.
+    """
+    revoke_sessions(db, account.id)
+    account.password_hash = None
+    new_hash = onboarding.mint_hash()
+    account.identifier = new_hash
+    return new_hash
 
 
 def _committee_and_country(assignment: list[str]) -> tuple[str, str]:
@@ -147,8 +162,8 @@ def reissue_delegate_hash(
     Double delegation partners share the same hash, so the database does not need to track
     which delegate is which; the frontend shows the same hash for both partners.
 
-    The new hash replaces `Account.identifier`, so the previous value can no longer log in,
-    and the delegate's live sessions are revoked.
+    The new hash replaces `Account.identifier`, clears `password_hash` and revokes the
+    delegate's live sessions, so neither the old code nor the old password can log in.
     """
     delegate = db.scalars(
         select(Delegates).where(
@@ -163,9 +178,7 @@ def reissue_delegate_hash(
         # Profile row with no account: nothing to reissue, and nothing can log in.
         raise DelegateAccountMissing(country, committee)
 
-    revoke_sessions(db, account.id)
-    new_hash = onboarding.mint_hash()
-    account.identifier = new_hash
+    new_hash = _replace_hash(db, account)
     db.commit()
 
     core.audit.technical(
@@ -173,6 +186,7 @@ def reissue_delegate_hash(
         actor=actor,
         delegate=f"{country} ({committee})",
         hash=core.audit.masked(new_hash),
+        password_cleared=True,
     )
 
     return HashEntry(name=f"{country} ({committee})", hash=new_hash)
@@ -182,7 +196,7 @@ def reissue_chair_hash(db: Session, *, account_id: int, actor: str) -> HashEntry
     """Mint a fresh hash for one chair, identified by account id.
 
     Chairs have no committee+country pair to identify them by, so the account id is the key.
-    The old hash stops working and the chair's live sessions are revoked.
+    The old hash and password stop working and the chair's live sessions are revoked.
     """
     chair = db.get(Chairs, account_id)
     if chair is None:
@@ -192,8 +206,7 @@ def reissue_chair_hash(db: Session, *, account_id: int, actor: str) -> HashEntry
     if account is None:
         raise AccountMissing()
 
-    revoke_sessions(db, account.id)
-    account.identifier = onboarding.mint_hash()
+    new_hash = _replace_hash(db, account)
     db.commit()
 
     core.audit.technical(
@@ -202,9 +215,35 @@ def reissue_chair_hash(db: Session, *, account_id: int, actor: str) -> HashEntry
         role="chair",
         account=account.id,
         committee=chair.committee_name,
+        password_cleared=True,
     )
 
-    return HashEntry(name=chair.name, hash=account.identifier)
+    return HashEntry(name=chair.name, hash=new_hash)
+
+
+def reissue_account_hash(db: Session, *, account_id: int, actor: str) -> HashEntry:
+    """Reissue any account's hash by id.
+
+    The admin UI's delegate and chair routes are role-specific. This is the generic path
+    used by the CLI for accounts without a reissue button (notably advisors and admins).
+    It applies the same rule: new code, cleared password, revoked sessions.
+    """
+    account = db.get(Account, account_id)
+    if account is None:
+        raise AccountNotFound(account_id)
+
+    new_hash = _replace_hash(db, account)
+    db.commit()
+
+    core.audit.technical(
+        "hash.reissued",
+        actor=actor,
+        role=account.role,
+        account=account.id,
+        password_cleared=True,
+    )
+
+    return HashEntry(name=account.name, hash=new_hash)
 
 
 def list_hashes(db: Session, *, school_name: str | None = None) -> HashListResponse:

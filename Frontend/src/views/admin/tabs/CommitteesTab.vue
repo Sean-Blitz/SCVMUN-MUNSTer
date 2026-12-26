@@ -111,14 +111,6 @@
         <button class="btn-copy" :disabled="reissuingChairId === row.account_id" @click="reissueChair(row)">
           {{ reissuingChairId === row.account_id ? 'Reissuing...' : 'Reissue' }}
         </button>
-        <button
-          class="btn-copy"
-          :disabled="resettingPasswordId === row.account_id"
-          title="Clear their password so they can register again with this hash"
-          @click="resetPassword(row, row.name)"
-        >
-          {{ resettingPasswordId === row.account_id ? 'Resetting...' : 'Reset password' }}
-        </button>
         <button class="btn-copy btn-copy-danger" :disabled="removingChairId === row.account_id" @click="removeChair(row)">
           {{ removingChairId === row.account_id ? 'Removing...' : 'Remove' }}
         </button>
@@ -172,14 +164,6 @@
         <button class="btn-copy" :disabled="reissuingDelegateId === row.account_id" @click="reissueCommitteeDelegate(row)">
           {{ reissuingDelegateId === row.account_id ? 'Reissuing...' : 'Reissue' }}
         </button>
-        <button
-          class="btn-copy"
-          :disabled="resettingPasswordId === row.account_id"
-          title="Clear their password so they can register again with this hash"
-          @click="resetPassword(row, `${row.country} (${row.school_name})`)"
-        >
-          {{ resettingPasswordId === row.account_id ? 'Resetting...' : 'Reset password' }}
-        </button>
         <button class="btn-copy btn-copy-danger" :disabled="removingDelegateId === row.account_id" @click="removeCommitteeDelegate(row)">
           {{ removingDelegateId === row.account_id ? 'Removing...' : 'Remove' }}
         </button>
@@ -214,8 +198,6 @@ const newChair = ref({ name: '', email: '' })
 const addingChair = ref(false)
 const savingChairId = ref(null)
 const reissuingChairId = ref(null)
-// One action at a time; both lists key their rows by account id.
-const resettingPasswordId = ref(null)
 const removingChairId = ref(null)
 const reissuingDelegateId = ref(null)
 const removingDelegateId = ref(null)
@@ -390,7 +372,12 @@ const addChair = async () => {
 
 const reissueChair = async (row) => {
   if (chairDirty(row) && !(await saveChair(row))) return
-  if (!window.confirm(`Reissue ${row.name}'s hash?\n\nThe current hash will stop working immediately.`)) {
+  if (
+    !window.confirm(
+      `Reissue ${row.name}'s hash?\n\nThe current hash and password will stop working, ` +
+        `and they will be signed out. They must register again with the new hash.`
+    )
+  ) {
     return
   }
 
@@ -402,38 +389,14 @@ const reissueChair = async (row) => {
     row.hash = response.data.hash
     const index = committeeDetail.value.chairs.findIndex((c) => c.account_id === row.account_id)
     if (index !== -1) committeeDetail.value.chairs[index].hash = response.data.hash
-    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
+    toastStore.showToast(
+      'A new hash has been issued. The old hash and password no longer work, and they are signed out.',
+      'success'
+    )
   } catch (error) {
     // toasted by the interceptor
   } finally {
     reissuingChairId.value = null
-  }
-}
-
-// Reissuing a hash changes the login code but keeps the old password, which is no help to
-// someone who has forgotten it. This clears the password instead: the account returns to the
-// unclaimed state and the same hash registers again through "First-Time Register".
-const resetPassword = async (row, label) => {
-  if (
-    !window.confirm(
-      `Reset the password for ${label}?\n\nThey will be signed out, and must use ` +
-        `"First-Time Register" with their hash to choose a new one. The hash does not change.`
-    )
-  ) {
-    return
-  }
-
-  resettingPasswordId.value = row.account_id
-  try {
-    const response = await apiClient.post(`/admin/accounts/${row.account_id}/reset-password`)
-    toastStore.showToast(
-      `Password cleared for ${response.data.name}. They can register again with hash ${response.data.hash}.`,
-      'success'
-    )
-  } catch (error) {
-    // 409 (not registered yet) and everything else are toasted by the interceptor
-  } finally {
-    resettingPasswordId.value = null
   }
 }
 
@@ -466,7 +429,8 @@ const removeChair = async (row) => {
 const reissueCommitteeDelegate = async (row) => {
   if (
     !window.confirm(
-      `Reissue the hash for ${row.country} (${row.school_name})?\n\nThe current hash will stop working immediately.`
+      `Reissue the hash for ${row.country} (${row.school_name})?\n\nThe current hash and password ` +
+        `will stop working, and they will be signed out. They must register again with the new hash.`
     )
   ) {
     return
@@ -479,7 +443,10 @@ const reissueCommitteeDelegate = async (row) => {
       country: row.country
     })
     row.hash = response.data.hash
-    toastStore.showToast('A new hash has been issued; the old one no longer works.', 'success')
+    toastStore.showToast(
+      'A new hash has been issued. The old hash and password no longer work, and they are signed out.',
+      'success'
+    )
   } catch (error) {
     // toasted by the interceptor
   } finally {

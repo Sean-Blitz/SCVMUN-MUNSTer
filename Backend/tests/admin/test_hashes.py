@@ -5,8 +5,8 @@ rules that matter:
 
 * one account per *delegation*, so double-delegation partners share a hash - a pair that
   already has one is refused with 409 and "regenerate" is the intended path;
-* reissuing replaces ``Account.identifier`` **and** revokes live sessions, so the old code
-  cannot log in and an already-open tab stops working;
+* reissuing replaces ``Account.identifier``, clears ``password_hash`` and revokes live
+  sessions, so the old code and password cannot log in and an already-open tab stops working;
 * ``GET /admin/hashes`` is admin-only and deliberately unmasked - the same exposure the
   advisor route avoids, which is why the advisor route masks.
 
@@ -19,6 +19,7 @@ import pytest
 from sqlalchemy import select
 
 import core.audit
+import core.security
 from crud.database_schema import Account, AuthSession, Chairs, Delegates
 
 # The four routes, with a body where one is required, for the gate tests.
@@ -297,6 +298,40 @@ def test_regenerating_revokes_the_live_sessions(
     assert client.get("/api/delegate/my-assignment", headers=old_headers).status_code == 401
 
 
+def test_regenerating_clears_the_password_and_forces_re_registration(
+    client, db, factory, admin_headers, committee, school
+):
+    """The new code is the recovery credential; the old code and password are both dead."""
+    delegate = factory.new_delegate(committee, school, country="France")
+    account = db.get(Account, delegate.account_id)
+    old_hash = account.identifier
+    account.password_hash = core.security.hash_password("Str0ng!pass")
+    db.commit()
+
+    response = client.post(
+        "/api/admin/hashes/regenerate/delegate",
+        json={"committee": "DISEC", "country": "France"},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 200
+    new_hash = response.json()["hash"]
+
+    db.expire_all()
+    account = db.get(Account, account.id)
+    assert account.identifier == new_hash
+    assert account.password_hash is None
+    assert client.post(
+        "/api/auth/login",
+        json={"hash": old_hash, "password": "Str0ng!pass"},
+    ).status_code == 401
+    claim = client.post(
+        "/api/auth/register",
+        json={"hash": new_hash, "password": "New!Str0ng9"},
+    )
+    assert claim.status_code == 200
+
+
 def test_regenerating_an_unknown_delegation_is_404(client, factory, admin_headers, committee):
     response = client.post(
         "/api/admin/hashes/regenerate/delegate",
@@ -365,6 +400,23 @@ def test_regenerating_a_chair_hash_revokes_their_sessions(
     assert db.scalars(theirs).all() == []
 
 
+def test_regenerating_a_chair_hash_clears_their_password(
+    client, db, admin_headers, committee, factory
+):
+    chair_account = _chair(factory, committee)
+    chair_account.password_hash = core.security.hash_password("Str0ng!pass")
+    db.commit()
+
+    client.post(
+        "/api/admin/hashes/regenerate/chair",
+        json={"account_id": chair_account.id},
+        headers=admin_headers,
+    )
+
+    db.expire_all()
+    assert db.get(Account, chair_account.id).password_hash is None
+
+
 def test_a_chair_account_that_does_not_exist_is_404(client, factory, admin_headers):
     response = client.post(
         "/api/admin/hashes/regenerate/chair",
@@ -388,6 +440,15 @@ def test_an_account_without_a_chair_profile_is_404(client, factory, admin_header
 
     assert response.status_code == 404
     assert response.json() == {"message": "No chair has that account id."}
+
+
+def test_the_old_reset_password_route_is_gone(client, admin_headers, delegate_account):
+    response = client.post(
+        f"/api/admin/accounts/{delegate_account.id}/reset-password",
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 404
 
 
 # ---------------------------------------------------------------------------
