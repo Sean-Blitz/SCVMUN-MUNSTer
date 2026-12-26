@@ -39,6 +39,12 @@ class VerifyHashesRequest(BaseModel):
     password: Annotated[str | None, Field(max_length=PASSWORD_MAX)] = None
 
 
+class PasswordConfirmationRequest(BaseModel):
+    """The signed-in account's password, re-entered for a sensitive action."""
+
+    password: Annotated[str | None, Field(max_length=PASSWORD_MAX)] = None
+
+
 class GradeSubmissionRequest(BaseModel):
     delegateId: int
     scores: dict[str, float]

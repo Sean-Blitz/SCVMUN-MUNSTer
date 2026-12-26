@@ -159,7 +159,7 @@ class AccountMissing(DomainError):
 
 
 class PasswordRejected(DomainError):
-    """The re-authentication password for a credential reveal was wrong."""
+    """The re-authentication password for a sensitive action was wrong."""
 
 
 # --- shared admin reference data -------------------------------------------------------

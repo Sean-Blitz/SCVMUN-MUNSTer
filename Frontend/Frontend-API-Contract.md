@@ -685,11 +685,17 @@ Design points worth knowing when reading the dashboard:
 | --- | --- |
 | `GET /admin/logs/business.txt` | **blob** — plain text |
 | `GET /admin/logs/technology.txt` | **blob** — plain text |
-| `GET /admin/export/database.csv` | **blob** — CSV |
+| `POST /admin/export/database.csv` | **blob** — CSV (`{"password": "..."}` required) |
 
 Field notes:
-- Fetched with `responseType: 'blob'` and saved as `business-log.txt`, `technology-log.txt`,
-  and `database-export.csv` respectively.
+- The log downloads are fetched with `responseType: 'blob'` and saved as
+  `business-log.txt` and `technology-log.txt`.
+- The database export is fetched the same way, but first sends the admin's password in the
+  JSON body of a `POST`. It uses the same re-authentication pattern as
+  `POST /advisor/verify-hashes`: a wrong password returns `403` with
+  `{"message": "Incorrect password. Access denied."}` and streams no file. It is saved as
+  `database-export.csv`. The file contains access codes, password hashes and session-token
+  hashes; it is as sensitive as the database itself.
 - Both logs are plain text, one event per line, appended to. They are **never** an error body: a
   log that has not been written yet downloads as an empty file, because the view saves whatever
   bytes come back and a JSON error would end up inside the downloaded `.txt`.
@@ -1841,7 +1847,7 @@ treated as released, preserving the pre-toggle behaviour.
 | 20 | Admin | GET | `/admin/dashboard-stats` | stats object |
 | 21 | Admin | GET | `/admin/logs/business.txt` | blob text |
 | 22 | Admin | GET | `/admin/logs/technology.txt` | blob text |
-| 23 | Admin | GET | `/admin/export/database.csv` | blob CSV |
+| 23 | Admin | POST | `/admin/export/database.csv` | blob CSV |
 | 24 | Admin | POST | `/admin/hashes` | `{hashes[]}` |
 | 25 | Admin | POST | `/admin/hashes/regenerate/delegate` | `{name, hash}` |
 | 26 | Admin | GET | `/admin/hashes?schoolName=` | `{hashes[]}` |

@@ -36,6 +36,7 @@ from schemas.request_models import (
     BroadcastRequest, BroadcastUpdateRequest, ChairHashRequest, ChairRequest,
     ChairUpdateRequest, CommitteeRequest, CommitteeUpdateRequest, DelegateUpdateRequest,
     LoginLinkUpdateRequest,
+    PasswordConfirmationRequest,
     SchoolRequest, SchoolUpdateRequest, ChecklistProgressRequest, ChecklistUpdateRequest,
     BulkChecklistProgressRequest, DelegateHashRequest, NewHashRequest, RubricUpdateRequest,
     TimelineUpdateRequest,
@@ -150,6 +151,20 @@ def _log_response(kind: str, download_name: str) -> Response:
     return FileResponse(path, media_type="text/plain", filename=download_name)
 
 
+def _reauth_error(exc: domain_errors.DomainError) -> HTTPException:
+    """Translate a failed password re-entry without ending the admin's session."""
+    if isinstance(exc, domain_errors.AccountMissing):
+        return HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required.")
+    if isinstance(exc, domain_errors.PasswordRejected):
+        # 403, not 401: the axios interceptor logs out on any 401, so a wrong password
+        # must leave the admin signed in and show its message inside the password modal.
+        return HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Incorrect password. Access denied.",
+        )
+    return HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "Internal server error.")
+
+
 @router.get("/logs/business.txt")
 def download_business_log(user: Annotated[CurrentUser, Depends(get_current_user)]) -> Response:
     """Return the business log as a plain-text blob."""
@@ -162,8 +177,9 @@ def download_technology_log(user: Annotated[CurrentUser, Depends(get_current_use
     return _log_response("technical", "technology.log")
 
 
-@router.get("/export/database.csv")
+@router.post("/export/database.csv")
 def export_database_csv(
+    payload: PasswordConfirmationRequest,
     user: Annotated[CurrentUser, Depends(get_current_user)],
     db: Session = Depends(get_db),
 ) -> Response:
@@ -180,7 +196,18 @@ def export_database_csv(
         This is a full dump: `accounts.password_hash`, `accounts.identifier` (the access codes)
         and `sessions.token_hash` are included verbatim, because an export that quietly redacted
         them would be useless for a backup. The file is therefore as sensitive as the database,
-        and the download is recorded in the technical log."""
+        and the download is recorded in the technical log.
+
+        Because of that sensitivity the admin must re-enter their password, like the advisor's
+        `/advisor/verify-hashes`: a wrong password is 403 and no file is generated. The
+        export is a POST rather than a GET so a browser tab cannot fetch it by URL alone."""
+    try:
+        passwords_domain.confirm_password(
+            db, account_id=user.id, password=payload.password or ""
+        )
+    except domain_errors.DomainError as exc:
+        raise _reauth_error(exc) from exc
+
     export = interface_domain.database_csv(db)
 
     core.audit.technical(
@@ -195,7 +222,10 @@ def export_database_csv(
     return Response(
         content=export.payload,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="scvmun-export-{stamp}.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="scvmun-export-{stamp}.csv"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

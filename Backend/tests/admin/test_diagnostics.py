@@ -7,8 +7,9 @@ me". Each has a non-obvious contract:
   ``downtimeEvents`` is meaningful (it renders "No downtime");
 * the two log downloads are **always** ``text/plain`` - a JSON error body would be saved into
   the .txt file - and a log that was never written is an empty file, not a 404;
-* the CSV export is a full dump (access codes included) and records the download in the
-  technical log, because the file is as sensitive as the database.
+* the CSV export is a full dump (access codes included), requires the admin's password
+  again, and records the download in the technical log, because the file is as sensitive
+  as the database.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -17,13 +18,14 @@ import pytest
 
 import core.audit
 import core.monitor
+import core.security
 from crud.database_schema import WebEvent
 
 DIAGNOSTIC_ROUTES = [
     ("get", "/api/admin/dashboard-stats", {}),
     ("get", "/api/admin/logs/business.txt", {}),
     ("get", "/api/admin/logs/technology.txt", {}),
-    ("get", "/api/admin/export/database.csv", {}),
+    ("post", "/api/admin/export/database.csv", {"json": {"password": "irrelevant"}}),
 ]
 
 
@@ -182,17 +184,60 @@ def test_a_log_that_was_never_written_is_an_empty_file(
 
 
 # ---------------------------------------------------------------------------
-# GET /admin/export/database.csv
+# POST /admin/export/database.csv
 # ---------------------------------------------------------------------------
 
 
-def test_the_export_is_a_csv_with_one_block_per_table(client, admin, admin_headers):
+ADMIN_PASSWORD = "Admin!2026"
+
+
+@pytest.fixture()
+def export_password(admin, db):
+    """Give the admin a password so the export's re-authentication can succeed."""
+    admin.password_hash = core.security.hash_password(ADMIN_PASSWORD)
+    db.commit()
+    return ADMIN_PASSWORD
+
+
+def test_the_export_requires_the_admin_password(client, admin_headers):
+    """An unregistered admin has no password to confirm, so the export stays closed."""
+    response = client.post(
+        "/api/admin/export/database.csv", json={}, headers=admin_headers
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"message": "Incorrect password. Access denied."}
+
+
+def test_the_export_rejects_a_wrong_password(client, admin_headers, export_password):
+    """The file contains credential material, so a wrong password must not release it."""
+    before = core.audit.read("technical")
+
+    response = client.post(
+        "/api/admin/export/database.csv",
+        json={"password": "wrong-password"},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"message": "Incorrect password. Access denied."}
+    assert "db.exported" not in core.audit.read("technical")[len(before):]
+
+
+def test_the_export_is_a_csv_with_one_block_per_table(
+    client, admin, admin_headers, export_password
+):
     """``# <table>`` markers, a header row, then the rows, with a blank line between tables."""
-    response = client.get("/api/admin/export/database.csv", headers=admin_headers)
+    response = client.post(
+        "/api/admin/export/database.csv",
+        json={"password": export_password},
+        headers=admin_headers,
+    )
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     assert 'filename="scvmun-export-' in response.headers["content-disposition"]
+    assert response.headers["cache-control"] == "no-store"
 
     body = response.text
     # The UTF-8 BOM is what makes Excel open the file as UTF-8.
@@ -203,15 +248,26 @@ def test_the_export_is_a_csv_with_one_block_per_table(client, admin, admin_heade
     assert admin.identifier in body
 
 
-def test_the_export_is_audited(client, admin_headers):
+def test_the_export_is_audited(client, admin_headers, export_password):
     """The file is as sensitive as the database, so taking it is a recorded event."""
     before = core.audit.read("technical")
 
-    client.get("/api/admin/export/database.csv", headers=admin_headers)
+    client.post(
+        "/api/admin/export/database.csv",
+        json={"password": export_password},
+        headers=admin_headers,
+    )
 
     written = core.audit.read("technical")[len(before):]
     assert "db.exported" in written
     assert "tables=" in written
+
+
+def test_the_export_is_not_a_get(client, admin_headers):
+    """A browser tab or an image tag must not be able to pull the dump by URL alone."""
+    response = client.get("/api/admin/export/database.csv", headers=admin_headers)
+
+    assert response.status_code == 405
 
 
 # ---------------------------------------------------------------------------

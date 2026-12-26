@@ -11,7 +11,7 @@
       <AppIcon name="tools" :size="17" />
       <span>Download Technology Log (.txt)</span>
     </button>
-    <button class="btn-action btn-export" @click="downloadFile('/admin/export/database.csv', 'database-export.csv')">
+    <button class="btn-action btn-export" @click="openExportModal">
       <AppIcon name="chart" :size="17" />
       <span>Export Database (.csv)</span>
     </button>
@@ -209,6 +209,54 @@
     </div>
   </template>
 </div>
+
+<!-- DATABASE EXPORT RE-AUTH: the CSV contains access codes, password hashes and session
+     token hashes, so a live admin session alone must not be enough to take it. -->
+<div v-if="showExportPasswordModal" class="export-modal-overlay">
+  <div
+    class="export-modal-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="export-password-title"
+  >
+    <h3 id="export-password-title">Confirm your password</h3>
+    <p>Enter your password again to export the database.</p>
+    <p class="export-modal-warning">
+      This file contains access codes, password hashes and session-token hashes.
+      Treat it like a database backup.
+    </p>
+
+    <input
+      v-model="exportPassword"
+      type="password"
+      placeholder="Admin Password"
+      autocomplete="current-password"
+      aria-label="Admin password"
+      @keyup.enter="downloadDatabaseExport"
+    />
+
+    <p v-if="exportError" class="export-error">{{ exportError }}</p>
+
+    <div class="export-modal-buttons">
+      <button
+        type="button"
+        class="export-confirm"
+        :disabled="exporting"
+        @click="downloadDatabaseExport"
+      >
+        {{ exporting ? 'Exporting…' : 'Confirm' }}
+      </button>
+      <button
+        type="button"
+        class="export-cancel"
+        :disabled="exporting"
+        @click="closeExportModal"
+      >
+        Cancel
+      </button>
+    </div>
+  </div>
+</div>
 </template>
 
 <script setup>
@@ -233,6 +281,13 @@ const traffic = ref({
   loginsToday: 0,
   daily: []
 })
+
+// The database export is credential material, so it follows the advisor hash reveal's
+// re-authentication pattern: the current session alone is not enough.
+const showExportPasswordModal = ref(false)
+const exportPassword = ref('')
+const exportError = ref('')
+const exporting = ref(false)
 
 // How many incidents the timeline renders. The API returns the whole 7-day window newest
 // first (core.monitor.recent_outages reverses the log), so the first N are the last N.
@@ -339,24 +394,80 @@ const storagePercentage = computed(() => {
 })
 
 // ---------- Diagnostics helpers ----------
+const saveBlob = (data, fileName) => {
+  const blob = new Blob([data])
+  const url = window.URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  document.body.appendChild(anchor)
+  anchor.click()
+  document.body.removeChild(anchor)
+  window.URL.revokeObjectURL(url)
+}
+
 // Fetches secure files/logs as a blob and hands them to the browser as a download.
 const downloadFile = async (endpoint, fileName) => {
   try {
     const response = await apiClient.get(endpoint, {
       responseType: 'blob' // Essential for binary/text file downloads
     })
-
-    const blob = new Blob([response.data])
-    const url = window.URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = fileName
-    document.body.appendChild(anchor)
-    anchor.click()
-    document.body.removeChild(anchor)
-    window.URL.revokeObjectURL(url)
+    saveBlob(response.data, fileName)
   } catch (error) {
     toastStore.showToast(`Could not download ${fileName}.`, 'error')
+  }
+}
+
+const openExportModal = () => {
+  exportPassword.value = ''
+  exportError.value = ''
+  showExportPasswordModal.value = true
+}
+
+const closeExportModal = () => {
+  showExportPasswordModal.value = false
+  exportPassword.value = ''
+  exportError.value = ''
+}
+
+const exportErrorMessage = async (error) => {
+  const data = error.response?.data
+  if (data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await data.text())
+      if (parsed.message) return parsed.message
+    } catch {
+      // The response was not the expected JSON error; use the fallback below.
+    }
+  }
+  if (data?.message) return data.message
+  return error.response
+    ? 'The password you entered is incorrect.'
+    : 'The server could not be reached. Check your network connection and try again.'
+}
+
+const downloadDatabaseExport = async () => {
+  if (exporting.value) return
+  if (!exportPassword.value) {
+    exportError.value = 'Password is required.'
+    return
+  }
+
+  exporting.value = true
+  exportError.value = ''
+  try {
+    const response = await apiClient.post(
+      '/admin/export/database.csv',
+      { password: exportPassword.value },
+      { responseType: 'blob', suppressErrorToast: true }
+    )
+    saveBlob(response.data, 'database-export.csv')
+    closeExportModal()
+    toastStore.showToast('Database export downloaded.', 'success')
+  } catch (error) {
+    exportError.value = await exportErrorMessage(error)
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -380,3 +491,149 @@ const loadStats = async () => {
 onMounted(loadStats)
 
 </script>
+
+<style scoped>
+.export-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background-color: rgba(3, 4, 94, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.export-modal-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 28px;
+  border: 1px solid rgba(3, 4, 94, 0.09);
+  border-radius: 18px;
+  background-color: #ffffff;
+  box-shadow: 0 40px 80px -40px rgba(3, 4, 94, 0.6);
+  color: #00007e;
+  font-family: var(--font-theme);
+}
+
+.export-modal-card h3 {
+  margin: 0;
+  font-size: 1.06em;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: #00007e;
+}
+
+.export-modal-card p {
+  margin: 0;
+  font-size: 0.96em;
+  line-height: 1.55;
+  color: #4a5578;
+}
+
+.export-modal-warning {
+  padding: 10px 12px;
+  border-left: 2px solid #e8c604;
+  background-color: #fbfdff;
+}
+
+.export-modal-card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 2px;
+  border: none;
+  border-bottom: 1px solid rgba(3, 4, 94, 0.09);
+  border-radius: 0;
+  background: transparent;
+  color: #00007e;
+  font-family: inherit;
+  font-size: 1em;
+  letter-spacing: 0.01em;
+  transition: border-color 0.2s ease;
+}
+
+.export-modal-card input:focus {
+  outline: none;
+  border-bottom-color: #023e8a;
+}
+
+.export-modal-card input::placeholder {
+  color: rgba(3, 4, 94, 0.45);
+}
+
+.export-error {
+  color: #b42318 !important;
+  font-size: 0.9em !important;
+}
+
+.export-modal-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.export-confirm {
+  flex: 1;
+  padding: 11px;
+  border: 0;
+  border-radius: 10px;
+  background-color: #00007e;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.25s ease, transform 0.25s ease;
+}
+
+.export-confirm:hover:not(:disabled) {
+  background-color: #071f7a;
+  transform: translateY(-1px);
+}
+
+.export-confirm:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.export-cancel {
+  flex: 1;
+  padding: 11px;
+  border: 1px solid rgba(3, 4, 94, 0.09);
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #232d5c;
+  font-family: inherit;
+  font-size: 0.84em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease;
+}
+
+.export-cancel:hover:not(:disabled) {
+  border-color: rgba(3, 4, 94, 0.2);
+  color: #00007e;
+}
+
+.export-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .export-modal-card {
+    padding: 22px;
+  }
+}
+</style>

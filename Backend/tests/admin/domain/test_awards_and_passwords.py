@@ -16,7 +16,12 @@ from sqlalchemy import select
 import core.audit
 import core.security
 from core.domain.admin import awards, passwords
-from core.domain.errors import AccountNotFound, AccountNotRegistered
+from core.domain.errors import (
+    AccountMissing,
+    AccountNotFound,
+    AccountNotRegistered,
+    PasswordRejected,
+)
 from crud.database_schema import Account, AuthSession
 
 
@@ -165,3 +170,37 @@ def test_the_account_row_is_not_deleted(db, factory):
     passwords.reset_password(db, account_id=account.id, actor="admin:1")
 
     assert db.get(Account, account.id) is not None
+
+
+# ---------------------------------------------------------------------------
+# Password confirmation (re-authentication for the database export)
+# ---------------------------------------------------------------------------
+
+
+def test_confirm_password_accepts_the_accounts_password(db, factory):
+    account = factory.account(
+        role="admin", password_hash=core.security.hash_password("Str0ng!pass")
+    )
+
+    passwords.confirm_password(db, account_id=account.id, password="Str0ng!pass")
+
+
+def test_confirm_password_rejects_a_wrong_password(db, factory):
+    account = factory.account(
+        role="admin", password_hash=core.security.hash_password("Str0ng!pass")
+    )
+
+    with pytest.raises(PasswordRejected):
+        passwords.confirm_password(db, account_id=account.id, password="not-the-password")
+
+
+def test_confirm_password_refuses_an_unclaimed_account(db, factory):
+    account = factory.account(role="admin", identifier="NO-PASSWORD")
+
+    with pytest.raises(PasswordRejected):
+        passwords.confirm_password(db, account_id=account.id, password="anything")
+
+
+def test_confirm_password_reports_a_missing_account(db):
+    with pytest.raises(AccountMissing):
+        passwords.confirm_password(db, account_id=999_999, password="anything")
