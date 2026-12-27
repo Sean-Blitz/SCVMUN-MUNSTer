@@ -54,6 +54,12 @@ and what stop a failed test from leaving the checkout ahead of the running deplo
   The host does **not** need Python: the tests run in a container.
 - The checkout is treated as a deployment checkout. Do not edit files or commit on it;
   the script refuses to deploy while tracked files are modified.
+- If the repository is not at `/opt/scvmun`, edit `ExecStart` and `Documentation` in the
+  service unit to the real path. If it is owned by a non-root user, either run the service
+  as that user (a `[Service]` drop-in with `User=…`; the user must be able to run Docker
+  without `sudo`) or let root use it with
+  `git config --system --add safe.directory <path>` and make sure root can fetch from the
+  remote. The service user runs Git, so it must already be able to fetch without a prompt.
 - **Enable the backup timer too.** An automatic deployment does not take a backup first.
   Migrations are applied by the `migrate` service before the new API starts, exactly as in
   the manual procedure, but a nightly backup can be up to a day old. If a migration needs a

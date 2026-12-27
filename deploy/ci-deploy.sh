@@ -94,7 +94,12 @@ main() {
     fi
 
     cd -- "$REPO_DIR"
-    git rev-parse --verify HEAD >/dev/null 2>&1 || die "$REPO_DIR is not a git checkout"
+    # Keep Git's own diagnostic visible: "not a usable git checkout" most often means
+    # Git refused the directory because the service user does not own it (dubious
+    # ownership), not that the directory is not a repository.
+    if ! git rev-parse --verify HEAD >/dev/null; then
+        die "$REPO_DIR is not a usable git checkout (see the git error above)"
+    fi
 
     local branch
     branch=$(git branch --show-current)
