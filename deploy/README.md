@@ -256,6 +256,19 @@ git pull
 docker compose up -d --build
 ```
 
+### Automatic deployment
+
+[`deploy/ci-deploy.sh`](ci-deploy.sh) with
+[`scvmun-deploy.timer`](systemd/scvmun-deploy.timer) does this loop automatically: every
+two minutes it fetches `origin/main`, runs the test suite, and only if the tests pass does
+it run `docker compose up -d --build`. It is fast-forward only, never deploys a commit
+whose tests failed, and leaves the running stack alone on failure. Installation,
+configuration, state files and recovery are in [`DEPLOY.md`](DEPLOY.md).
+
+The timer does not take a backup before deploying; enable the backup timer described in
+[`BACKUP.md`](BACKUP.md), and stop the deploy timer for a release whose migration needs a
+fresh backup first.
+
 To see or apply the migrations before stopping the running API:
 
 ```bash

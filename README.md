@@ -108,6 +108,7 @@ login page.
 
 - **Full self-hosting guide:** [`deploy/README.md`](deploy/README.md)
 - **Certificate setup, renewal and troubleshooting:** [`deploy/TLS.md`](deploy/TLS.md)
+- **Automatic deployment with a systemd timer:** [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
 
 For frontend development without containers:
 

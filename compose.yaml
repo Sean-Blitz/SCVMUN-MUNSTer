@@ -5,6 +5,7 @@
 #   db       PostgreSQL 18.6, reachable only from api
 #   monitor  probes the published HTTP/HTTPS ports and records availability/downtime
 #   migrate  one-shot: applies pending Alembic migrations, then exits; api waits for it
+#   test     opt-in only (compose profile "test"): the pytest suite; never started by `up`
 #
 # Everything is configured from a .env file next to this one (gitignored). The keys:
 #
@@ -203,6 +204,35 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+
+  # --- tests (opt-in) ----------------------------------------------------------
+  # Not part of a deployment: the "test" profile keeps this service out of a plain
+  # `docker compose up`. The CI/CD timer runs it before every deploy:
+  #
+  #   docker compose --profile test run --rm --build test
+  #
+  # The image has the development dependencies but no application code; Backend/ is
+  # mounted read-only so the suite runs against the exact checkout that was just pulled.
+  # TEST_DATABASE_URL points at <POSTGRES_DB>_test on the same PostgreSQL server. The
+  # suite creates that database and its own guard refuses any name without "test".
+  test:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile.test
+    image: scvmun-api-test:${SCVMUN_TAG:-local}
+    profiles: ["test"]
+    working_dir: /app
+    volumes:
+      - ./Backend:/app:ro
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-scvmun}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-scvmun}_test
+      # The checkout is mounted read-only; keep pytest's cache and bytecode out of it.
+      PYTHONDONTWRITEBYTECODE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+    restart: "no"
 
 volumes:
   db-data:

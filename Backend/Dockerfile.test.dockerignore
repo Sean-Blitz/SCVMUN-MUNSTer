@@ -1,0 +1,6 @@
+# Per-Dockerfile ignore file (used instead of Backend/.dockerignore when BuildKit builds
+# Dockerfile.test). The test image needs only the requirement manifests: application
+# code and tests are bind-mounted at run time, and pytest is installed in the image.
+*
+!requirements.txt
+!requirements-dev.txt

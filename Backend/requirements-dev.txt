@@ -3,6 +3,9 @@
 # ships to production.
 #
 # Install with:  pip install -r requirements-dev.txt
+#
+# The deployment timer's test service uses these too: Backend/Dockerfile.test installs
+# this file into the separate scvmun-api-test image.
 -r requirements.txt
 
 pytest==9.2.0

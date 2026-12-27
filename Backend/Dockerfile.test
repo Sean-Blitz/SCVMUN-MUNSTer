@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+#
+# Test-runner image for the CI/CD timer and local use. It is never deployed:
+#
+#   docker compose --profile test run --rm --build test
+#
+# It contains Python and the development dependencies (pytest, the HTTP test client)
+# but no application code. compose.yaml mounts Backend/ read-only at /app, so the suite
+# runs against the exact checkout that was just pulled.
+#
+# Keep the Python version in step with Backend/Dockerfile. The build context for this
+# file is deliberately whitelisted by Dockerfile.test.dockerignore (the per-Dockerfile
+# ignore file), so the production image's .dockerignore still excludes tests and
+# development tooling.
+
+FROM python:3.14-slim
+
+# Same reasoning as the builder stage in Backend/Dockerfile: when pip has no cp314 wheel
+# for one of the C extensions it compiles from source.
+RUN apt-get update \
+ && apt-get install --no-install-recommends -y \
+      build-essential \
+      libpq-dev \
+      libffi-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    TZ=UTC
+
+WORKDIR /app
+
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt

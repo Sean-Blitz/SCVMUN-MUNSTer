@@ -1,0 +1,14 @@
+[Unit]
+Description=SCVMUN CI/CD: poll origin/main every 2 minutes
+
+[Timer]
+# Every even minute. A run that is still going when the next tick arrives is not queued;
+# the lock in the script covers the gap, and the timer fires again two minutes later.
+OnCalendar=*-*-* *:0/2:00
+AccuracySec=5s
+Unit=scvmun-deploy.service
+# If the host was off, run once when it comes back rather than waiting for the next tick.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

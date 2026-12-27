@@ -1,0 +1,22 @@
+[Unit]
+Description=SCVMUN CI/CD: fetch origin/main, test it, deploy it if the tests pass
+Documentation=file:/opt/scvmun/deploy/DEPLOY.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Optional overrides: DEPLOY_BRANCH, DEPLOY_REMOTE, DEPLOY_STATE_DIR, DEPLOY_REPO_DIR.
+# The file is allowed not to exist. Keep it mode 600: it is read by root.
+EnvironmentFile=-/etc/scvmun/deploy.env
+# Creates /var/lib/scvmun-deploy (mode 0700) and passes it as $STATE_DIRECTORY.
+StateDirectory=scvmun-deploy
+StateDirectoryMode=0700
+# Change /opt/scvmun here and in the Documentation= line if the repository lives
+# elsewhere. The script derives the repository root from its own location.
+ExecStart=/bin/bash /opt/scvmun/deploy/ci-deploy.sh
+SyslogIdentifier=scvmun-deploy
+# A test run, image build and migration can take much longer than the timer interval.
+TimeoutStartSec=1h
+Nice=10
