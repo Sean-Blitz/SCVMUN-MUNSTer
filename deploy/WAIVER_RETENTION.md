@@ -16,6 +16,15 @@ not deleted. The signatures contain the answers, typed names, amendment history 
 wrapped per-signature data key, so removing each row removes its ciphertext and key as
 well.
 
+If you install with `setup.py`, its **WAIVER RETENTION** prompt recommends arming this
+job. Answer yes and setup installs the cron entry for you (using sudo if setup is not
+running as root). Answer no and you must follow the manual installation below later.
+Setup runs before you can sign in and replace the seeded **placeholder** date, so if you
+accept its recommendation, set the real Conference Start in the Timeline tab immediately
+after setup. The cleanup will otherwise eventually use that placeholder. If you prefer to
+verify the saved date first, decline during setup and install the entry afterward using
+the manual procedure.
+
 This is intentionally not a FastAPI background task: every API container would run its
 own copy. The host cron starts one short-lived container per run, regardless of how many
 API replicas are serving traffic. A PostgreSQL transaction advisory lock also makes a
@@ -38,6 +47,10 @@ become due immediately; once rows are deleted, changing the date cannot restore 
 
 ## 2. Install the cron entry
 
+If `setup.py` was run and waiver retention was armed, setup already installed this entry;
+there is nothing to copy. The manual procedure below is for a deployment where the flag
+was set by hand, setup could not obtain root, or the entry needs to be repaired.
+
 The repository ships the cron definition in
 [`deploy/cron.d/scvmun-waiver-retention`](cron.d/scvmun-waiver-retention). Its paths
 assume the repository is at `/opt/scvmun`; edit them if it is elsewhere.
@@ -54,6 +67,9 @@ start it. Root is needed to read the mode-600 `.env` and use the Docker socket.
 
 Install it on one host. If it is installed on several hosts, the PostgreSQL advisory lock
 still permits only one run to apply at a time, but having multiple hosts is unnecessary.
+The host also needs the cron package/daemon installed and running; on Ubuntu, check it
+with `systemctl is-active cron` and enable it with `sudo systemctl enable --now cron` if
+necessary.
 
 The host schedule only chooses when the check happens. Eligibility is always evaluated in
 UTC, so the timezone of the Ubuntu host does not change which rows are eligible.

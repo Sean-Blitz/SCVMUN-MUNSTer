@@ -1,0 +1,15 @@
+# SCVMUN waiver retention. Install as /etc/cron.d/scvmun-waiver-retention (mode 0644).
+#
+# Runs the API image as a one-shot process, not inside a long-running API container.
+# It is a no-op unless WAIVER_RETENTION_ENABLED=true in the deployment's .env, and even
+# then it only deletes after the pinned Conference Start is 14 full days in the past.
+# See deploy/WAIVER_RETENTION.md for installation, verification and rollback.
+#
+# setup.py installs an equivalent copy, with this checkout's real path, when waiver
+# retention is armed during setup. Use this file manually only if setup did not install it.
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# 04:15 host time, daily.
+15 4 * * * root cd /opt/scvmun && /usr/bin/flock -n /run/lock/scvmun-waiver-retention.lock /usr/bin/docker compose run --rm --no-deps api python -m crud.waiver_retention --apply >> /var/log/scvmun-waiver-retention.log 2>&1

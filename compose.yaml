@@ -120,8 +120,8 @@ services:
       # Signs and reads every waiver answer with a per-signature data key wrapped by this
       # master key. It must stay stable: changing it makes existing signatures unreadable.
       WAIVER_MASTER_KEY: ${WAIVER_MASTER_KEY:?set WAIVER_MASTER_KEY in .env}
-      # Arms the one-shot retention job. It does not start a timer; install the host cron
-      # entry described in deploy/WAIVER_RETENTION.md. Missing = false.
+      # Arms the one-shot retention job. setup.py installs the host cron entry when this
+      # is armed; a manually set flag needs the cron installed by hand. Missing = false.
       WAIVER_RETENTION_ENABLED: ${WAIVER_RETENTION_ENABLED:-false}
       # Empty secret = the human check is off (development). A secret with no hostname
       # list is a misconfiguration that rejects every login by design, so set both or

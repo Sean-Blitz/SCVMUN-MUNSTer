@@ -16,12 +16,14 @@ What it does, in order, explaining each step as it goes:
      verifies the chain) or a self-signed one for testing.
   4. Builds and starts the four containers plus the one-shot migration job, waiting until
      each long-running container reports healthy. The migrations run before the API starts.
-  5. Creates the first admin (and the seed rows) and prints the admin access code.
+  5. Installs the waiver-retention cron entry, if you chose to arm it.
+  6. Creates the first admin (and the seed rows) and prints the admin access code.
 
 It is safe to run twice. Existing values become the defaults, `.env` is backed up before
 being rewritten, and bootstrap never resets an account that already exists.
 
 Requirements: Linux, Python 3.9 or newer, Docker with the compose plugin, openssl.
+Installing the optional waiver-retention cron entry also needs root or sudo.
 Windows and macOS are not supported targets - the script configures a Linux host.
 
 Flags:
@@ -40,10 +42,12 @@ import hashlib
 import os
 import re
 import secrets
+import shlex
 import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,6 +60,7 @@ ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT / ".env"
 ENV_EXAMPLE = ROOT / ".env.example"
 COMPOSE_FILE = ROOT / "compose.yaml"
+WAIVER_CRON_FILE = Path("/etc/cron.d/scvmun-waiver-retention")
 
 # The order the keys are written in, matching .env.example.
 KEY_ORDER = (
@@ -63,6 +68,7 @@ KEY_ORDER = (
     "POSTGRES_USER",
     "POSTGRES_DB",
     "WAIVER_MASTER_KEY",
+    "WAIVER_RETENTION_ENABLED",
     "VITE_TURNSTILE_SITE_KEY",
     "TURNSTILE_SECRET",
     "TURNSTILE_HOSTNAMES",
@@ -108,6 +114,7 @@ def waiver_master_key_problem(value: str) -> str | None:
     if len(raw) != 32:
         return "it does not decode to exactly 32 bytes"
     return None
+
 
 # Health checks wait this long per service before giving up.
 HEALTH_TIMEOUT_SECONDS = 300
@@ -265,6 +272,14 @@ def render_env(values: "dict[str, str]") -> str:
         "# every existing signature becomes unreadable. Keep a copy somewhere safe.",
         f"WAIVER_MASTER_KEY={values.get('WAIVER_MASTER_KEY', '')}",
         "",
+        "# --- waiver retention ---------------------------------------------------",
+        "# true arms the scheduled waiver-retention job: after 14 full days from the",
+        "# 'Conference Start' saved in the admin Timeline, signed waivers are deleted and",
+        "# forms archived. setup.py installs the daily cron entry when it arms this flag;",
+        "# if you set the flag by hand, install the entry yourself (see the runbook).",
+        "# Leave false until the real date is set and you intend the cleanup to run.",
+        f"WAIVER_RETENTION_ENABLED={values.get('WAIVER_RETENTION_ENABLED', 'false')}",
+        "",
         "# --- human check (Cloudflare Turnstile) -------------------------------",
         "# Set both or neither. An empty secret disables the check; a secret with an empty",
         "# hostname list rejects EVERY login on purpose. The site key is public and is",
@@ -395,6 +410,109 @@ def run_capture_streaming(cmd) -> "tuple[int, str]":
 
 def docker_compose(*args, capture: bool = True) -> subprocess.CompletedProcess:
     return run(["docker", "compose", *args], capture=capture)
+
+
+def waiver_retention_cron_text() -> str:
+    """The cron file for this checkout, derived from the repository's documented copy.
+
+    The checked-in file is written for the conventional /opt/scvmun install. This
+    replaces its checkout-specific paths with the real ones so setup.py does not rely on
+    the operator having installed the repository in that exact directory. The daily
+    schedule and command stay in one place: deploy/cron.d/scvmun-waiver-retention.
+    """
+    source = ROOT / "deploy" / "cron.d" / "scvmun-waiver-retention"
+    text = source.read_text(encoding="utf-8")
+    text = text.replace("cd /opt/scvmun", f"cd {shlex.quote(str(ROOT))}")
+    docker = shlex.quote(which("docker") or "/usr/bin/docker")
+    text = text.replace("/usr/bin/docker", docker)
+    flock = shlex.quote(which("flock") or "/usr/bin/flock")
+    text = text.replace("/usr/bin/flock", flock)
+    return text
+
+
+def install_waiver_retention_cron() -> "tuple[bool, str]":
+    """Install the no-argument cron file as root, optionally prompting for sudo.
+
+    Returns (success, detail). It only writes one file under /etc/cron.d; it never changes
+    the cron daemon or starts a job immediately. A non-interactive run (--yes or no TTY)
+    uses ``sudo -n`` so scripted installs cannot hang on a password prompt.
+    """
+    if not WAIVER_CRON_FILE.parent.is_dir():
+        return (
+            False,
+            f"{WAIVER_CRON_FILE.parent} does not exist; is the cron package installed?",
+        )
+
+    handle = None
+    source_path: "str | None" = None
+    try:
+        source_text = waiver_retention_cron_text()
+        handle = tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            prefix="scvmun-waiver-retention-",
+            suffix=".cron",
+            delete=False,
+        )
+        source_path = handle.name
+        handle.write(source_text)
+        handle.close()
+
+        install = [
+            "install",
+            "-m",
+            "0644",
+            source_path,
+            str(WAIVER_CRON_FILE),
+        ]
+        if os.geteuid() == 0:
+            result = subprocess.run(
+                install,
+                cwd=str(ROOT),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if result.returncode == 0:
+                return True, ""
+            return False, (result.stderr or result.stdout or "install failed").strip()
+
+        sudo = which("sudo")
+        if sudo is None:
+            return False, "sudo is not installed; run setup.py as root to install it"
+
+        if interactive():
+            info("Installing the waiver-retention cron entry needs root; sudo may ask for your password.")
+            result = subprocess.run([sudo, *install], cwd=str(ROOT), check=False)
+            if result.returncode == 0:
+                return True, ""
+            return False, "sudo could not install the cron entry"
+
+        result = subprocess.run(
+            [sudo, "-n", *install],
+            cwd=str(ROOT),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return True, ""
+        return False, (
+            result.stderr or result.stdout or "sudo -n could not install the cron entry"
+        ).strip()
+    except OSError as exc:
+        return False, str(exc)
+    finally:
+        if handle is not None:
+            try:
+                handle.close()
+            except OSError:
+                pass
+        if source_path:
+            try:
+                os.unlink(source_path)
+            except OSError:
+                pass
 
 
 def port_in_use(port: int) -> bool:
@@ -749,6 +867,53 @@ def step_env(existing: "dict[str, str]") -> "dict[str, str]":
     else:
         values["WAIVER_MASTER_KEY"] = new_waiver_master_key()
         info("Generated a new waiver master key.")
+
+    # --- waiver retention ---
+    say()
+    info(
+        "WAIVER RETENTION\n"
+        "After the conference, signed waivers should be deleted and the forms archived\n"
+        "14 full days after the Conference Start saved in the admin Timeline.\n"
+        "\n"
+        "Recommended: arm this now. Setup will install the daily host cron entry for you.\n"
+        "If you leave it off, you must set WAIVER_RETENTION_ENABLED=true and install the\n"
+        "cron entry yourself later (see deploy/WAIVER_RETENTION.md).\n"
+        "\n"
+        "The cleanup trusts the date saved in Admin -> Timeline. The database starts with a\n"
+        "placeholder; save the real Conference Start immediately after this setup, or the\n"
+        "cleanup could eventually run against the wrong date."
+    )
+    current_retention = existing.get("WAIVER_RETENTION_ENABLED")
+    if current_retention is None:
+        # A new installation is offered the recommended path.
+        default_armed = True
+    else:
+        normalized_retention = current_retention.strip().lower()
+        if normalized_retention in ("true", "false"):
+            default_armed = normalized_retention == "true"
+        else:
+            warn(
+                f"WAIVER_RETENTION_ENABLED was {current_retention!r}; treating it as false "
+                "until it is explicitly 'true' or 'false'."
+            )
+            default_armed = False
+
+    armed = confirm(
+        "Arm waiver retention now and install its daily cron job?",
+        default=default_armed,
+    )
+    values["WAIVER_RETENTION_ENABLED"] = "true" if armed else "false"
+    if armed:
+        info(
+            "Waiver retention is armed; setup will install its cron entry after the "
+            "containers start."
+        )
+    else:
+        warn(
+            "Waiver retention is disabled. Recommended: arm it later by setting "
+            "WAIVER_RETENTION_ENABLED=true and installing the cron entry; otherwise old "
+            "signed waivers will not be removed."
+        )
 
     # --- human check ---
     say()
@@ -1255,12 +1420,60 @@ def step_containers(values: "dict[str, str]") -> None:
 
 
 # --------------------------------------------------------------------------------------
-# Step 4: first-run data
+# Step 4: the optional host schedule
+# --------------------------------------------------------------------------------------
+
+
+def step_waiver_retention(values: "dict[str, str]") -> str:
+    """Install the host cron entry when armed; never touch a cron daemon or run the job.
+
+    Returns installed, disabled, failed or dry-run for the final summary and exit code.
+    Run before bootstrap so a privileged-install prompt cannot strand a one-time admin
+    access code that the wizard has not printed yet.
+    """
+    headline(4, "Scheduling waiver retention")
+    armed = (values.get("WAIVER_RETENTION_ENABLED") or "").strip().lower() == "true"
+
+    if not armed:
+        info("Waiver retention is not armed; setup is not installing a cron entry.")
+        warn(
+            "Recommended: arm it now so the daily cleanup is scheduled for you. "
+            "If you leave it off, set WAIVER_RETENTION_ENABLED=true and install "
+            "deploy/cron.d/scvmun-waiver-retention yourself later."
+        )
+        return "disabled"
+
+    if OPTIONS.dry_run:
+        info(f"[dry-run] would install {WAIVER_CRON_FILE} for this checkout")
+        return "dry-run"
+
+    info(
+        "Waiver retention is armed. Installing the daily host cron entry that runs "
+        "the one-shot retention command."
+    )
+    installed, detail = install_waiver_retention_cron()
+    if not installed:
+        warn("The waiver-retention cron entry could not be installed.")
+        if detail:
+            info(f"Reason: {detail}")
+        info(
+            "Re-run setup.py as root, or make sudo available, to retry. The flag remains "
+            "armed; until the entry exists, no scheduled cleanup will run."
+        )
+        return "failed"
+
+    info(f"Installed {WAIVER_CRON_FILE}.")
+    info("It runs daily at 04:15 host time. The job uses the Conference Start from the admin Timeline.")
+    return "installed"
+
+
+# --------------------------------------------------------------------------------------
+# Step 5: first-run data
 # --------------------------------------------------------------------------------------
 
 
 def step_bootstrap(values: "dict[str, str]") -> "str | None":
-    headline(4, "Creating the first admin")
+    headline(5, "Creating the first admin")
 
     info(
         "The migrate job has already applied the schema. This step inserts the pinned\n"
@@ -1313,8 +1526,12 @@ def admin_recovery_hint(values: "dict[str, str]") -> str:
 # --------------------------------------------------------------------------------------
 
 
-def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
-    headline(5, "Done")
+def step_summary(
+    values: "dict[str, str]",
+    admin_code: "str | None",
+    retention_status: str,
+) -> None:
+    headline(6, "Setup finished with a warning" if retention_status == "failed" else "Done")
 
     host = ""
     if not OPTIONS.dry_run:
@@ -1355,6 +1572,29 @@ def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
         info(admin_recovery_hint(values))
 
     say()
+    if retention_status == "installed":
+        info(
+            f"Waiver retention is armed; the daily cron entry is installed at "
+            f"{WAIVER_CRON_FILE}."
+        )
+    elif retention_status == "disabled":
+        warn("Waiver retention is NOT armed; setup did not install its cron entry.")
+        info(
+            "Recommended: arm it. To enable later, set WAIVER_RETENTION_ENABLED=true and "
+            "install the cron entry, or re-run setup.py with the flag armed and accept "
+            "the cron install."
+        )
+        info("The manual procedure is in deploy/WAIVER_RETENTION.md.")
+    elif retention_status == "failed":
+        warn("Waiver retention is armed, but its cron entry was NOT installed.")
+        info(
+            "Re-run setup.py as root, or with sudo available, to install it. Until then "
+            "nothing scheduled will apply the waiver cleanup."
+        )
+    else:
+        info(f"[dry-run] waiver retention would install {WAIVER_CRON_FILE}.")
+
+    say()
     info("Everyday commands, from this directory:")
     bullet("docker compose ps                    what is running and how healthy it is")
     bullet("docker compose logs -f web           follow nginx (the place to look first)")
@@ -1384,7 +1624,7 @@ def step_summary(values: "dict[str, str]", admin_code: "str | None") -> None:
     info("Further reading: deploy/README.md (operations) and deploy/TLS.md (certificates).")
     say()
     info("Next: sign in as admin, open the Timeline tab and set the real conference start")
-    info("date - the header countdown reads it.")
+    info("date - the header countdown and the waiver-retention cutoff both read it.")
     say()
 
 
@@ -1414,7 +1654,8 @@ def main(argv=None) -> None:
     info(
         "This will configure, build and start the conference platform on this machine.\n"
         "It asks a few questions, explains each one, and checks the result as it goes.\n"
-        "Nothing is installed system-wide, and re-running it is safe."
+        "The only file installed outside this checkout is an optional waiver-retention\n"
+        "cron entry, and only if you arm it. Re-running setup.py is safe."
     )
 
     try:
@@ -1423,8 +1664,11 @@ def main(argv=None) -> None:
         values = step_env(existing)
         step_tls(values)
         step_containers(values)
+        retention_status = step_waiver_retention(values)
         admin_code = step_bootstrap(values)
-        step_summary(values, admin_code)
+        step_summary(values, admin_code, retention_status)
+        if retention_status == "failed":
+            sys.exit(1)
     except KeyboardInterrupt:
         say()
         info("Stopped. Nothing further was changed; re-run setup.py when ready.")

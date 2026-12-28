@@ -300,8 +300,9 @@ fresh backup first.
 Signed waivers are deleted 14 full days after the pinned conference start, and active
 forms are archived at the same time. This is a host-level cron job rather than an API
 background task, so it is unaffected by running several API containers. It is disarmed by
-default; [`WAIVER_RETENTION.md`](WAIVER_RETENTION.md) covers the arming flag, cron
-installation, verification and failure behaviour.
+default. Answer the setup wizard's waiver-retention prompt to arm it and have setup
+install the cron entry, or follow [`WAIVER_RETENTION.md`](WAIVER_RETENTION.md) manually.
+That runbook also covers the arming flag, verification and failure behaviour.
 
 To see or apply the migrations before stopping the running API:
 
