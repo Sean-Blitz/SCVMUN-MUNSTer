@@ -295,6 +295,14 @@ The timer does not take a backup before deploying; enable the backup timer descr
 [`BACKUP.md`](BACKUP.md), and stop the deploy timer for a release whose migration needs a
 fresh backup first.
 
+### Waiver retention
+
+Signed waivers are deleted 14 full days after the pinned conference start, and active
+forms are archived at the same time. This is a host-level cron job rather than an API
+background task, so it is unaffected by running several API containers. It is disarmed by
+default; [`WAIVER_RETENTION.md`](WAIVER_RETENTION.md) covers the arming flag, cron
+installation, verification and failure behaviour.
+
 To see or apply the migrations before stopping the running API:
 
 ```bash
