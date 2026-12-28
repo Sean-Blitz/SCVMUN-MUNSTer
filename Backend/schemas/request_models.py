@@ -257,6 +257,13 @@ class LoginLinkUpdateRequest(BaseModel):
     url: Annotated[str | None, Field(max_length=300)] = None
 
 
+class LoginLinkCreateRequest(BaseModel):
+    """A new button at the top of the login screen."""
+
+    label: Annotated[str, Field(max_length=80)]
+    url: Annotated[str, Field(max_length=300)]
+
+
 # --- Admin: conference checklist ---
 
 

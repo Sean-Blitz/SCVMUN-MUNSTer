@@ -36,6 +36,35 @@
     </button>
     <span v-if="loginLinksDirty" class="capacity-warning">Unsaved changes</span>
   </div>
+
+  <div class="login-link-row login-link-create">
+    <input
+      v-model="newLabel"
+      class="text-input"
+      type="text"
+      maxlength="80"
+      placeholder="Button label"
+      aria-label="New button label"
+    />
+    <input
+      v-model="newUrl"
+      class="text-input"
+      type="text"
+      maxlength="300"
+      placeholder="https://... or /program"
+      aria-label="New button destination"
+      @keyup.enter="addLink"
+    />
+  </div>
+  <div class="row-actions">
+    <button
+      class="btn-refresh"
+      :disabled="saving || !newLabel.trim() || !newUrl.trim()"
+      @click="addLink"
+    >
+      {{ saving ? 'Saving...' : 'Add link' }}
+    </button>
+  </div>
 </div>
 </template>
 
@@ -49,6 +78,8 @@ import { useDisplaysOverview } from '../../composables/useDisplaysOverview'
 const { loginLinks, loginLinksDirty, loading, loadDisplays } = useDisplaysOverview()
 const toastStore = useToastStore()
 const saving = ref(false)
+const newLabel = ref('')
+const newUrl = ref('')
 
 // Reload is the deliberate way to discard an unsaved destination.
 const reload = () => loadDisplays({ forceLoginLinks: true })
@@ -61,6 +92,25 @@ const saveLinks = async () => {
     }
     await loadDisplays({ forceLoginLinks: true })
     toastStore.showToast('Login-screen links have been saved.', 'success')
+  } catch {
+    // The global toast interceptor reports the error; keep the draft for a retry.
+  } finally {
+    saving.value = false
+  }
+}
+
+const addLink = async () => {
+  if (!newLabel.value.trim() || !newUrl.value.trim()) return
+  saving.value = true
+  try {
+    await apiClient.post('/admin/login-links', {
+      label: newLabel.value.trim(),
+      url: newUrl.value.trim()
+    })
+    newLabel.value = ''
+    newUrl.value = ''
+    await loadDisplays({ forceLoginLinks: true })
+    toastStore.showToast('Login-screen link has been added.', 'success')
   } catch {
     // The global toast interceptor reports the error; keep the draft for a retry.
   } finally {

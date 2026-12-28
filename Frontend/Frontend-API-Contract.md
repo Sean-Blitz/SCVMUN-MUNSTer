@@ -1482,7 +1482,9 @@ the top of the login screen, in `position` order.
 - The Admin -> Displays overview includes the same list as `loginLinks`. Editing a
   destination is `PATCH /api/admin/login-links/{id}` with `{ "url": "https://..." }` (or a
   same-site path); `{ "label": "..." }` is also accepted. Invalid schemes and `//host`
-  protocol-relative URLs are refused with `400`; unknown ids return `404`.
+  protocol-relative URLs are refused with `400`; unknown ids return `404`. Adding a button
+  is `POST /api/admin/login-links` with `{ "label": "Program", "url": "/program" }`; it
+  returns `201` with the new entry appended after the existing buttons.
 
 ---
 

@@ -36,6 +36,7 @@ from schemas.request_models import (
     BroadcastRequest, BroadcastUpdateRequest, ChairHashRequest, ChairRequest,
     ChairUpdateRequest, CommitteeRequest, CommitteeUpdateRequest, DelegateUpdateRequest,
     LoginLinkUpdateRequest,
+    LoginLinkCreateRequest,
     PasswordConfirmationRequest,
     SchoolRequest, SchoolUpdateRequest, ChecklistProgressRequest, ChecklistUpdateRequest,
     BulkChecklistProgressRequest, DelegateHashRequest, NewHashRequest, RubricUpdateRequest,
@@ -130,6 +131,28 @@ def update_login_link(
             db,
             link_id,
             changes=payload.model_dump(exclude_unset=True),
+            actor=core.audit.actor(user),
+        )
+    except domain_errors.DomainError as exc:
+        raise _login_link_error(exc) from exc
+
+
+@router.post(
+    "/login-links",
+    response_model=LoginLinkEntry,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_login_link(
+    payload: LoginLinkCreateRequest,
+    user: Annotated[CurrentUser, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> LoginLinkEntry:
+    """Add a new button at the top of the login screen."""
+    try:
+        return login_links_domain.create_login_link(
+            db,
+            label=payload.label,
+            url=payload.url,
             actor=core.audit.actor(user),
         )
     except domain_errors.DomainError as exc:
