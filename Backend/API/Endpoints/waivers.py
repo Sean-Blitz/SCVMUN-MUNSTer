@@ -55,6 +55,16 @@ def _waiver_error(exc: domain_errors.DomainError) -> HTTPException:
         return HTTPException(status.HTTP_404_NOT_FOUND, "That waiver is not available.")
     if isinstance(exc, domain_errors.WaiverSignatureNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, "You have not signed that form.")
+    if isinstance(exc, domain_errors.WaiverEncryptionUnavailable):
+        return HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Waiver encryption is not configured.",
+        )
+    if isinstance(exc, domain_errors.WaiverSignatureUnreadable):
+        return HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "That waiver signature could not be read.",
+        )
     if isinstance(exc, domain_errors.WaiverQuestionInvalid):
         return HTTPException(status.HTTP_400_BAD_REQUEST, exc.message)
     if isinstance(exc, domain_errors.WaiverAnswerInvalid):

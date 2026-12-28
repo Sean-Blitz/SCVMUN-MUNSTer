@@ -63,7 +63,7 @@ For local builds, not deployment.
    docker compose -f compose.dev.yaml up -d
    ```
    This runs PostgreSQL 18.6 on `127.0.0.1:55432` with a database called `scvmun_dev`. It uses its own container and volume, so it never touches a deployment's data. Delete it with `docker compose -f compose.dev.yaml down -v` when done.
-7. Point the API at it: copy `crud/.env.example` to `crud/.env`. Its `DATABASE_URL` already matches the database above; change it only if you are using your own PostgreSQL.
+7. Point the API at it: copy `crud/.env.example` to `crud/.env`. Its `DATABASE_URL` already matches the database above; change it only if you are using your own PostgreSQL. Set `WAIVER_MASTER_KEY` there as well (the file has the one-line generation command); waiver signatures cannot be signed or read without it.
 8. Point Frontend to the local running backend: copy `Frontend/.env.example` to `Frontend/.env` and set `VITE_API_BASE_URL=http://localhost:8000/api`.
 9. Run the uvicorn app, loading `crud/.env` explicitly:
    ```bash

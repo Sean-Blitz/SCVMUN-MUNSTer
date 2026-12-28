@@ -2,8 +2,8 @@ import os
 from dotenv import load_dotenv; load_dotenv()  # Load environment variables from .env file
 from typing import Optional, List, Dict, Any
 from sqlalchemy import (
-    BigInteger, String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index, UniqueConstraint,
-    Date, create_engine, false, func, true,
+    BigInteger, String, Integer, Boolean, Float, ForeignKey, CheckConstraint, Index,
+    LargeBinary, UniqueConstraint, Date, create_engine, false, func, true,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import JSONB
@@ -405,6 +405,12 @@ class WaiverSignature(Base):
     Unique per (form, account): a resubmission updates the row rather than adding a second
     one, and the previous submission is appended to `amendments` so the original is never
     lost. `signed_at` stays the first signature; `amended_at` is the latest resubmission.
+
+    The answers, typed names and amendment history are not plaintext columns. They are one
+    encrypted JSON document in `encrypted_payload`, encrypted with a random 256-bit key
+    stored (itself encrypted under WAIVER_MASTER_KEY) in `wrapped_data_key`. Reading the
+    participant data means going through `core.waiver_crypto`; deleting this row also
+    destroys that signature's key.
     """
 
     __tablename__ = "waiver_signatures"
@@ -420,16 +426,15 @@ class WaiverSignature(Base):
     account_id: Mapped[int] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
     )
-    # { "<questionId>": "answer text" }
-    answers: Mapped[Dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     form_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    signature_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    # [{"id": "sig_...", "label": "Parent signature", "name": "Dana Rivera"}], in form order.
-    # Empty on rows signed before this feature; the reading code falls back to signature_name.
-    signatures: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     signed_at: Mapped[datetime] = mapped_column(nullable=False)
     amended_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    amendments: Mapped[List[Dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    # AES-256-GCM envelope around this signature's random data-encryption key, itself
+    # encrypted under WAIVER_MASTER_KEY. Never stores the plaintext data key.
+    wrapped_data_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # The encrypted JSON document containing answers, signature name, signature values and
+    # amendment history. The format is versioned by core.waiver_crypto.
+    encrypted_payload: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
     form: Mapped["WaiverForm"] = relationship(back_populates="signatures")
 

@@ -46,6 +46,27 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def _load_local_waiver_key() -> None:
+    """Let a local ``alembic`` command find the key in the same file as its DB URL.
+
+    A deployment provides WAIVER_MASTER_KEY in the process environment. Local development
+    follows crud/.env, which prompt-based runs pass explicitly but a bare
+    ``alembic upgrade`` does not. Setting it here (without overriding the environment)
+    keeps the encryption migration usable from either place. The test suite sets its own
+    throwaway key before importing this module, so this never replaces it.
+    """
+    if (os.environ.get("WAIVER_MASTER_KEY") or "").strip():
+        return
+    env_file = BACKEND_DIR / "crud" / ".env"
+    if env_file.is_file():
+        from_file = (dotenv_values(env_file).get("WAIVER_MASTER_KEY") or "").strip()
+        if from_file:
+            os.environ["WAIVER_MASTER_KEY"] = from_file
+
+
+_load_local_waiver_key()
+
+
 def _database_url() -> str:
     """The database this command is allowed to migrate.
 

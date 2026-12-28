@@ -33,6 +33,8 @@ Flags:
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import getpass
 import hashlib
 import os
@@ -60,6 +62,7 @@ KEY_ORDER = (
     "POSTGRES_PASSWORD",
     "POSTGRES_USER",
     "POSTGRES_DB",
+    "WAIVER_MASTER_KEY",
     "VITE_TURNSTILE_SITE_KEY",
     "TURNSTILE_SECRET",
     "TURNSTILE_HOSTNAMES",
@@ -85,6 +88,26 @@ DEFAULTS = {
     "ADMIN_API_KEY": "",
     "CORS_ALLOW_ORIGINS": "",
 }
+
+
+def new_waiver_master_key() -> str:
+    """A fresh deployment's 256-bit waiver key, as the base64 that fits in ``.env``."""
+    return base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+
+
+def waiver_master_key_problem(value: str) -> str | None:
+    """Why an existing key cannot be used, or None when it is valid.
+
+    Deliberately never returns or logs the key. Kept independent of the application's
+    crypto module so the setup wizard can run before the app's dependencies are installed.
+    """
+    try:
+        raw = base64.b64decode((value or "").strip(), validate=True)
+    except (binascii.Error, ValueError):
+        return "it is not valid base64"
+    if len(raw) != 32:
+        return "it does not decode to exactly 32 bytes"
+    return None
 
 # Health checks wait this long per service before giving up.
 HEALTH_TIMEOUT_SECONDS = 300
@@ -234,6 +257,13 @@ def render_env(values: "dict[str, str]") -> str:
         f"POSTGRES_PASSWORD={values['POSTGRES_PASSWORD']}",
         f"POSTGRES_USER={values.get('POSTGRES_USER') or DEFAULTS['POSTGRES_USER']}",
         f"POSTGRES_DB={values.get('POSTGRES_DB') or DEFAULTS['POSTGRES_DB']}",
+        "",
+        "# --- waiver encryption -------------------------------------------------",
+        "# WAIVER_MASTER_KEY wraps the random per-signature data keys stored in the",
+        "# database. It is exactly 32 random bytes, base64 encoded. setup.py generated it",
+        "# once and preserves it on re-runs: DO NOT CHANGE IT once signatures exist, or",
+        "# every existing signature becomes unreadable. Keep a copy somewhere safe.",
+        f"WAIVER_MASTER_KEY={values.get('WAIVER_MASTER_KEY', '')}",
         "",
         "# --- human check (Cloudflare Turnstile) -------------------------------",
         "# Set both or neither. An empty secret disables the check; a secret with an empty",
@@ -695,6 +725,30 @@ def step_env(existing: "dict[str, str]") -> "dict[str, str]":
         "Database name", existing.get("POSTGRES_DB") or DEFAULTS["POSTGRES_DB"],
         validate_identifier,
     )
+
+    # --- waiver encryption ---
+    say()
+    info(
+        "WAIVER ENCRYPTION\n"
+        "Signed waiver answers and names are encrypted in the database. The API needs a\n"
+        "32-byte master key to wrap each signature's own data key. This value is generated\n"
+        "once and preserved by later setup runs. Changing or losing it makes every existing\n"
+        "signature unreadable, so keep a copy with the deployment's other secrets."
+    )
+    current_master_key = (existing.get("WAIVER_MASTER_KEY") or "").strip()
+    if current_master_key:
+        values["WAIVER_MASTER_KEY"] = current_master_key
+        problem = waiver_master_key_problem(current_master_key)
+        if problem:
+            warn(
+                f"The stored waiver master key is not usable ({problem}). "
+                "Waiver signing and reading will fail."
+            )
+        else:
+            info("An existing waiver master key is set; it is kept unchanged.")
+    else:
+        values["WAIVER_MASTER_KEY"] = new_waiver_master_key()
+        info("Generated a new waiver master key.")
 
     # --- human check ---
     say()

@@ -10,6 +10,10 @@ it - regenerating would orphan every stored answer.
 the time, and an append-only `amendments` list. Resubmitting updates the row instead of
 adding a second one, so `signed_at` is always the first signature.
 
+That snapshot is encrypted at rest by `core.waiver_crypto`: the database holds one opaque
+payload and the wrapped per-signature data key, never the answers or the typed names in
+plaintext. These functions work with the decrypted view and re-encrypt on every write.
+
 Nothing here edits a signature on somebody's behalf: an admin can delete one (so the person
 can sign again), but never write answers into it.
 """
@@ -21,12 +25,15 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 import core.audit
+import core.waiver_crypto
 from core.domain.errors import (
     WaiverAnswerInvalid,
     WaiverConfirmationMismatch,
+    WaiverEncryptionUnavailable,
     WaiverHasSignatures,
     WaiverNotFound,
     WaiverQuestionInvalid,
+    WaiverSignatureUnreadable,
     WaiverSignatureNotFound,
 )
 from crud.database_schema import (
@@ -135,9 +142,11 @@ def _slot_models(slots) -> list[WaiverSignatureSlot]:
     return [WaiverSignatureSlot(**row) for row in _signature_slots({"signatures": slots})]
 
 
-def _signature_values(signature, slots) -> list[WaiverSignatureValue]:
+def _signature_values(
+    secrets_value: core.waiver_crypto.WaiverSecrets, slots
+) -> list[WaiverSignatureValue]:
     """The typed names for each slot, with labels as they were when signed."""
-    stored = signature.signatures or []
+    stored = secrets_value.signatures or []
     if stored:
         return [
             WaiverSignatureValue(
@@ -151,7 +160,9 @@ def _signature_values(signature, slots) -> list[WaiverSignatureValue]:
     first = _signature_slots({"signatures": slots})[0]
     return [
         WaiverSignatureValue(
-            id=first["id"], label=first["label"], name=signature.signature_name
+            id=first["id"],
+            label=first["label"],
+            name=secrets_value.signature_name,
         )
     ]
 
@@ -273,17 +284,84 @@ def _form_or_404(db: Session, form_id: int) -> WaiverForm:
     return form
 
 
+def _crypto_error(exc: core.waiver_crypto.WaiverCryptoError) -> None:
+    """Translate a crypto failure into the public domain failure.
+
+    Missing or malformed deployment configuration is unavailable, not corrupt data.
+    Everything else means the stored envelope failed authentication. The two are kept
+    apart so an operator sees a configuration error while a damaged/tampered row is not
+    mistaken for a missing key.
+    """
+    if isinstance(
+        exc,
+        (
+            core.waiver_crypto.MasterKeyUnavailable,
+            core.waiver_crypto.InvalidMasterKey,
+        ),
+    ):
+        raise WaiverEncryptionUnavailable() from exc
+    raise WaiverSignatureUnreadable() from exc
+
+
+def _signature_secrets(signature: WaiverSignature) -> core.waiver_crypto.WaiverSecrets:
+    try:
+        return core.waiver_crypto.decrypt(
+            signature.wrapped_data_key,
+            signature.encrypted_payload,
+            form_id=signature.form_id,
+            account_id=signature.account_id,
+        )
+    except core.waiver_crypto.WaiverCryptoError as exc:
+        _crypto_error(exc)
+        raise  # unreachable; keeps the type checker satisfied
+
+
+def _new_signature_secrets(
+    secrets_value: core.waiver_crypto.WaiverSecrets,
+    *,
+    form_id: int,
+    account_id: int,
+) -> tuple[bytes, bytes]:
+    try:
+        return core.waiver_crypto.encrypt_new(
+            secrets_value, form_id=form_id, account_id=account_id
+        )
+    except core.waiver_crypto.WaiverCryptoError as exc:
+        _crypto_error(exc)
+        raise
+
+
+def _reencrypt_signature_secrets(
+    wrapped_key: bytes,
+    secrets_value: core.waiver_crypto.WaiverSecrets,
+    *,
+    form_id: int,
+    account_id: int,
+) -> bytes:
+    try:
+        return core.waiver_crypto.reencrypt(
+            wrapped_key,
+            secrets_value,
+            form_id=form_id,
+            account_id=account_id,
+        )
+    except core.waiver_crypto.WaiverCryptoError as exc:
+        _crypto_error(exc)
+        raise
+
+
 def _signature_view(signature: WaiverSignature, slots=None) -> WaiverSignatureView:
+    secrets_value = _signature_secrets(signature)
     return WaiverSignatureView(
         id=signature.id,
         formId=signature.form_id,
-        signatureName=signature.signature_name,
-        signatures=_signature_values(signature, slots or []),
+        signatureName=secrets_value.signature_name,
+        signatures=_signature_values(secrets_value, slots or []),
         signedAt=_iso(signature.signed_at),
         amendedAt=_iso(signature.amended_at) if signature.amended_at else None,
         formVersion=signature.form_version,
-        answers={str(key): str(value) for key, value in (signature.answers or {}).items()},
-        amendments=list(signature.amendments or []),
+        answers=secrets_value.answers,
+        amendments=secrets_value.amendments,
     )
 
 
@@ -424,37 +502,53 @@ def sign_waiver(
     now = utcnow()
     resubmitted = existing is not None
     if existing is None:
+        secrets_value = core.waiver_crypto.make_secrets(
+            answers=cleaned,
+            signature_name=name,
+            signatures=signatures_value,
+            amendments=[],
+        )
+        wrapped_key, encrypted_payload = _new_signature_secrets(
+            secrets_value, form_id=form_id, account_id=account_id
+        )
         signature = WaiverSignature(
             form_id=form_id,
             account_id=account_id,
-            answers=cleaned,
             # Read inside the transaction, so a concurrent edit cannot stamp a version the
             # signer never saw.
             form_version=form.version,
-            signature_name=name,
-            signatures=signatures_value,
             signed_at=now,
-            amendments=[],
+            wrapped_data_key=wrapped_key,
+            encrypted_payload=encrypted_payload,
         )
         db.add(signature)
     else:
-        history = list(existing.amendments or [])
+        previous = _signature_secrets(existing)
+        history = list(previous.amendments or [])
         history.append(
             {
-                "answers": dict(existing.answers or {}),
+                "answers": dict(previous.answers or {}),
                 "formVersion": existing.form_version,
-                "signatureName": existing.signature_name,
-                "signatures": list(existing.signatures or []),
+                "signatureName": previous.signature_name,
+                "signatures": list(previous.signatures or []),
                 "signedAt": _iso(existing.signed_at),
             }
         )
-        existing.answers = cleaned
-        existing.signature_name = name
-        existing.signatures = signatures_value
+        # Keep the per-signature DEK: an amendment updates this signature, not a new one.
+        secrets_value = core.waiver_crypto.make_secrets(
+            answers=cleaned,
+            signature_name=name,
+            signatures=signatures_value,
+            amendments=history[-MAX_AMENDMENTS:],
+        )
+        existing.encrypted_payload = _reencrypt_signature_secrets(
+            existing.wrapped_data_key,
+            secrets_value,
+            form_id=form_id,
+            account_id=account_id,
+        )
         existing.form_version = form.version
         existing.amended_at = now
-        # Enough for a validity audit without unbounded growth.
-        existing.amendments = history[-MAX_AMENDMENTS:]
 
     db.commit()
     if existing is None:
@@ -681,6 +775,7 @@ def list_signatures(
     for signature, title, due_at, slots, role, name, country, committee, school_name in db.execute(
         statement
     ).all():
+        secrets_value = _signature_secrets(signature)
         label = f"{country} ({committee})" if country and committee else (name or "Unknown")
         rows.append(
             WaiverSignatureRow(
@@ -690,7 +785,7 @@ def list_signatures(
                 school=school_name or "No school",
                 role=role,
                 person=label,
-                signatureName=signature.signature_name,
+                signatureName=secrets_value.signature_name,
                 signatures=[
                     WaiverSignatureValue(
                         id=str(row.get("id")),
@@ -698,12 +793,12 @@ def list_signatures(
                         name=str(row.get("name", "")),
                     )
                     for row in (
-                        signature.signatures
+                        secrets_value.signatures
                         or [
                             {
                                 "id": _signature_slots({"signatures": slots})[0]["id"],
                                 "label": _signature_slots({"signatures": slots})[0]["label"],
-                                "name": signature.signature_name,
+                                "name": secrets_value.signature_name,
                             }
                         ]
                     )

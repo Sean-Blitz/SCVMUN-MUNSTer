@@ -134,6 +134,24 @@ Generate it on the server and append it to the same `.env`:
 printf 'ADMIN_API_KEY=%s\n' "$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
 ```
 
+### Waiver encryption key
+
+Signed waiver answers, names and amendment history are encrypted at rest. Each signature
+has its own random 256-bit data key, itself wrapped by the deployment's
+`WAIVER_MASTER_KEY`. The key is required: compose refuses to start the API or migration
+without it.
+
+Generate it once on the server and put it in `.env` (setup.py does this automatically for
+a new installation, and preserves an existing value):
+
+```bash
+python3 -c "import base64,secrets; print('WAIVER_MASTER_KEY=' + base64.b64encode(secrets.token_bytes(32)).decode())" >> .env
+```
+
+Keep it secret and **never change it once signatures exist**: a new key cannot unwrap the
+old per-signature data keys, so every stored signature becomes unreadable. Keep it with
+the copy of `.env` that belongs with your database backup.
+
 ```bash
 # Frontend/.env (or .env.production) before building:
 VITE_TURNSTILE_SITE_KEY=0x4AAAAAAFfdf-btRVoOqr55
@@ -194,8 +212,10 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-`POSTGRES_PASSWORD` is required — compose refuses to start without it, by design. Every key
-is documented in `.env.example`; the ones most deployments change are `TURNSTILE_SECRET` /
+`POSTGRES_PASSWORD` and `WAIVER_MASTER_KEY` are required — compose refuses to start without
+them, by design. The encryption key is generated in the `.env` step of `setup.py`, or with
+the command in [Waiver encryption key](#waiver-encryption-key). Every key is documented in
+`.env.example`; the ones most deployments change are `TURNSTILE_SECRET` /
 `TURNSTILE_HOSTNAMES` (set both or neither) and `SCVMUN_TAG` (the image version).
 
 ### 2. TLS
@@ -255,6 +275,12 @@ git pull
 # before the api container is started. Volumes, data and .env are untouched.
 docker compose up -d --build
 ```
+
+**Upgrading an existing deployment to a release with waiver encryption:** add
+`WAIVER_MASTER_KEY` to `.env` before running the upgrade. Compose requires it, and the
+migration needs it to encrypt any signatures that are still stored in the old plaintext
+columns. Generate it once as shown in [Waiver encryption key](#waiver-encryption-key);
+do not replace it on later upgrades.
 
 ### Automatic deployment
 
