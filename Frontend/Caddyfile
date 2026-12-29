@@ -1,4 +1,4 @@
-# Caddy equivalent of nginx/scvmun.conf, for the frontend container.
+# Caddy configuration for the frontend container.
 #
 # The frontend Dockerfile copies this to /etc/caddy/Caddyfile and the Vite build to /srv.
 # The manually issued certificate files are mounted read-only at /etc/caddy/tls
@@ -9,15 +9,15 @@
 #
 #     xcaddy build --with github.com/mholt/caddy-ratelimit
 #
-# The paths, headers, upload limits and error responses below deliberately mirror
-# nginx/scvmun.conf. Frontend/Dockerfile also checks this certificate's remaining
-# lifetime for the container healthcheck.
+# The routes, headers, upload limits and error responses below preserve the behaviour
+# of the previous nginx container. Frontend/Dockerfile also checks this certificate's
+# remaining lifetime for the container healthcheck.
 {
 	# The certificate is issued and renewed by hand. Never let Caddy obtain one or
 	# install an automatic HTTP-to-HTTPS redirect; the redirect below is explicit.
 	auto_https off
 
-	# nginx publishes TCP ports only. HTTP/3 would use UDP 443, so leave it off.
+	# The container publishes TCP ports only. HTTP/3 would use UDP 443, so leave it off.
 	servers {
 		protocols h1 h2
 	}
@@ -25,7 +25,7 @@
 
 # --- shared upstream settings ------------------------------------------------
 # Caddy resolves the Docker service name again as replicas change; it does not
-# keep the first address forever, as a literal nginx upstream would. The API is
+# keep the first address forever. The API is
 # reached only on the compose network, so forwarded client details can be replaced
 # rather than appended to values supplied by the caller.
 (api_proxy) {
@@ -44,7 +44,7 @@
 		format json
 	}
 
-	# Equivalent to nginx location = /healthz-web. It is never redirected.
+	# The container healthcheck probes this exact path. It is never redirected.
 	handle /healthz-web {
 		header Content-Type text/plain
 		respond "ok" 200
@@ -62,13 +62,13 @@
 
 # --- HTTPS: the application --------------------------------------------------
 https://:443 {
-	# Manual certificate, exactly the files nginx used. The read-only mount means
+	# Manual certificate, the same files the previous container used. The read-only mount means
 	# Caddy cannot overwrite or renew them. Restart Caddy after replacing them.
 	tls /etc/caddy/tls/fullchain.pem /etc/caddy/tls/privkey.pem {
 		protocols tls1.2 tls1.3
 	}
 
-	# Access logs replace nginx's combined access log, but not the health probes.
+	# Access logs cover every request except the health probes.
 	@health path /healthz /healthz-web
 	log_skip @health
 	log {
@@ -76,8 +76,8 @@ https://:443 {
 		format json
 	}
 
-	# Browser security headers. Unlike nginx locations with their own add_header,
-	# Caddy's site-level header handler also applies these to the SPA responses.
+	# Browser security headers. The site-level header handler applies these to every
+	# response, including the SPA responses.
 	header {
 		Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src 'self' blob: https://challenges.cloudflare.com; upgrade-insecure-requests"
 		X-Content-Type-Options "nosniff"
@@ -91,10 +91,9 @@ https://:443 {
 	encode zstd gzip
 
 	# --- rate limits ---------------------------------------------------------
-	# Same three steady-state limits and per-client buckets as nginx. Caddy uses a
-	# sliding window rather than nginx's leaky bucket, so it does not reproduce
-	# nginx's separate burst allowances. The two upload routes share one bucket,
-	# as they did in nginx.
+	# Three steady-state limits per client. Caddy uses a sliding window rather than a
+	# leaky bucket, so there are no separate burst allowances. The two upload routes
+	# share one bucket.
 	rate_limit {
 		zone general {
 			match {
@@ -125,7 +124,7 @@ https://:443 {
 		}
 	}
 
-	# nginx generated JSON for its own 429s. Only handler errors reach here; a 429
+	# Proxy-generated 429s get a JSON body. Only handler errors reach here; a 429
 	# returned by the API is passed through unchanged by reverse_proxy.
 	handle_errors {
 		@rate_limited expression {err.status_code} == 429
