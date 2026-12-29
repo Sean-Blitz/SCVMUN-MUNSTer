@@ -80,9 +80,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 
 STOPSIGNAL SIGTERM
 
-# --workers 1 is deliberate, not a default left in place: the audit handlers and the
-# module-level rubric state in core/controls.py are per-process. More workers would split
-# the audit log and the in-memory rubric state.
+# --workers 1 is deliberate: scaling is done by running several API containers with
+# API_REPLICAS and balancing across them with Caddy. Each container has its own process
+# and database pool. Sessions and rubrics live in PostgreSQL, while uploads and the
+# append-only audit logs share the app-data volume, so no container needs affinity.
 # FORWARDED_ALLOW_IPS (above) is what makes request.client.host the real caller
 # behind the web container rather than the proxy's address.
 CMD ["uvicorn", "main:app", \

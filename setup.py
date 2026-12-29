@@ -14,8 +14,8 @@ What it does, in order, explaining each step as it goes:
      asking you about each group and validating the answers.
   3. Puts a TLS certificate in `tls/`: either one you were issued (it assembles and
      verifies the chain) or a self-signed one for testing.
-  4. Builds and starts the four containers plus the one-shot migration job, waiting until
-     each long-running container reports healthy. The migrations run before the API starts.
+  4. Builds and starts the four services plus the one-shot migration job, waiting until
+     each long-running service reports healthy. The migrations run before the API starts.
   5. Installs the waiver-retention cron entry, if you chose to arm it.
   6. Creates the first admin (and the seed rows) and prints the admin access code.
 
@@ -298,7 +298,7 @@ def render_env(values: "dict[str, str]") -> str:
             "# Turnstile. Anyone with it can log in as admin: keep it secret. Blank disables.",
             f"ADMIN_API_KEY={values.get('ADMIN_API_KEY', '')}",
             "# Only needed if something calls the API from a different origin. The SPA and",
-            "# the API share an origin through nginx, so normally this stays unset.",
+            "# the API share an origin through Caddy, so normally this stays unset.",
             f"CORS_ALLOW_ORIGINS={values['CORS_ALLOW_ORIGINS']}",
         ]
     else:
@@ -1165,7 +1165,7 @@ def assemble_from_supplied(tls_dir: Path, values: "dict[str, str]") -> None:
             else:
                 die(
                     "The private key does not match the certificate.",
-                    "nginx would refuse to start with 'key values mismatch'. The certificate "
+                    "Caddy would refuse to start with a certificate/key mismatch. The certificate "
                     "was probably issued from a different CSR. Ask the CA or its issuer to "
                     "confirm which key belongs with it.",
                 )
@@ -1269,7 +1269,7 @@ def step_tls(values: "dict[str, str]") -> None:
 
     tls_dir = tls_dir_for(values)
     info(
-        "nginx terminates HTTPS itself, and it will not start without exactly two files:\n"
+        "Caddy terminates HTTPS itself, and it will not start without exactly two files:\n"
         f"\n  {tls_dir / 'fullchain.pem'}   your certificate, then its intermediate(s)\n"
         f"  {tls_dir / 'privkey.pem'}     the matching private key\n"
         "\n"
@@ -1308,15 +1308,37 @@ def step_tls(values: "dict[str, str]") -> None:
 
 
 def container_health(service: str) -> str:
-    """'starting' | 'healthy' | 'unhealthy' | 'absent' for one compose service."""
+    """Summarize the health of every container belonging to one compose service.
+
+    A scaled service such as ``api`` has several containers, and that is healthy as soon
+    as at least one is healthy: the public health route can dispatch to it and retry
+    another replica when a call fails. With no healthy container, a starting or running
+    one still means the service is not settled yet; otherwise report the first terminal
+    state so the caller can show logs.
+    """
     result = docker_compose("ps", "-q", service)
-    container_id = (result.stdout or "").strip()
-    if not container_id:
+    container_ids = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    if not container_ids:
         return "absent"
     inspect = run(
-        ["docker", "inspect", "--format", "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}", container_id]
+        [
+            "docker",
+            "inspect",
+            "--format",
+            "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}",
+            *container_ids,
+        ]
     )
-    return (inspect.stdout or "").strip() or "absent"
+    states = [line.strip() for line in (inspect.stdout or "").splitlines() if line.strip()]
+    if not states:
+        return "absent"
+    if "healthy" in states:
+        return "healthy"
+    if "starting" in states:
+        return "starting"
+    if "running" in states:
+        return "running"
+    return states[0]
 
 
 def wait_for_health(service: str, timeout: int = HEALTH_TIMEOUT_SECONDS) -> bool:
@@ -1341,12 +1363,13 @@ def step_containers(values: "dict[str, str]") -> None:
     headline(3, "Building and starting the containers")
 
     info(
-        "Four containers and a one-shot migration job are created:\n"
+        "Four services and a one-shot migration job are created; the API may have\n"
+        "several replicas and Caddy balances requests across them:\n"
         "\n"
         "  db       PostgreSQL 18.6, holding the conference data (not reachable from outside)\n"
         "  migrate  applies pending schema migrations, then exits; the api waits for it\n"
         "  api      FastAPI, the application logic (not reachable from outside)\n"
-        "  web      nginx: serves the built frontend, terminates TLS, proxies /api to the api\n"
+        "  web      Caddy: serves the built frontend, terminates TLS, proxies /api to the api\n"
         "  monitor  probes the published HTTP/HTTPS ports and records downtime\n"
         "\n"
         "The first build compiles both images and takes a few minutes. Later runs reuse\n"
@@ -1414,7 +1437,7 @@ def step_containers(values: "dict[str, str]") -> None:
             )
 
     say()
-    info("All four containers are healthy:")
+    info("The services are healthy (for a scaled API, at least one replica per service):")
     status = run(["docker", "compose", "ps"])
     say((status.stdout or "") + (status.stderr or ""))
 
@@ -1597,7 +1620,7 @@ def step_summary(
     say()
     info("Everyday commands, from this directory:")
     bullet("docker compose ps                    what is running and how healthy it is")
-    bullet("docker compose logs -f web           follow nginx (the place to look first)")
+    bullet("docker compose logs -f web           follow Caddy (the place to look first)")
     bullet("docker compose logs -f monitor       follow the availability monitor")
     bullet("docker compose restart web           reload configuration or a new certificate")
     bullet("docker compose down                  stop everything (data is kept)")

@@ -1,6 +1,9 @@
 # Deployment notes
 
-## nginx: rate limits and body-size caps
+## Bare-metal nginx (optional): rate limits and body-size caps
+
+The Compose deployment uses Caddy, configured in `Frontend/Caddyfile`. This section is for
+the optional nginx install without containers.
 
 Four files here:
 
@@ -178,19 +181,20 @@ Startup tells you which state you are in, in the technical log:
 
 ## Self-hosting with Docker Compose
 
-The supported deployment is four long-running containers plus a one-shot migration job,
-defined in [`compose.yaml`](../compose.yaml) at the repository root:
+The supported deployment is four long-running services plus a one-shot migration job,
+defined in [`compose.yaml`](../compose.yaml) at the repository root. The API service can
+run more than one container:
 
 | Container | What it runs | Published |
 | --- | --- | --- |
-| `web` | nginx, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
-| `api` | FastAPI + uvicorn | nothing |
+| `web` | Caddy, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
+| `api` | FastAPI + uvicorn, one or more replicas | nothing |
 | `db` | PostgreSQL 18.6 | nothing |
 | `monitor` | probes the published HTTP/HTTPS entrypoints | nothing |
 | `migrate` | `alembic upgrade head`, then exits | nothing |
 
 Only `web` is reachable from outside. Because the SPA and the API share an origin through
-nginx, CORS is not exercised in this topology.
+Caddy, CORS is not exercised in this topology.
 
 `api` waits for `migrate` to exit successfully, so every `docker compose up` applies the
 pending migrations before the new code can serve a request. A migration that fails stops
@@ -198,12 +202,51 @@ the API from starting and leaves the reason in `docker compose logs migrate`, ra
 letting the API answer 500s against a half-updated schema.
 
 The `monitor` service is separate from the API on purpose: an API restart must not be
-reported as site downtime, and nginx/TLS outages must still be observed while the API is
+reported as site downtime, and proxy/TLS outages must still be observed while the API is
 healthy. Every 30 seconds it requests `/healthz` over both published ports (the host ports
-from `WEB_PORT` and `WEB_TLS_PORT`); nginx proxies that to the API, which checks the
-database. A successful cycle means nginx + API + database all answered publicly. A gap of
+from `WEB_PORT` and `WEB_TLS_PORT`); Caddy proxies that to the API, which checks the
+database. A successful cycle means Caddy + API + database all answered publicly. A gap of
 more than 60 seconds between successful cycles is recorded in the downtime log, which the
 Admin Diagnostics tab reads.
+
+### API replicas and database connections
+
+`API_REPLICAS` (default `2`) sets how many API containers Compose runs. Each keeps one
+uvicorn worker, so each has its own Python process and GIL. Caddy looks up the Docker
+service name every five seconds, discovers all replica addresses, and spreads requests
+with least-connections load balancing. There is no sticky-session policy. A new replica
+joins the rotation without a Caddy restart, and a removed one disappears after the DNS
+refresh.
+
+The API authenticates sessions through PostgreSQL, stores uploads and audit logs on the
+shared `app-data` volume, and leaves per-IP rate limiting at Caddy. It therefore does not
+need one request path to keep reaching the same replica.
+
+Scale with `API_REPLICAS` in `.env` and run `docker compose up -d`, or use
+`docker compose up -d --scale api=4` for a one-off change. When running an administrative
+command in a scaled service, select a container explicitly with `--index`, for example
+`docker compose exec --index 1 api ...`.
+
+The public `/healthz` probe is load-balanced too. Its Caddy handler retries another replica
+when one fails, times out, or answers anything other than `200`, so the probe reflects
+whether at least one API and the database are working, not whether one fixed container is.
+If every replica is failing, the probe fails. Individual containers also retain their own
+Docker health checks for `docker compose ps`; those checks do not control Caddy's routing.
+
+Each process owns a separate SQLAlchemy connection pool: it keeps up to
+`API_DB_POOL_SIZE` connections open and may open `API_DB_MAX_OVERFLOW` more during a burst.
+The defaults are five plus five per replica, so eight fully saturated replicas use at most
+80 of PostgreSQL's 100 default connections, leaving room for migrations and administration.
+Before raising the replica count past that, raise `POSTGRES_MAX_CONNECTIONS` or lower the
+per-replica pools so that:
+
+```text
+API_REPLICAS * (API_DB_POOL_SIZE + API_DB_MAX_OVERFLOW) + spare <= POSTGRES_MAX_CONNECTIONS
+```
+
+The 80/100 example uses 20 connections as spare. More replicas also mean more Python
+processes and memory; a pool is not shared memory, it is each process's set of reusable
+PostgreSQL connections.
 
 ### 1. Configure
 
@@ -216,7 +259,8 @@ chmod 600 .env
 them, by design. The encryption key is generated in the `.env` step of `setup.py`, or with
 the command in [Waiver encryption key](#waiver-encryption-key). Every key is documented in
 `.env.example`; the ones most deployments change are `TURNSTILE_SECRET` /
-`TURNSTILE_HOSTNAMES` (set both or neither) and `SCVMUN_TAG` (the image version).
+`TURNSTILE_HOSTNAMES` (set both or neither), `API_REPLICAS` (the number of API containers),
+and `SCVMUN_TAG` (the image version).
 
 ### 2. TLS
 
@@ -228,7 +272,7 @@ two files in `tls/` next to `compose.yaml`:
 
 [`TLS.md`](TLS.md) is the full procedure: telling which delivered file is which, building
 the chain, the three pre-flight checks, permissions, renewal, and troubleshooting. Read it
-before the first `up`, because nginx will not start without those two files.
+before the first `up`, because Caddy will not start without those two files.
 
 ### 3. Start
 
@@ -260,7 +304,7 @@ event and the starting documents) and `bootstrap.py` prints the admin code **onc
 ```bash
 curl -sI https://your.hostname/ | grep -Ei 'content-security-policy|strict-transport-security'  # CSP + HSTS
 curl -s  https://your.hostname/api/conference      # JSON from the API
-curl -s  https://your.hostname/healthz              # {"status":"ok"} through nginx + API + DB
+curl -s  https://your.hostname/healthz              # {"status":"ok"} through Caddy + API + DB
 curl -sI http://your.hostname/ | grep -i location  # 301 -> https
 docker compose logs -f web
 docker compose logs -f monitor
@@ -366,9 +410,9 @@ deletes every session and signs the account out. The dashboard's **Reissue** but
 for delegates and chairs. For an advisor, admin or any other account, use the CLI:
 
 ```bash
-sudo docker compose exec -T api python -m crud.reissue_hash --role admin   # list + ids
-sudo docker compose exec -T api python -m crud.reissue_hash --id 3
-sudo docker compose exec -T api python -m crud.reissue_hash --code AB12CD34
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --role admin   # list + ids
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --id 3
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --code AB12CD34
 ```
 
 Listing is the default and changes nothing. The reissue prints the new access code; the
@@ -387,8 +431,11 @@ produces a confusing symptom when ignored.
 - **The driver must be spelled out** in `DATABASE_URL`: `postgresql+psycopg2://…`. A bare
   `postgresql://` makes SQLAlchemy load psycopg 3, which is not installed, and the API
   container dies at import.
-- **One worker.** The audit handlers and the module state in `core/controls.py` are
-  per-process, so `--workers` above 1 splits the audit log and the in-memory rubric state.
+- **One worker per API container.** Scale with `API_REPLICAS`, not uvicorn's `--workers`:
+  each container is one process with its own GIL and database pool, and Caddy balances
+  requests across the containers. Sessions and rubrics live in PostgreSQL, and uploads
+  and the append-only audit logs use the shared app-data volume, so replicas need no
+  sticky sessions.
 - **`/data` is where the state lives** — papers, Event Program images, both audit logs, the
   availability files (`heartbeat.log`, `downtime.log`, `monitor.liveness`). It is the
   `app-data` volume. Delete

@@ -5,7 +5,7 @@ The monitor replaced an in-API heartbeat, so the properties that matter are diff
 * a beat is written only when *every* target answers with 2xx - a single unreachable port is
   downtime;
 * what counts as unreachable is the published HTTP/HTTPS entrypoint, whose ``/healthz`` goes
-  through nginx to the API and database;
+  through Caddy to at least one API replica and the database;
 * a failed probe cycle still marks the monitor alive, so the container healthcheck cannot
   mistake a site outage for a dead monitor;
 * a gap between successful beats becomes a displayed outage, with the reason distinguishing

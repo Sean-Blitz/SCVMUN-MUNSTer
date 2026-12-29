@@ -20,9 +20,33 @@ if not DATABASE_URL:
 # The endpoints then ask the database; since multiple users can be requesting at the same time, each endpoint/user gets their own session.
 # A session stores changes to the databases in RAM. Only when the changes are finished are the changes pushed to the database in storage.
 
+def _env_count(name: str, default: int, minimum: int) -> int:
+    """Read a pool size, rejecting a value SQLAlchemy would otherwise fail on later."""
+    raw = os.getenv(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError:
+        raise SystemExit(f"{name} must be an integer, got {raw!r}") from None
+    if value < minimum:
+        raise SystemExit(f"{name} must be at least {minimum}, got {value}")
+    return value
+
+
+# Each API replica has its own pool; unlike a threaded worker, it never shares connections
+# with another replica. These small per-process values keep the cluster within Postgres's
+# max_connections when several API containers run: max open connections per process is
+# DB_POOL_SIZE + DB_MAX_OVERFLOW. See compose.yaml and deploy/README.md for the budget.
+DB_POOL_SIZE = _env_count("DB_POOL_SIZE", 5, 1)
+DB_MAX_OVERFLOW = _env_count("DB_MAX_OVERFLOW", 5, 0)
+
 # pre_ping costs one cheap round trip per checkout and saves the first request after a
 # Postgres restart (or a dropped connection) from failing on a stale pooled connection.
-engine = create_engine(DATABASE_URL, pool_size=10, max_overflow=20, pool_pre_ping=True)
+engine = create_engine(
+    DATABASE_URL,
+    pool_size=DB_POOL_SIZE,
+    max_overflow=DB_MAX_OVERFLOW,
+    pool_pre_ping=True,
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 def get_db():

@@ -13,7 +13,7 @@ and final grading.
 ## Getting Started
 
 For regular/non-technical end users, this project can be deployed onto a server computer easily using Docker containers. These are essentially "mini operating systems" that run on the computer. There are three of them:
-   - **Nginx:** a container that serves the website UI (Frontend) and handles public web traffic to your computer.
+   - **Caddy:** a container that serves the website UI (Frontend) and handles public web traffic to your computer.
    - **API:** the container which handles logic and connects the Frontend with permanent data storage.
    - **Postgres:** a data storage container which has all your conference information from the current session.
 See below and other files referenced in this document for further instructions. Any questions should be directed to the contact listed below.
@@ -89,10 +89,10 @@ Register" on the login page.
 
 ## Docker Usage
 
-The whole platform runs as four containers — nginx serving the built SPA and terminating
-TLS, the FastAPI backend, PostgreSQL, and the availability monitor that records downtime
-when the published HTTP/HTTPS entrypoints stop reaching a healthy API and database — plus
-a one-shot migration job that runs before the API:
+The whole platform runs as four services — Caddy serving the built SPA, terminating TLS
+and balancing across one or more FastAPI containers, PostgreSQL, and the availability
+monitor that records downtime when the published HTTP/HTTPS entrypoints stop reaching a
+healthy API and database — plus a one-shot migration job that runs before the API:
 
 ```bash
 cp .env.example .env          # set POSTGRES_PASSWORD at minimum
