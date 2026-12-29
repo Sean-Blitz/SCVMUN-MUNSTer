@@ -312,14 +312,14 @@ def test_signing_stores_the_answers_by_question_id_and_the_form_version(db, dele
     )
 
     assert result.resubmitted is False
-    signature = db.query(WaiverSignature).one()
-    assert signature.answers == {
+    stored = waivers.get_my_signature(db, form.id, delegate.account_id)
+    assert stored.answers == {
         ids["Emergency contact"]: "Dana",
         ids["Allergies"]: "peanut",
     }
-    assert signature.form_version == 1
-    assert signature.signature_name == "Alex Rivera"
-    assert signature.amended_at is None
+    assert stored.formVersion == 1
+    assert stored.signatureName == "Alex Rivera"
+    assert stored.amendedAt is None
 
 
 def test_resubmitting_keeps_the_first_time_and_records_an_amendment(db, delegate):
@@ -343,11 +343,11 @@ def test_resubmitting_keeps_the_first_time_and_records_an_amendment(db, delegate
     assert second.signedAt == first.signedAt
     assert second.amendedAt is not None
 
-    signature = db.query(WaiverSignature).one()
-    assert signature.answers[ids["Allergies"]] == "none"
-    assert len(signature.amendments) == 1
-    assert signature.amendments[0]["answers"][ids["Allergies"]] == "peanut"
-    assert signature.amendments[0]["signatureName"] == "Alex Rivera"
+    stored = waivers.get_my_signature(db, form.id, delegate.account_id)
+    assert stored.answers[ids["Allergies"]] == "none"
+    assert len(stored.amendments) == 1
+    assert stored.amendments[0]["answers"][ids["Allergies"]] == "peanut"
+    assert stored.amendments[0]["signatureName"] == "Alex Rivera"
 
 
 def test_amendments_are_capped(db, delegate):
@@ -356,8 +356,8 @@ def test_amendments_are_capped(db, delegate):
     for index in range(waivers.MAX_AMENDMENTS + 3):
         _sign(db, form.id, delegate.account_id, answers=answers, name=f"Name {index}")
 
-    signature = db.query(WaiverSignature).one()
-    assert len(signature.amendments) == waivers.MAX_AMENDMENTS
+    stored = waivers.get_my_signature(db, form.id, delegate.account_id)
+    assert len(stored.amendments) == waivers.MAX_AMENDMENTS
 
 
 def test_a_missing_required_answer_is_refused_with_its_label(db, delegate):

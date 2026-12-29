@@ -8,6 +8,7 @@ another row pointing at a same-site path such as ``/program``.
 """
 
 from sqlalchemy import select
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 import core.audit
@@ -55,6 +56,33 @@ def update_login_link(
 
     core.audit.business(
         "login_link.edited",
+        actor=actor,
+        id=link.id,
+        label=link.label,
+        url=link.url,
+    )
+    return LoginLinkEntry.model_validate(link)
+
+
+def create_login_link(db: Session, *, label: str, url: str, actor: str) -> LoginLinkEntry:
+    """Append a new button to the end of the login-screen strip."""
+    cleaned_label = (label or "").strip()
+    if not cleaned_label:
+        raise EmptyLoginLinkLabel()
+    cleaned_url = urls.validate_link_url(url)
+    if cleaned_url is None:
+        raise InvalidUrl()
+
+    next_position = (
+        db.scalar(select(func.coalesce(func.max(LoginLink.position) + 1, 0))) or 0
+    )
+    link = LoginLink(label=cleaned_label, url=cleaned_url, position=next_position)
+    db.add(link)
+    db.commit()
+    db.refresh(link)
+
+    core.audit.business(
+        "login_link.created",
         actor=actor,
         id=link.id,
         label=link.label,

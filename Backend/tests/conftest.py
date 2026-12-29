@@ -129,6 +129,9 @@ os.environ["ANNOUNCEMENT_IMAGE_DIR"] = str(ANNOUNCEMENT_IMAGE_DIR)
 os.environ["LOG_DIR"] = str(LOG_DIR)
 os.environ["TURNSTILE_SECRET"] = ""
 os.environ["TURNSTILE_HOSTNAMES"] = ""
+# A throwaway, public master key for the test database. It must never be used anywhere
+# real: production deployments generate their own random 32-byte value.
+os.environ["WAIVER_MASTER_KEY"] = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 # The CLI carve-out must be off unless a test turns it on, like the developer's env may
 # have set it in Backend/crud/.env.
 os.environ.pop("ADMIN_API_KEY", None)

@@ -21,7 +21,11 @@
     <nav
       id="login-links"
       class="login-links"
-      :class="{ 'is-revealed': linksRevealed, 'is-open': menuOpen }"
+      :class="{
+        'is-revealed': linksRevealed,
+        'is-open': menuOpen,
+        'is-crowded': visibleLoginLinks.length >= 4
+      }"
       :inert="!revealed"
       :aria-hidden="!revealed"
       aria-label="Conference links"
@@ -662,6 +666,16 @@ const handleRegister = async () => {
   flex: none;
   width: 14px;
   height: 14px;
+}
+
+/* Many destinations: tighten the row so buttons still fit on one line on desktop. */
+.login-links.is-crowded .login-links-inner {
+  gap: 8px;
+}
+
+.login-links.is-crowded .login-link {
+  padding: 4px 4px;
+  font-size: 0.98rem;
 }
 
 /* ---------- PANEL: the account access card, anchored at the foot of the page ---------- */

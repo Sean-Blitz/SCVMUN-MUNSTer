@@ -75,3 +75,44 @@ def test_editing_requires_an_admin(client, db, delegate_headers):
     )
 
     assert response.status_code == 403
+
+
+def test_admin_can_add_a_button_at_the_end(client, db, admin_headers):
+    db.add(LoginLink(label="Main Website", url="https://scvmun.com", position=0))
+    db.commit()
+
+    response = client.post(
+        "/api/admin/login-links",
+        json={"label": "Program", "url": "/program"},
+        headers=admin_headers,
+    )
+
+    assert response.status_code == 201
+    created = response.json()
+    assert created["label"] == "Program"
+    assert created["position"] == 1
+    assert db.get(LoginLink, created["id"]) is not None
+
+
+def test_creating_a_button_is_validated_and_admin_only(
+    client, db, admin_headers, delegate_headers
+):
+    bad_url = client.post(
+        "/api/admin/login-links",
+        json={"label": "Bad", "url": "javascript:alert(1)"},
+        headers=admin_headers,
+    )
+    empty_label = client.post(
+        "/api/admin/login-links",
+        json={"label": "  ", "url": "/program"},
+        headers=admin_headers,
+    )
+    not_admin = client.post(
+        "/api/admin/login-links",
+        json={"label": "Program", "url": "/program"},
+        headers=delegate_headers,
+    )
+
+    assert bad_url.status_code == 400
+    assert empty_label.status_code == 400
+    assert not_admin.status_code == 403

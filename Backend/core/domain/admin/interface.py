@@ -7,6 +7,7 @@ imports, data in and data out (`dict`/models/`Path`/text, never a `Response`), a
 `core.domain.errors` for failures.
 """
 
+import base64
 import csv
 import io
 import json
@@ -179,8 +180,11 @@ def _csv_cell(value: Any) -> Any:
     cell; NULL becomes an empty cell, which is the CSV convention.
 
     Text that a spreadsheet would evaluate as a formula is prefixed with an apostrophe.
-    This matters because delegates choose values that reach this export - most directly
-    ``waiver_signatures.signature_name`` - and an admin may open the CSV in Excel.
+    This matters because people choose values that reach this export, and an admin may
+    open the CSV in Excel. Waiver-signature answers and names are now ciphertext (see
+    ``core.waiver_crypto``), but the same rule still protects every other text column.
+    Binary columns (the encrypted waiver payloads and wrapped keys) are base64 encoded so
+    the dump is mechanical to restore rather than a Python ``b'...'`` repr.
     """
     if value is None:
         return ""
@@ -193,6 +197,8 @@ def _csv_cell(value: Any) -> Any:
         return _escape_spreadsheet_formula(
             json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
         )
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return "base64:" + base64.b64encode(bytes(value)).decode("ascii")
     if isinstance(value, str):
         return _escape_spreadsheet_formula(value)
     return value

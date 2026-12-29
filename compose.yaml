@@ -13,6 +13,8 @@
 #   POSTGRES_PASSWORD       required
 #   POSTGRES_USER           default scvmun
 #   POSTGRES_DB             default scvmun
+#   WAIVER_MASTER_KEY       required; 32 random bytes (base64) that wrap waiver data keys
+#   WAIVER_RETENTION_ENABLED arms the separate waiver-retention cron job; default false
 #   VITE_TURNSTILE_SITE_KEY public widget key; empty disables the human check
 #   TURNSTILE_SECRET        server-side secret; must agree with the key above
 #   TURNSTILE_HOSTNAMES     required whenever the secret is set, e.g. scvmun.esuhsd.org
@@ -105,6 +107,9 @@ services:
     environment:
       # The driver is spelled out on purpose (see the api service comment).
       DATABASE_URL: *database-url
+      # The encryption migration must encrypt every existing signature before it drops
+      # the old plaintext columns. Same key as the API.
+      WAIVER_MASTER_KEY: ${WAIVER_MASTER_KEY:?set WAIVER_MASTER_KEY in .env}
     depends_on:
       db:
         condition: service_healthy
@@ -128,6 +133,12 @@ services:
       # psycopg 3, which requirements.txt does not install, and the container dies at
       # import with ModuleNotFoundError: No module named 'psycopg'.
       DATABASE_URL: *database-url
+      # Signs and reads every waiver answer with a per-signature data key wrapped by this
+      # master key. It must stay stable: changing it makes existing signatures unreadable.
+      WAIVER_MASTER_KEY: ${WAIVER_MASTER_KEY:?set WAIVER_MASTER_KEY in .env}
+      # Arms the one-shot retention job. setup.py installs the host cron entry when this
+      # is armed; a manually set flag needs the cron installed by hand. Missing = false.
+      WAIVER_RETENTION_ENABLED: ${WAIVER_RETENTION_ENABLED:-false}
       # Empty secret = the human check is off (development). A secret with no hostname
       # list is a misconfiguration that rejects every login by design, so set both or
       # neither.

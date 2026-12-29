@@ -14,8 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import core.monitor
 from core.domain.admin import interface
-from crud.database_schema import Account, Base, WaiverForm, WaiverSignature
-from crud.db import utcnow
+from crud.database_schema import Base, WaiverForm
 
 
 # ---------------------------------------------------------------------------
@@ -68,6 +67,11 @@ def test_a_csv_cell_renders_jsonb_as_compact_sorted_json():
     """Sorted keys are what make two exports of an unchanged database byte-identical."""
     assert interface._csv_cell({"b": 1, "a": 2}) == '{"a":2,"b":1}'
     assert interface._csv_cell([1, 2]) == "[1,2]"
+
+
+def test_a_csv_cell_renders_binary_columns_as_base64():
+    """Encrypted waiver fields are bytes; Python's ``b'...'`` repr is not a backup format."""
+    assert interface._csv_cell(b"\x00\xff") == "base64:AP8="
 
 
 def test_a_csv_cell_leaves_scalars_alone():
@@ -123,11 +127,10 @@ def test_the_export_is_not_redacted(db, factory):
     assert account.identifier in interface.database_csv(db).payload
 
 
-def test_the_export_escapes_a_delegate_signature_name(db, factory):
-    """The signer-supplied name reaches the export, so it must not become a formula."""
-    account = factory.account(role="delegate", identifier="FORMULA-SIGNER")
+def test_the_export_escapes_an_admin_supplied_waiver_title(db):
+    """Text that reaches the export must not become a spreadsheet formula."""
     form = WaiverForm(
-        title="Waiver",
+        title='=HYPERLINK("https://evil.test","click")',
         description="",
         agreement="",
         audience="delegate",
@@ -138,19 +141,6 @@ def test_the_export_escapes_a_delegate_signature_name(db, factory):
         active=True,
     )
     db.add(form)
-    db.flush()
-    db.add(
-        WaiverSignature(
-            form_id=form.id,
-            account_id=account.id,
-            answers={},
-            form_version=1,
-            signature_name='=HYPERLINK("https://evil.test","click")',
-            signatures=[],
-            signed_at=utcnow(),
-            amendments=[],
-        )
-    )
     db.commit()
 
     payload = interface.database_csv(db).payload

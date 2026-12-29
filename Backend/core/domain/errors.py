@@ -530,6 +530,18 @@ class WaiverSignatureNotFound(DomainError):
     """No signature of that id."""
 
 
+class WaiverEncryptionUnavailable(DomainError):
+    """The deployment has no usable WAIVER_MASTER_KEY, so signing is refused.
+
+    This must never fall back to storing plaintext: a waiver that cannot be encrypted is
+    not a waiver that can be accepted.
+    """
+
+
+class WaiverSignatureUnreadable(DomainError):
+    """A stored signature's ciphertext could not be authenticated or decrypted."""
+
+
 class WaiverQuestionInvalid(DomainError):
     """A question set that cannot be stored; the message says which rule failed."""
 

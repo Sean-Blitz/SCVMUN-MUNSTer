@@ -24,6 +24,7 @@ from API.endpoints import api_router
 import core.admin_key
 import core.audit
 import core.captcha
+import core.waiver_crypto
 from crud.db import get_db
 
 API_PREFIX = "/api"
@@ -60,6 +61,15 @@ async def lifespan(app: FastAPI):
         core.audit.technical(
             "admin_key.enabled",
             hint="ADMIN_API_KEY can log in as admin and skip the human check",
+        )
+
+    encryption_problem = core.waiver_crypto.configuration_problem()
+    if encryption_problem:
+        # Signing and reading waiver answers fail closed without this key. Say why at
+        # startup instead of letting the first delegate discover it with a 503.
+        core.audit.technical(
+            "waiver.encryption.unconfigured",
+            hint=encryption_problem,
         )
 
     yield
