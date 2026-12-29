@@ -1,6 +1,9 @@
 # Deployment notes
 
-## nginx: rate limits and body-size caps
+## Bare-metal nginx (optional): rate limits and body-size caps
+
+The Compose deployment uses Caddy, configured in `Frontend/Caddyfile`. This section is for
+the optional nginx install without containers.
 
 Four files here:
 
@@ -165,14 +168,14 @@ defined in [`compose.yaml`](../compose.yaml) at the repository root:
 
 | Container | What it runs | Published |
 | --- | --- | --- |
-| `web` | nginx, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
+| `web` | Caddy, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
 | `api` | FastAPI + uvicorn | nothing |
 | `db` | PostgreSQL 18.6 | nothing |
 | `monitor` | probes the published HTTP/HTTPS entrypoints | nothing |
 | `migrate` | `alembic upgrade head`, then exits | nothing |
 
 Only `web` is reachable from outside. Because the SPA and the API share an origin through
-nginx, CORS is not exercised in this topology.
+Caddy, CORS is not exercised in this topology.
 
 `api` waits for `migrate` to exit successfully, so every `docker compose up` applies the
 pending migrations before the new code can serve a request. A migration that fails stops
@@ -180,10 +183,10 @@ the API from starting and leaves the reason in `docker compose logs migrate`, ra
 letting the API answer 500s against a half-updated schema.
 
 The `monitor` service is separate from the API on purpose: an API restart must not be
-reported as site downtime, and nginx/TLS outages must still be observed while the API is
+reported as site downtime, and proxy/TLS outages must still be observed while the API is
 healthy. Every 30 seconds it requests `/healthz` over both published ports (the host ports
-from `WEB_PORT` and `WEB_TLS_PORT`); nginx proxies that to the API, which checks the
-database. A successful cycle means nginx + API + database all answered publicly. A gap of
+from `WEB_PORT` and `WEB_TLS_PORT`); Caddy proxies that to the API, which checks the
+database. A successful cycle means Caddy + API + database all answered publicly. A gap of
 more than 60 seconds between successful cycles is recorded in the downtime log, which the
 Admin Diagnostics tab reads.
 
@@ -208,7 +211,7 @@ two files in `tls/` next to `compose.yaml`:
 
 [`TLS.md`](TLS.md) is the full procedure: telling which delivered file is which, building
 the chain, the three pre-flight checks, permissions, renewal, and troubleshooting. Read it
-before the first `up`, because nginx will not start without those two files.
+before the first `up`, because Caddy will not start without those two files.
 
 ### 3. Start
 
@@ -240,7 +243,7 @@ event and the starting documents) and `bootstrap.py` prints the admin code **onc
 ```bash
 curl -sI https://your.hostname/ | grep -Ei 'content-security-policy|strict-transport-security'  # CSP + HSTS
 curl -s  https://your.hostname/api/conference      # JSON from the API
-curl -s  https://your.hostname/healthz              # {"status":"ok"} through nginx + API + DB
+curl -s  https://your.hostname/healthz              # {"status":"ok"} through Caddy + API + DB
 curl -sI http://your.hostname/ | grep -i location  # 301 -> https
 docker compose logs -f web
 docker compose logs -f monitor

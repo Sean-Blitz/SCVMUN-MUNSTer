@@ -227,10 +227,10 @@ Field notes:
   sweep runs after the commit and keeps *the newest row's* file, so two overlapping uploads
   cannot leave two files behind: whichever request finishes last removes the other's.
 - **At most `MAX_UPLOADS_PER_HOUR` (5) uploads per delegate in a rolling hour**, then `429` with
-  a `Retry-After` header. That is per *account*, independent of nginx's per-IP limits.
+  a `Retry-After` header. That is per *account*, independent of Caddy's per-IP limits.
 - Rejections: `400` if the file is not a PDF (checked by the `%PDF-` signature, not just the
   name), `413` if it exceeds `PAPER_MAX_MB`, `404` if the account has no delegate profile,
-  `429` for the hourly cap. nginx also answers `429` with the same `{"message": ...}` shape
+  `429` for the hourly cap. Caddy also answers `429` with the same `{"message": ...}` shape
   when the per-IP rate is exceeded before the request reaches the app.
 - Dropping a delegate through the admin hash tooling deletes its stored paper as well.
 
@@ -652,8 +652,8 @@ stored in localStorage, and the database keeps only a salted hash scoped to the 
 
 **Where downtime comes from.** There is no uptime service to ask, so a separate `monitor`
 service keeps the evidence (see `core/monitor.py` and `compose.yaml`). Every 30 s it requests
-`/healthz` over **both** the published HTTP and HTTPS ports. nginx proxies that path to the
-API, whose `/healthz` checks the database, so a successful probe means nginx + API + database
+`/healthz` over **both** the published HTTP and HTTPS ports. Caddy proxies that path to the
+API, whose `/healthz` checks the database, so a successful probe means Caddy + API + database
 all answered through the public ports. A beat is written only when both targets answer; an
 outage is inferred when the next successful beat arrives more than 60 s after the last. Files
 under `LOG_DIR`:

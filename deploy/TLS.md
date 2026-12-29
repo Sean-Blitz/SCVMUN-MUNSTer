@@ -5,7 +5,7 @@ Let's Encrypt automation, because the certificate is issued by a commercial CA a
 by hand. This page is the whole procedure: where the files go, how to assemble them, how to
 check them, and what to do when they expire.
 
-If you would rather terminate TLS somewhere else (a load balancer, Cloudflare, Caddy), see
+If you would rather terminate TLS somewhere else (a load balancer or Cloudflare), see
 [Terminating TLS elsewhere](#terminating-tls-elsewhere) at the end.
 
 ---
@@ -13,7 +13,7 @@ If you would rather terminate TLS somewhere else (a load balancer, Cloudflare, C
 ## What the container expects
 
 Two files, these exact names, in a directory that is mounted read-only at
-`/etc/nginx/tls`:
+`/etc/caddy/tls`:
 
 | File | Contents |
 | --- | --- |
@@ -54,7 +54,7 @@ done
   for very old Android devices. Optional.
 
 A `.csr` file is not needed at runtime. It was the request that produced the certificate;
-nginx never reads it.
+Caddy never reads it.
 
 ## 2. Build the two files
 
@@ -83,7 +83,7 @@ Most deployments do not need it.
 ## 3. Check before you start
 
 Three checks, all of which catch a failure that would otherwise appear as a confusing
-nginx startup error or a browser warning.
+Caddy startup error or a browser warning.
 
 **The key matches the certificate.** These two fingerprints must be identical:
 
@@ -92,8 +92,8 @@ openssl x509 -in tls/fullchain.pem -noout -pubkey | openssl sha256
 openssl pkey -in tls/privkey.pem -pubout | openssl sha256
 ```
 
-If they differ, the certificate was issued from a different CSR or key, and nginx will
-refuse to start with `SSL_CTX_use_PrivateKey ... key values mismatch`.
+If they differ, the certificate was issued from a different CSR or key, and Caddy will
+refuse to start with a certificate/key mismatch.
 
 **The chain is complete.** This must print `OK`:
 
@@ -162,24 +162,21 @@ cat new-certificate.pem new-intermediate.pem > tls/fullchain.pem
 cp new-private-key.pem tls/privkey.pem
 chmod 600 tls/privkey.pem
 
-# nginx reads the certificate at startup, so a restart is what activates it
+# Caddy reads the certificate at startup, so a restart is what activates it
 docker compose restart web
 docker compose ps
 ```
-
-`docker compose exec web nginx -s reload` also works and avoids a few seconds of downtime,
-but `restart` is the one that cannot go wrong.
 
 ## 6. Troubleshooting
 
 | Symptom | Cause |
 | --- | --- |
-| nginx exits with `cannot load certificate "/etc/nginx/tls/fullchain.pem"` | the mount is empty or the filenames differ. `TLS_DIR` must contain exactly `fullchain.pem` and `privkey.pem` |
+| Caddy exits at startup with a certificate-load error | the mount is empty or the filenames differ. `TLS_DIR` must contain exactly `fullchain.pem` and `privkey.pem` |
 | `key values mismatch` | the key and certificate do not belong together — check the two fingerprint commands above |
 | Browser: `NET::ERR_CERT_AUTHORITY_INVALID`, `curl` works | the intermediate is missing from `fullchain.pem` |
 | Browser: `NET::ERR_CERT_COMMON_NAME_INVALID` | the hostname is not covered by the certificate's SANs, or DNS points at a different machine |
 | Redirect loop | something in front is already terminating TLS and forwarding as HTTP; see below |
-| `web` healthy, `/` returns 502 on an API call | the `api` container is down — that is its healthcheck's job, not nginx's |
+| `web` healthy, `/` returns 502 on an API call | the `api` container is down — that is its healthcheck's job, not the proxy's |
 | `web` unhealthy but the site works | the certificate has under 30 days left — that is the renewal warning |
 
 ## Terminating TLS elsewhere
@@ -189,18 +186,10 @@ becomes the entry point and the certificate mount is only needed for direct acce
 things must change, and the second is the one people forget:
 
 1. Stop publishing 443, or keep it for direct access only.
-2. **The rate limits break.** `limit_req_zone` in `Frontend/nginx/scvmun.conf` keys on
-   `$binary_remote_addr`, which becomes the proxy's address — so the whole conference shares
-   one bucket and gets 429s under load. Add the provider's real-IP directives first, e.g. for
-   Cloudflare:
+2. **The rate limits break.** The rate-limit zones in `Frontend/Caddyfile` key on
+   `{remote_host}`, which becomes the front proxy's address — so the whole conference shares
+   one bucket and gets 429s under load. Configure Caddy to trust the provider's addresses
+   and derive the client IP from its header, then key the limits on that client IP before
+   enabling the front proxy.
 
-   ```nginx
-   set_real_ip_from <cloudflare ranges>;
-   real_ip_header CF-Connecting-IP;
-   ```
-
-   and for a container proxy on the compose network, `real_ip_header X-Forwarded-For;` plus
-   the network's subnet in `set_real_ip_from`.
-
-`deploy/nginx/` holds the equivalent configuration for a bare-metal nginx install, which
-is useful as a reference for the same rate limits and body caps.
+`deploy/nginx/` remains as the configuration for a bare-metal nginx install.
