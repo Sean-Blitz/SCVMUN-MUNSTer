@@ -1,0 +1,203 @@
+# Caddy equivalent of nginx/scvmun.conf, for the frontend container.
+#
+# The frontend Dockerfile copies this to /etc/caddy/Caddyfile and the Vite build to /srv.
+# The manually issued certificate files are mounted read-only at /etc/caddy/tls
+# (fullchain.pem and privkey.pem).
+#
+# Rate limiting uses the caddy-ratelimit plugin, which is not part of the official
+# Caddy image. The frontend Dockerfile builds it in with:
+#
+#     xcaddy build --with github.com/mholt/caddy-ratelimit
+#
+# The paths, headers, upload limits and error responses below deliberately mirror
+# nginx/scvmun.conf. Frontend/Dockerfile also checks this certificate's remaining
+# lifetime for the container healthcheck.
+{
+	# The certificate is issued and renewed by hand. Never let Caddy obtain one or
+	# install an automatic HTTP-to-HTTPS redirect; the redirect below is explicit.
+	auto_https off
+
+	# nginx publishes TCP ports only. HTTP/3 would use UDP 443, so leave it off.
+	servers {
+		protocols h1 h2
+	}
+}
+
+# --- shared upstream settings ------------------------------------------------
+# Caddy resolves the Docker service name again as replicas change; it does not
+# keep the first address forever, as a literal nginx upstream would. The API is
+# reached only on the compose network, so forwarded client details can be replaced
+# rather than appended to values supplied by the caller.
+(api_proxy) {
+	reverse_proxy api:8000 {
+		lb_policy least_conn
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# --- HTTP: probes and the redirect -------------------------------------------
+:80 {
+	@health path /healthz /healthz-web
+	log_skip @health
+	log {
+		output stdout
+		format json
+	}
+
+	# Equivalent to nginx location = /healthz-web. It is never redirected.
+	handle /healthz-web {
+		header Content-Type text/plain
+		respond "ok" 200
+	}
+
+	# The availability monitor proves proxy + API + database through this route.
+	handle /healthz {
+		import api_proxy
+	}
+
+	handle {
+		redir https://{host}{uri} 301
+	}
+}
+
+# --- HTTPS: the application --------------------------------------------------
+https://:443 {
+	# Manual certificate, exactly the files nginx used. The read-only mount means
+	# Caddy cannot overwrite or renew them. Restart Caddy after replacing them.
+	tls /etc/caddy/tls/fullchain.pem /etc/caddy/tls/privkey.pem {
+		protocols tls1.2 tls1.3
+	}
+
+	# Access logs replace nginx's combined access log, but not the health probes.
+	@health path /healthz /healthz-web
+	log_skip @health
+	log {
+		output stdout
+		format json
+	}
+
+	# Browser security headers. Unlike nginx locations with their own add_header,
+	# Caddy's site-level header handler also applies these to the SPA responses.
+	header {
+		Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src 'self' blob: https://challenges.cloudflare.com; upgrade-insecure-requests"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Strict-Transport-Security "max-age=31536000"
+	}
+
+	root * /srv
+	encode zstd gzip
+
+	# --- rate limits ---------------------------------------------------------
+	# Same three steady-state limits and per-client buckets as nginx. Caddy uses a
+	# sliding window rather than nginx's leaky bucket, so it does not reproduce
+	# nginx's separate burst allowances. The two upload routes share one bucket,
+	# as they did in nginx.
+	rate_limit {
+		zone general {
+			match {
+				path /api/*
+				not path /api/auth/* /api/delegate/upload-paper /api/admin/program/images*
+			}
+			key {remote_host}
+			events 60
+			window 1m
+		}
+
+		zone auth {
+			match {
+				path /api/auth/*
+			}
+			key {remote_host}
+			events 10
+			window 1m
+		}
+
+		zone upload {
+			match {
+				path /api/delegate/upload-paper /api/admin/program/images*
+			}
+			key {remote_host}
+			events 6
+			window 1m
+		}
+	}
+
+	# nginx generated JSON for its own 429s. Only handler errors reach here; a 429
+	# returned by the API is passed through unchanged by reverse_proxy.
+	handle_errors {
+		@rate_limited expression {err.status_code} == 429
+		handle @rate_limited {
+			header Content-Type application/json
+			respond `{"message":"Too many requests. Please slow down and try again shortly."}` 429
+		}
+	}
+
+	# --- API routing and upload limits ---------------------------------------
+	# The 12 MB and 6 MB caps sit just above the app's own 10 MB and 5 MB limits,
+	# so the app still gets to produce its own 413 for files it rejects.
+	handle /api/delegate/upload-paper {
+		request_body {
+			max_size 12MB
+		}
+		import api_proxy
+	}
+
+	handle /api/admin/program/images* {
+		request_body {
+			max_size 6MB
+		}
+		import api_proxy
+	}
+
+	handle /api/auth/* {
+		request_body {
+			max_size 1MB
+		}
+		import api_proxy
+	}
+
+	handle /api/* {
+		request_body {
+			max_size 1MB
+		}
+		import api_proxy
+	}
+
+	handle /healthz {
+		import api_proxy
+	}
+
+	# --- the SPA -------------------------------------------------------------
+	# Vite emits hashed asset names, so these can be cached for 30 days.
+	handle /assets/* {
+		header Cache-Control "max-age=2592000"
+		file_server
+	}
+
+	# The service worker must be revalidated, or a deploy cannot reach clients
+	# that already have it.
+	handle /sw.js {
+		header Cache-Control "no-cache"
+		file_server
+	}
+
+	handle /index.html {
+		header Cache-Control "no-store"
+		file_server
+	}
+
+	# Everything else: serve a real file, or fall back to index.html. The fallback
+	# is what makes an SPA route work on a page refresh. Evaluating the header
+	# after try_files makes a rewritten fallback inherit index.html's no-store too.
+	@index path / /index.html
+	handle {
+		route {
+			try_files {path} {path}/ /index.html
+			header @index Cache-Control "no-store"
+			file_server
+		}
+	}
+}
