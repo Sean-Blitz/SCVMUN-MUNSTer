@@ -1,7 +1,8 @@
-# SCVMUN Platform - four long-running containers plus a one-shot migration job on one host.
+# SCVMUN Platform - four long-running services plus a one-shot migration job on one host.
+# The API service may run several containers; Caddy discovers all of them.
 #
-#   web      Caddy + the Vite build, terminates TLS, publishes 80 and 443, proxies /api to api
-#   api      FastAPI + uvicorn, reachable only from web
+#   web      Caddy + the Vite build, terminates TLS, publishes 80 and 443, balances across api
+#   api      FastAPI + uvicorn, API_REPLICAS containers, reachable only from web
 #   db       PostgreSQL 18.6, reachable only from api
 #   monitor  probes the published HTTP/HTTPS ports and records availability/downtime
 #   migrate  one-shot: applies pending Alembic migrations, then exits; api waits for it
@@ -20,6 +21,10 @@
 #   SCVMUN_TAG              image tag to build/pull, default "local"
 #   WEB_PORT / WEB_TLS_PORT host ports to publish, default 80 and 443
 #   TLS_DIR                 directory holding fullchain.pem and privkey.pem, default ./tls
+#   API_REPLICAS            API containers to run, default 2
+#   API_DB_POOL_SIZE        SQLAlchemy connections kept open per API container, default 5
+#   API_DB_MAX_OVERFLOW     extra SQLAlchemy connections per API container, default 5
+#   POSTGRES_MAX_CONNECTIONS  database-wide connection cap, default 100
 #
 # TLS is REQUIRED: Caddy will not start without the two files in TLS_DIR. Put them there
 # before the first `up` - deploy/TLS.md explains how to build them and what permissions
@@ -83,6 +88,12 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 5
+    # Keep the server-wide connection limit explicit because every API replica owns a
+    # separate SQLAlchemy pool. Budget:
+    # API_REPLICAS * (API_DB_POOL_SIZE + API_DB_MAX_OVERFLOW) + headroom.
+    # The default 100 fits eight saturated API replicas at 10 connections each, with spare
+    # connections for migrations and administration. Raise this before running more.
+    command: ["postgres", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-100}"]
     restart: unless-stopped
     # Postgres gets a clean shutdown instead of the default 10s SIGKILL.
     stop_grace_period: 1m
@@ -107,6 +118,11 @@ services:
   # --- backend ---------------------------------------------------------------
   api:
     <<: *api-image
+    # Compose scales this service without a fixed container name. Caddy resolves the
+    # service DNS name and discovers the current replica addresses; no API hostname has
+    # to be added to its configuration when the count changes.
+    deploy:
+      replicas: ${API_REPLICAS:-2}
     environment:
       # The driver is spelled out on purpose. A bare postgresql:// makes SQLAlchemy load
       # psycopg 3, which requirements.txt does not install, and the container dies at
@@ -127,6 +143,10 @@ services:
       # The SPA and the API share an origin through Caddy, so CORS is not exercised in
       # this topology. Set this only if something will call the API cross-origin.
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}
+      # These are per-container pools, not a shared pool. Keeping each small is what lets
+      # several replicas share PostgreSQL's connection limit; see the db service above.
+      DB_POOL_SIZE: ${API_DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${API_DB_MAX_OVERFLOW:-5}
     volumes:
       # Uploaded papers, Event Program images, both audit logs and the availability files.
       # A named volume inherits the image's uid 10001 ownership on first mount; a bind mount would need
@@ -138,9 +158,10 @@ services:
       # The API must not serve requests against a schema that is one migration behind.
       migrate:
         condition: service_completed_successfully
-    # uvicorn finishes an upload in flight before shutting down on SIGTERM.
-    # The healthcheck is defined in Backend/Dockerfile - it is inherited, not repeated,
-    # and web's depends_on below relies on it.
+    # uvicorn finishes an upload in flight before shutting down on SIGTERM. Allow more
+    # than its 30s graceful-shutdown timeout so Compose does not SIGKILL it first.
+    stop_grace_period: 45s
+    # The healthcheck is defined in Backend/Dockerfile and is inherited by every replica.
     init: true
     restart: unless-stopped
 
@@ -167,7 +188,11 @@ services:
       - ${TLS_DIR:-./tls}:/etc/caddy/tls:ro
     depends_on:
       api:
-        condition: service_healthy
+        # Start Caddy once the API containers exist, not after every replica is healthy.
+        # Caddy can serve from whichever replicas are answering and retries health probes
+        # across the others. Waiting for every replica would make one bad container block
+        # the whole public entrypoint.
+        condition: service_started
     restart: unless-stopped
     # Healthcheck is defined in Frontend/Dockerfile. It probes the SPA *and* the
     # certificate's remaining lifetime, so an expiring certificate shows up as an

@@ -24,13 +24,56 @@
 }
 
 # --- shared upstream settings ------------------------------------------------
-# Caddy resolves the Docker service name again as replicas change; it does not
-# keep the first address forever. The API is
-# reached only on the compose network, so forwarded client details can be replaced
-# rather than appended to values supplied by the caller.
+# Docker DNS returns one A record per API replica. The dynamic resolver refreshes that
+# list every five seconds, so scaling up or down changes the available backends without
+# editing or reloading this file. The API is reached only on the compose network, so
+# forwarded client details can be replaced rather than appended to caller-supplied values.
+(api_upstreams) {
+	dynamic a {
+		name api
+		port 8000
+		refresh 5s
+		versions ipv4
+	}
+	# No affinity: consecutive requests may go to different replicas. The API keeps its
+	# state in PostgreSQL and the shared app-data volume, so it does not need sticky sessions.
+	lb_policy least_conn
+}
+
 (api_proxy) {
 	reverse_proxy api:8000 {
-		lb_policy least_conn
+		import api_upstreams
+		# GETs are retried after a transport failure (Caddy's default retry rule) while a
+		# request with a body is not replayed once it may have reached a backend.
+		lb_retries 2
+		lb_try_duration 3s
+		# Remember connection failures briefly so the next request skips that replica.
+		fail_duration 10s
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# Health is a separate proxy so it can retry when a replica accepts the connection but
+# answers unhealthy (a 503 from a broken database connection, for example). It tries the
+# other replicas rather than treating the first response as the whole service's status.
+(api_health) {
+	reverse_proxy api:8000 {
+		import api_upstreams
+		lb_retries 10
+		lb_try_duration 3s
+		lb_retry_match {
+			expression `{rp.status_code} != 200`
+		}
+		# Keep a failing replica out of the health rotation for a few seconds, then let
+		# it recover. This handler's passive-health state is separate from normal API
+		# traffic, so an application 5xx cannot remove a replica from serving users.
+		fail_duration 5s
+		unhealthy_status 5xx
+		# A hung API must not hold the health route open indefinitely; fail over instead.
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 2s
+		}
 		header_up X-Real-IP {remote_host}
 	}
 }
@@ -52,7 +95,7 @@
 
 	# The availability monitor proves proxy + API + database through this route.
 	handle /healthz {
-		import api_proxy
+		import api_health
 	}
 
 	handle {
@@ -166,7 +209,7 @@ https://:443 {
 	}
 
 	handle /healthz {
-		import api_proxy
+		import api_health
 	}
 
 	# --- the SPA -------------------------------------------------------------
