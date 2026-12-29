@@ -2,15 +2,15 @@
 
 The API being alive is not the same thing as the site being reachable. The monitor therefore
 runs as its own container (the `monitor` service in compose.yaml), not inside the API: the
-API staying up while nginx, TLS, or the published ports are down is exactly the outage the
+API staying up while Caddy, TLS, or the published ports are down is exactly the outage the
 dashboard must not hide.
 
 Every cycle it probes the URLs in `MONITOR_TARGETS`. In the Compose deployment those are the
-host-published HTTP and HTTPS ports, both requested at `/healthz`, which nginx proxies to the
-API. That endpoint checks the database, so a healthy cycle means nginx + API + database all
-answered through the public ports. A beat is written only when every target answers; an
-outage is inferred from the gap between successful beats, because nothing can report an
-outage while the host itself is down.
+host-published HTTP and HTTPS ports, both requested at `/healthz`, which Caddy load-balances
+across the API replicas. That endpoint checks the database, so a healthy cycle means Caddy,
+at least one API replica and database all answered through the public ports. A beat is
+written only when every target answers; an outage is inferred from the gap between successful
+beats, because nothing can report an outage while the host itself is down.
 
     LOG_DIR/heartbeat.log     the last few successful beats, trimmed - used only to answer
                               "when was the last success?" so it never grows.

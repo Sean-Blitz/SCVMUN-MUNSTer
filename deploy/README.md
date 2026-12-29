@@ -163,13 +163,14 @@ Startup tells you which state you are in, in the technical log:
 
 ## Self-hosting with Docker Compose
 
-The supported deployment is four long-running containers plus a one-shot migration job,
-defined in [`compose.yaml`](../compose.yaml) at the repository root:
+The supported deployment is four long-running services plus a one-shot migration job,
+defined in [`compose.yaml`](../compose.yaml) at the repository root. The API service can
+run more than one container:
 
 | Container | What it runs | Published |
 | --- | --- | --- |
 | `web` | Caddy, the Vite build, TLS termination, the `/api` proxy | 80 and 443 |
-| `api` | FastAPI + uvicorn | nothing |
+| `api` | FastAPI + uvicorn, one or more replicas | nothing |
 | `db` | PostgreSQL 18.6 | nothing |
 | `monitor` | probes the published HTTP/HTTPS entrypoints | nothing |
 | `migrate` | `alembic upgrade head`, then exits | nothing |
@@ -190,6 +191,45 @@ database. A successful cycle means Caddy + API + database all answered publicly.
 more than 60 seconds between successful cycles is recorded in the downtime log, which the
 Admin Diagnostics tab reads.
 
+### API replicas and database connections
+
+`API_REPLICAS` (default `2`) sets how many API containers Compose runs. Each keeps one
+uvicorn worker, so each has its own Python process and GIL. Caddy looks up the Docker
+service name every five seconds, discovers all replica addresses, and spreads requests
+with least-connections load balancing. There is no sticky-session policy. A new replica
+joins the rotation without a Caddy restart, and a removed one disappears after the DNS
+refresh.
+
+The API authenticates sessions through PostgreSQL, stores uploads and audit logs on the
+shared `app-data` volume, and leaves per-IP rate limiting at Caddy. It therefore does not
+need one request path to keep reaching the same replica.
+
+Scale with `API_REPLICAS` in `.env` and run `docker compose up -d`, or use
+`docker compose up -d --scale api=4` for a one-off change. When running an administrative
+command in a scaled service, select a container explicitly with `--index`, for example
+`docker compose exec --index 1 api ...`.
+
+The public `/healthz` probe is load-balanced too. Its Caddy handler retries another replica
+when one fails, times out, or answers anything other than `200`, so the probe reflects
+whether at least one API and the database are working, not whether one fixed container is.
+If every replica is failing, the probe fails. Individual containers also retain their own
+Docker health checks for `docker compose ps`; those checks do not control Caddy's routing.
+
+Each process owns a separate SQLAlchemy connection pool: it keeps up to
+`API_DB_POOL_SIZE` connections open and may open `API_DB_MAX_OVERFLOW` more during a burst.
+The defaults are five plus five per replica, so eight fully saturated replicas use at most
+80 of PostgreSQL's 100 default connections, leaving room for migrations and administration.
+Before raising the replica count past that, raise `POSTGRES_MAX_CONNECTIONS` or lower the
+per-replica pools so that:
+
+```text
+API_REPLICAS * (API_DB_POOL_SIZE + API_DB_MAX_OVERFLOW) + spare <= POSTGRES_MAX_CONNECTIONS
+```
+
+The 80/100 example uses 20 connections as spare. More replicas also mean more Python
+processes and memory; a pool is not shared memory, it is each process's set of reusable
+PostgreSQL connections.
+
 ### 1. Configure
 
 ```bash
@@ -199,7 +239,8 @@ chmod 600 .env
 
 `POSTGRES_PASSWORD` is required — compose refuses to start without it, by design. Every key
 is documented in `.env.example`; the ones most deployments change are `TURNSTILE_SECRET` /
-`TURNSTILE_HOSTNAMES` (set both or neither) and `SCVMUN_TAG` (the image version).
+`TURNSTILE_HOSTNAMES` (set both or neither), `SCVMUN_TAG` (the image version), and
+`API_REPLICAS` (the number of API containers).
 
 ### 2. TLS
 
@@ -334,9 +375,9 @@ deletes every session and signs the account out. The dashboard's **Reissue** but
 for delegates and chairs. For an advisor, admin or any other account, use the CLI:
 
 ```bash
-sudo docker compose exec -T api python -m crud.reissue_hash --role admin   # list + ids
-sudo docker compose exec -T api python -m crud.reissue_hash --id 3
-sudo docker compose exec -T api python -m crud.reissue_hash --code AB12CD34
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --role admin   # list + ids
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --id 3
+sudo docker compose exec -T --index 1 api python -m crud.reissue_hash --code AB12CD34
 ```
 
 Listing is the default and changes nothing. The reissue prints the new access code; the
@@ -355,8 +396,11 @@ produces a confusing symptom when ignored.
 - **The driver must be spelled out** in `DATABASE_URL`: `postgresql+psycopg2://…`. A bare
   `postgresql://` makes SQLAlchemy load psycopg 3, which is not installed, and the API
   container dies at import.
-- **One worker.** The audit handlers and the module state in `core/controls.py` are
-  per-process, so `--workers` above 1 splits the audit log and the in-memory rubric state.
+- **One worker per API container.** Scale with `API_REPLICAS`, not uvicorn's `--workers`:
+  each container is one process with its own GIL and database pool, and Caddy balances
+  requests across the containers. Sessions and rubrics live in PostgreSQL, and uploads
+  and the append-only audit logs use the shared app-data volume, so replicas need no
+  sticky sessions.
 - **`/data` is where the state lives** — papers, Event Program images, both audit logs, the
   availability files (`heartbeat.log`, `downtime.log`, `monitor.liveness`). It is the
   `app-data` volume. Delete

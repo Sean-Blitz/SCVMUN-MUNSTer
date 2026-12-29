@@ -652,11 +652,13 @@ stored in localStorage, and the database keeps only a salted hash scoped to the 
 
 **Where downtime comes from.** There is no uptime service to ask, so a separate `monitor`
 service keeps the evidence (see `core/monitor.py` and `compose.yaml`). Every 30 s it requests
-`/healthz` over **both** the published HTTP and HTTPS ports. Caddy proxies that path to the
-API, whose `/healthz` checks the database, so a successful probe means Caddy + API + database
-all answered through the public ports. A beat is written only when both targets answer; an
-outage is inferred when the next successful beat arrives more than 60 s after the last. Files
-under `LOG_DIR`:
+`/healthz` over **both** the published HTTP and HTTPS ports. Caddy load-balances that path
+across the API replicas, retries another replica when one fails or does not answer `200`,
+and forwards the API's `/healthz`, which checks the database. A successful probe therefore
+means Caddy, at least one API and the database answered through the public ports; it does
+not require every replica to be healthy. A beat is written only when both targets answer;
+an outage is inferred when the next successful beat arrives more than 60 s after the last.
+Files under `LOG_DIR`:
 
 | file | written | read by |
 | --- | --- | --- |

@@ -89,10 +89,10 @@ Register" on the login page.
 
 ## Docker Usage
 
-The whole platform runs as four containers — Caddy serving the built SPA and terminating
-TLS, the FastAPI backend, PostgreSQL, and the availability monitor that records downtime
-when the published HTTP/HTTPS entrypoints stop reaching a healthy API and database — plus
-a one-shot migration job that runs before the API:
+The whole platform runs as four services — Caddy serving the built SPA, terminating TLS
+and balancing across one or more FastAPI containers, PostgreSQL, and the availability
+monitor that records downtime when the published HTTP/HTTPS entrypoints stop reaching a
+healthy API and database — plus a one-shot migration job that runs before the API:
 
 ```bash
 cp .env.example .env          # set POSTGRES_PASSWORD at minimum
