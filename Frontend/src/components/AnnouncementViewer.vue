@@ -10,12 +10,6 @@
   >
     <header class="viewer-head">
       <div class="viewer-heading">
-        <span class="viewer-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-            <path d="M10 21h4" />
-          </svg>
-        </span>
         <h2 :id="titleId" data-announcement-heading tabindex="-1">
           {{ preview ? 'Announcement preview' : 'Announcement' }}
         </h2>
@@ -97,7 +91,6 @@ defineExpose({ scrollToTop })
   flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(3, 4, 94, 0.12);
-  border-top: 3px solid #e8c604;
   border-radius: 18px;
   background: linear-gradient(180deg, #ffffff 0%, #fffdf6 100%);
   color: #03045e;
@@ -124,21 +117,9 @@ defineExpose({ scrollToTop })
   min-width: 0;
 }
 
-.viewer-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border: 1px solid rgba(232, 198, 4, 0.8);
-  border-radius: 10px;
-  background: #fff9d7;
-  color: #03045e;
-}
-
 .viewer-heading h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.5rem;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
