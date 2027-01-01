@@ -141,23 +141,23 @@
               </div>
 
               <div class="button-group">
-                <SoapBubbleButton
-                  class="btn-glass btn-glass-primary"
+                <button
+                  type="button"
+                  class="placard-btn placard-btn-primary"
                   :disabled="isLoading || captchaPending"
-                  :material="loginMaterial"
                   @click="handleLogin"
                 >
                   Log In
-                </SoapBubbleButton>
+                </button>
 
-                <SoapBubbleButton
-                  class="btn-glass"
+                <button
+                  type="button"
+                  class="placard-btn"
                   :disabled="isLoading || captchaPending"
-                  :material="registerMaterial"
                   @click="handleRegister"
                 >
                   First-Time Register
-                </SoapBubbleButton>
+                </button>
               </div>
             </form>
 
@@ -190,7 +190,6 @@ import { getHomeRouteForRole } from '@/router'
 import apiClient from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import SoapBubbleButton from '@/components/soap-bubble/SoapBubbleButton.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -259,47 +258,6 @@ onMounted(loadLoginLinks)
 onBeforeUnmount(() => {
   clearTimeout(linksFallbackTimer)
 })
-
-// Soap-bubble material: the approved light-glass preset (the page is white) plus the
-// catalogue preview's lighting and reflection settings.
-const bubbleGlass = {
-  glass: 0.95,
-  iridescence: 0.5,
-  filmScale: 4.85,
-  oilOpacity: 1,
-  oilCoverage: 0.73,
-  oilEdge: 18,
-  oilEdgeFade: 2.33,
-  clearCenter: 0.57,
-  thickness: 480,
-  drainage: 0.35,
-  swirl: 0.5,
-  reflectivity: 1.3,
-  refraction: 0.15,
-  dispersion: 1,
-  bevel: 14,
-  environment: 'soft',
-  // Upright outer window, inverted inner reflection, no glint, no twin window.
-  windowLength: 1.3,
-  windowMargin: 0.85,
-  windowBend: 0.75,
-  windowSize: 0.75,
-  windowWidth: 0.8,
-  windowGradient: 0.96,
-  windowHead: 0.7,
-  windowTail: 0.6,
-  glintSize: 1.65,
-  glintIntensity: 0,
-  glintDistance: -0.45,
-  glintHeight: 0.65,
-  windowIntensity: 0.85,
-  windowTwin: false,
-  bottomShadeColor: '#ffffff'
-}
-
-// Log In carries the primary weight by tinting the same film navy; Register stays clear.
-const loginMaterial = { ...bubbleGlass, tint: '#03045e', opacity: 0.82 }
-const registerMaterial = { ...bubbleGlass }
 
 // ---------- Human check (Cloudflare Turnstile) ----------
 // The site key is public and baked in at build time, so leaving it unset disables the
@@ -857,19 +815,112 @@ const handleRegister = async () => {
   margin-top: 12px;
 }
 
-/* Bubble buttons: layout and label only. The film, its wobble and its press
-   squash are drawn by the soap-bubble renderer on the button's own canvas. */
-.btn-glass {
+/* Placard buttons: a delegate nameplate resting on the paper sheet. The warm,
+   slightly transparent fill lets the print and globe lines show through, and the
+   hairline navy edge keeps the card part of the page instead of floating on it.
+   The navy band with a gold rule is what gives the primary its quiet weight. */
+.placard-btn {
+  position: relative;
   flex: 1;
-  min-height: 60px;
-  padding: 0 26px;
-  font-size: 1.03rem;
-  letter-spacing: 0.02em;
+  min-height: 58px;
+  padding: 15px 22px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(3, 4, 94, 0.26);
+  border-radius: 3px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 246, 0.86) 0%,
+    rgba(247, 241, 226, 0.86) 100%
+  );
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 1px 1px rgba(3, 4, 94, 0.08),
+    0 8px 16px -12px rgba(3, 4, 94, 0.45);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
+}
+
+/* Two hairline rules run in from the left and right edges and stop just short of
+   the middle, so they never meet at the centre. Gold marks the primary action,
+   blue the registration. */
+.placard-btn::before,
+.placard-btn::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  width: calc(50% - 8px);
+  height: 2px;
+  background: var(--ink);
+  transition: background-color 0.18s ease;
+}
+
+.placard-btn::before {
+  left: 0;
+  border-radius: 0 2px 2px 0;
+}
+
+.placard-btn::after {
+  right: 0;
+  border-radius: 2px 0 0 2px;
+}
+
+.placard-btn-primary {
+  border-color: rgba(3, 4, 94, 0.55);
   color: var(--ink);
 }
 
-.btn-glass-primary {
-  color: #ffffff;
+.placard-btn-primary::before,
+.placard-btn-primary::after {
+  background: var(--gold);
+}
+
+.placard-btn:hover:not(:disabled) {
+  border-color: rgba(3, 4, 94, 0.48);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 253, 246, 0.97) 0%,
+    rgba(243, 236, 216, 0.97) 100%
+  );
+  color: var(--ink);
+}
+
+.placard-btn-primary:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: linear-gradient(180deg, #0a1170 0%, #03045e 100%);
+  color: #fff9e6;
+}
+
+.placard-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 2px rgba(3, 4, 94, 0.2),
+    0 1px 1px rgba(3, 4, 94, 0.08);
+}
+
+.placard-btn:focus-visible {
+  outline: 2px solid #009ddb;
+  outline-offset: 3px;
+}
+
+.placard-btn:disabled {
+  cursor: wait;
+  opacity: 0.55;
+  transform: none;
 }
 
 .captcha-group {
@@ -1008,9 +1059,9 @@ const handleRegister = async () => {
     margin-bottom: 30px;
   }
 
-  .btn-glass {
+  .placard-btn {
     min-height: 56px;
-    font-size: 1rem;
+    font-size: 0.86rem;
   }
 }
 

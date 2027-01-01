@@ -134,8 +134,6 @@ Contributions are welcome! Please follow these steps:
 ## License
 Distributed under the MIT License. See `LICENSE.txt` for more information.
 
-Note: the folder Frontend/src/components/soap-bubble is not covered by this MIT license and is not owned by the repository owners. See files for its own specific ReactDrops Component License 1.0.
-
 ## Contact
 This project is maintained by the Santa Teresa High School Model United Nations tech team. We are a small group of part-time student developers. If you have any questions, we will try to respond as soon as possible, but please be aware of our student schedules.
 
