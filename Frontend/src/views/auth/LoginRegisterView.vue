@@ -775,8 +775,9 @@ const handleRegister = async () => {
      to the left of the logo above it. Indenting the content box by one full step moves it
      back by exactly half - measured at 1.25px before and 0.25px after. */
   --tracking: 0.2em;
-  font-size: 0.9rem;
-  font-weight: 400;
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  font-weight: 700;
   text-transform: uppercase;
   text-align: center;
   letter-spacing: var(--tracking);

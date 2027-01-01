@@ -405,9 +405,7 @@ def get_awards_overview(
         Return every committee's award assignments as country + award pairs.
 
         This is the read-only conference-wide report the CLI exposed; the chair-facing,
-        writable award routes stay in chairs.py (§7).
-
-        TODO: aggregate the assignments stored by POST /chair/awards/{delegate_id}."""
+        writable award routes stay in chairs.py (§7)."""
     return awards_domain.get_awards_overview(db)
 
 

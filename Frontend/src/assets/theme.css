@@ -3,11 +3,14 @@
  *
  * One place for the conference's type and colour.
  *
- * Two faces, because one face cannot do both jobs well:
+ * Three faces, each with one job:
  *   --font-display  the typewriter mark, for the wordmark and headings only.
+ *   --font-serif    a bold serif accent used where a heading should feel
+ *                   printed rather than typed (the sign-in title).
  *   --font-ui       a sans for anything read as prose: body copy, tables,
  *                   labels, form fields, buttons.
- * Special Elite and Roboto are self-hosted (no external request) and loaded here.
+ * Special Elite, Playfair Display and Roboto are self-hosted (no external
+ * request) and loaded here.
  * Palette: deep navy, gold rule, cyan accent, paper - the colours the login
  * wordmark, medallion and delegate dashboard already use.
  * ============================================================================= */
@@ -46,6 +49,19 @@
     U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* Playfair Display is proportional and only the 700 cut is shipped: it is used
+   for one bold accent heading, not for running text. */
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./fonts/playfair-display-700-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
 :root {
   --scv-navy: #03045e;
   --scv-navy-deep: #00007e;
@@ -54,6 +70,9 @@
   --scv-paper: #fbf7ea;
 
   --font-display: 'Special Elite', 'Courier New', ui-monospace, monospace;
+
+  /* A proportional serif for heading accents; Georgia is the web-safe fallback. */
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 
   /* Roboto first, with Arial as the web-safe fallback when the font files cannot be
      loaded. */
