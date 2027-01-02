@@ -36,7 +36,7 @@
       <section class="availability-panel" aria-labelledby="availability-heading">
         <div class="panel-heading">
           <h2 id="availability-heading">Daily availability</h2>
-          <p>Each block is one day in your local time. Hover or tap a block for details.</p>
+          <p>Hover or tap for details</p>
         </div>
 
         <div v-if="state === 'loading'" class="status-loading" aria-live="polite">
@@ -59,7 +59,7 @@
 
       <aside class="availability-notice" aria-labelledby="availability-notice-heading">
         <h2 id="availability-notice-heading">A note on availability</h2>
-        <p>{{ AVAILABILITY_NOTICE }}</p>
+        <p>{{ AVAILABILITY_NOTICE_BEFORE }}<strong>{{ AVAILABILITY_NOTICE_EMPHASIS }}</strong>{{ AVAILABILITY_NOTICE_AFTER }}</p>
       </aside>
     </div>
   </div>
@@ -76,10 +76,14 @@ defineProps({
   revealed: { type: Boolean, default: false }
 })
 
-// Exact wording requested by the conference organisers. Kept as one string so line wrapping
-// in the template cannot add or drop a space.
-const AVAILABILITY_NOTICE =
-  'We cannot guarantee that MUNSTer will remain stable at all times. Our school occasionally experiences issues with network reliability and blackouts, which may cause service outages. We recommend that you complete all pre-conference requirements as soon as possible. Delegates, please avoid submitting position papers just before the deadline. If the site crashes or loads slowly during that time, do not expect an extension.'
+// Exact wording requested by the conference organisers. Split around the one emphasised
+// clause, with the spaces kept in the strings so the rendered sentence is unchanged.
+const AVAILABILITY_NOTICE_BEFORE =
+  'We cannot guarantee that MUNSTer will remain stable at all times. Our school occasionally experiences issues with network reliability and blackouts, which may cause service outages. We recommend that you '
+const AVAILABILITY_NOTICE_EMPHASIS =
+  'complete all pre-conference requirements as soon as possible'
+const AVAILABILITY_NOTICE_AFTER =
+  '. Delegates, please avoid submitting position papers just before the deadline. If the site crashes or loads slowly during that time, do not expect an extension.'
 
 const state = ref('loading')
 const errorMessage = ref('')
@@ -261,7 +265,6 @@ onMounted(loadStatus)
 .availability-notice {
   padding: 24px 26px 26px;
   border: 1px solid rgba(3, 4, 94, 0.14);
-  border-top: 3px solid var(--gold);
   border-radius: 4px;
   background: linear-gradient(
     180deg,
@@ -290,6 +293,10 @@ onMounted(loadStatus)
   text-wrap: pretty;
 }
 
+.availability-notice p strong {
+  font-weight: 700;
+}
+
 .status-loading p {
   margin: 16px 0 0;
   color: var(--ink-soft);
@@ -306,7 +313,7 @@ onMounted(loadStatus)
 
 .skeleton-strip span {
   height: clamp(28px, 3.3vw, 36px);
-  border-radius: 2px;
+  border-radius: 6px;
   background-color: rgba(3, 4, 94, 0.09);
   animation: skeleton-pulse 1.5s ease-in-out infinite alternate;
 }

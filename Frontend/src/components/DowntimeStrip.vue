@@ -247,7 +247,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   padding: 0;
   border: 1px solid rgba(3, 4, 94, 0.15);
-  border-radius: 2px;
+  border-radius: 6px;
   background-color: var(--block-color);
   cursor: pointer;
   transition:
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
   width: 11px;
   height: 11px;
   border: 1px solid rgba(3, 4, 94, 0.16);
-  border-radius: 2px;
+  border-radius: 3px;
   background-color: var(--block-color);
 }
 
