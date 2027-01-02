@@ -88,7 +88,7 @@
 <div v-if="committeeDetail" class="section-card">
   <h2>Chairs ({{ committeeDetail.chairs.length }})</h2>
   <p class="section-desc">
-    Chairs register themselves with their hash through "First-Time Register". If you reissue a
+    Chairs register themselves with their hash through "Register". If you reissue a
     hash, the old one stops working right away.
   </p>
 

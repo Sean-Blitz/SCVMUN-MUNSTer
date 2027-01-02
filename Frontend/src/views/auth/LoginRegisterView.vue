@@ -147,7 +147,18 @@
                   :disabled="isLoading || captchaPending"
                   @click="handleLogin"
                 >
-                  Log In
+                  <span class="placard-flag" :class="{ 'is-empty': !loginFlag }" aria-hidden="true">
+                    <Transition name="placard-flag">
+                      <img
+                        v-if="loginFlag"
+                        :key="loginFlag"
+                        :src="loginFlag"
+                        alt=""
+                        class="placard-flag-img"
+                      />
+                    </Transition>
+                  </span>
+                  <span class="placard-label">Log In</span>
                 </button>
 
                 <button
@@ -156,14 +167,25 @@
                   :disabled="isLoading || captchaPending"
                   @click="handleRegister"
                 >
-                  First-Time Register
+                  <span class="placard-flag" :class="{ 'is-empty': !registerFlag }" aria-hidden="true">
+                    <Transition name="placard-flag">
+                      <img
+                        v-if="registerFlag"
+                        :key="registerFlag"
+                        :src="registerFlag"
+                        alt=""
+                        class="placard-flag-img"
+                      />
+                    </Transition>
+                  </span>
+                  <span class="placard-label">Register</span>
                 </button>
               </div>
             </form>
 
             <p class="registration-note">
               If this is your first time, enter your access code and choose a password, then press
-              <strong>First-Time Register</strong>. Use the same code and password to log in from
+              <strong>Register</strong>. Use the same code and password to log in from
               then on.
             </p>
 
@@ -199,6 +221,41 @@ const toastStore = useToastStore()
 const userHash = ref('')
 const userPassword = ref('')
 const isLoading = ref(false)
+
+// ---------- Placard flags ----------
+// Drop flag SVGs (or PNG/WebP/JPG) into src/assets/flags and they cycle slowly, in
+// filename order. Use a numeric prefix when a specific order matters. The flag box is
+// reserved even while the folder is empty, so the labels already sit to its right.
+// Log In walks the list forwards; Register starts at the other end and walks it back, so
+// the two placards show different flags rather than mirroring each other.
+const FLAG_INTERVAL_MS = 5000
+const flagFiles = import.meta.glob('../../assets/flags/*.{svg,png,jpg,jpeg,webp}', {
+  eager: true,
+  query: '?url',
+  import: 'default'
+})
+const flagUrls = Object.entries(flagFiles)
+  .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+  .map(([, url]) => url)
+const flagIndex = ref(0)
+const loginFlag = computed(() => flagUrls[flagIndex.value] ?? null)
+const registerFlag = computed(
+  () => flagUrls[flagUrls.length - 1 - flagIndex.value] ?? null
+)
+let flagTimer = null
+
+const preloadFlag = (url) => {
+  if (!url) return
+  const image = new Image()
+  image.src = url
+}
+
+const preloadNextFlags = (index) => {
+  if (!flagUrls.length) return
+  const next = index % flagUrls.length
+  preloadFlag(flagUrls[next])
+  preloadFlag(flagUrls[flagUrls.length - 1 - next])
+}
 
 // ---------- Top-of-screen conference links ----------
 // The Event Program is built into the frontend; the other buttons are admin-managed via
@@ -361,6 +418,22 @@ const revealed = ref(prefersReducedMotion())
 let revealTimer = null
 
 const linksRevealed = computed(() => revealed.value && linksLoaded.value)
+
+// Flags advance slowly, and only while the tab is on screen. A single flag (or reduced
+// motion) simply holds still; the first flag shows immediately either way.
+onMounted(() => {
+  if (flagUrls.length < 2 || prefersReducedMotion()) return
+  preloadNextFlags(1)
+  flagTimer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return
+    flagIndex.value = (flagIndex.value + 1) % flagUrls.length
+    preloadNextFlags(flagIndex.value + 1)
+  }, FLAG_INTERVAL_MS)
+})
+
+onBeforeUnmount(() => {
+  if (flagTimer) window.clearInterval(flagTimer)
+})
 
 onMounted(() => {
   if (revealed.value) return
@@ -818,15 +891,18 @@ const handleRegister = async () => {
 /* Placard buttons: a delegate nameplate resting on the paper sheet. The warm,
    slightly transparent fill lets the print and globe lines show through, and the
    hairline navy edge keeps the card part of the page instead of floating on it.
-   The navy band with a gold rule is what gives the primary its quiet weight. */
+   A flag occupies the left of the card and the label is centred in what remains. */
 .placard-btn {
+  --placard-flag-width: 36px;
+  --placard-flag-height: 27px;
   position: relative;
   flex: 1;
   min-height: 58px;
-  padding: 15px 22px 12px;
+  padding: 10px 40px 10px 20px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 8px;
   border: 1px solid rgba(3, 4, 94, 0.26);
   border-radius: 3px;
   background: linear-gradient(
@@ -853,6 +929,50 @@ const handleRegister = async () => {
     color 0.18s ease,
     box-shadow 0.18s ease,
     transform 0.12s ease;
+}
+
+/* Fixed 4:3 flag box: the exact size comes from the two custom properties above. */
+.placard-flag {
+  position: relative;
+  flex: none;
+  width: var(--placard-flag-width);
+  height: var(--placard-flag-height);
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fffdf6;
+  box-shadow:
+    0 0 0 1px rgba(3, 4, 94, 0.18),
+    0 1px 1px rgba(3, 4, 94, 0.08);
+}
+
+.placard-flag.is-empty {
+  background: rgba(3, 4, 94, 0.04);
+  box-shadow: 0 0 0 1px rgba(3, 4, 94, 0.16);
+}
+
+.placard-flag-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.placard-flag-enter-active,
+.placard-flag-leave-active {
+  transition: opacity 0.5s ease;
+}
+
+.placard-flag-enter-from,
+.placard-flag-leave-to {
+  opacity: 0;
+}
+
+.placard-label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
 }
 
 /* Two hairline rules run in from the left and right edges and stop just short of

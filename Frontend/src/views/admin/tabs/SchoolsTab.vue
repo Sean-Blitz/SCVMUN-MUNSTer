@@ -8,7 +8,7 @@
   <h2>Create a School</h2>
   <p class="section-desc">
     Creating a school also creates its advisor account and the advisor's login hash. The advisor
-    claims that hash through "First-Time Register", just as a delegate would. Once the school
+    claims that hash through "Register", just as a delegate would. Once the school
     exists, you can generate delegate hashes on the right.
   </p>
 
