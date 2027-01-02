@@ -16,9 +16,10 @@ beats, because nothing can report an outage while the host itself is down.
                               "when was the last success?" so it never grows.
     LOG_DIR/downtime.log      one line per detected outage, appended and never trimmed.
                               Outages are rare, so this stays tiny, and it is the file the
-                              admin dashboard reads for its "past 7 days" report. Deriving
-                              the report from heartbeat.log instead would lose an incident a
-                              few beats after it ended.
+                              admin dashboard and public Site Status read for their
+                              "past 30 days" reports. Deriving the report from
+                              heartbeat.log instead would lose an incident a few beats after
+                              it ended.
     LOG_DIR/monitor.liveness  the end of the latest probe loop, healthy or not. The monitor
                               container's healthcheck reads its mtime, so a site being down
                               (no beats) is not mistaken for a dead monitor process.
@@ -74,6 +75,10 @@ PROBE_TIMEOUT_SECONDS = 5.0
 
 # Only the last few beats are kept: gap detection reads the final line and nothing else.
 KEEP_BEATS = 5
+
+# The availability report looks back this many days. The log itself is never trimmed, so
+# this is a read horizon rather than a retention limit.
+DEFAULT_REPORT_DAYS = 30
 
 # A gap this large is a clock jump (NTP stepping, a restored snapshot), not an outage, and
 # recording a three-week downtime would poison the dashboard.
@@ -266,8 +271,14 @@ def run_forever(interval: float = HEARTBEAT_SECONDS) -> None:
         time.sleep(interval)
 
 
-def recent_outages(days: int = 7) -> list[Outage]:
-    """Outages that started within the last `days`, newest first.
+def outages_between(
+    window_start: datetime, window_end: datetime
+) -> list[Outage]:
+    """Outages whose recorded interval overlaps `[window_start, window_end)`, newest first.
+
+    The overlap rule matters at the edge of a report: an outage that began just before the
+    window but continued into it is still part of the window. An outage that ended exactly
+    at `window_start` has no overlap and is excluded.
 
     A missing or unreadable file is not an error: it means nothing has been recorded, which
     is what a fresh install looks like and what the dashboard renders as "No downtime".
@@ -277,7 +288,6 @@ def recent_outages(days: int = 7) -> list[Outage]:
     except OSError:
         return []
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     outages: list[Outage] = []
 
     for index, line in enumerate(lines, start=1):
@@ -285,11 +295,29 @@ def recent_outages(days: int = 7) -> list[Outage]:
         if len(parts) < 3:
             continue
         start, end = _parse(parts[0]), _parse(parts[1])
-        if start is None or end is None or start < cutoff:
+        if start is None or end is None:
+            continue
+        # Interval overlap. A zero-length record at either boundary is not an outage in
+        # the window.
+        if end <= window_start or start >= window_end:
             continue
         outages.append(Outage(start=start, end=end, reason=parts[2].strip(), line=index))
 
     return list(reversed(outages))
+
+
+def recent_outages(
+    days: int = DEFAULT_REPORT_DAYS, *, now: datetime | None = None
+) -> list[Outage]:
+    """Outages overlapping the last `days` days, newest first.
+
+    `now` is injectable so tests can pin a window without patching the clock. The log is
+    UTC-stamped, so callers passing an aware instant get the same comparison semantics.
+    """
+    moment = now or datetime.now(timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return outages_between(moment - timedelta(days=days), moment)
 
 
 if __name__ == "__main__":

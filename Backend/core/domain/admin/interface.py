@@ -22,8 +22,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import core.audit
-import core.monitor
 import core.telemetry
+from core.domain import downtime as downtime_domain
 from crud.database_schema import Base, Committees, Delegates
 from schemas.response_models import (
     AdminDashboardStatsResponse,
@@ -37,8 +37,6 @@ from schemas.response_models import (
 # (container included) is running on. Point STORAGE_PATH at a data volume to report that
 # instead, if uploads live somewhere with its own budget.
 STORAGE_PATH = os.getenv("STORAGE_PATH", "/")
-
-DOWNTIME_WINDOW_DAYS = 7
 
 
 def _gib(value: int) -> float:
@@ -84,12 +82,14 @@ def get_dashboard_stats(
 
     Storage is the filesystem the app runs on (`STORAGE_PATH`), as used/total GiB.
 
-    `downtimeEvents` comes from the availability monitor (core.monitor): outages are
-    inferred from gaps between successful probes of the published HTTP and HTTPS
-    entrypoints, because nothing can report an outage while the host is down. The times
-    are pre-formatted display strings in UTC (the view re-formats them for the time zone it
-    is showing) and durations are display strings; an empty list is meaningful: it renders
-    the "No downtime" message, which is also what a fresh install shows.
+    `downtimeEvents` comes from the availability monitor through the shared
+    `core.domain.downtime` report: outages are inferred from gaps between successful
+    probes of the published HTTP and HTTPS entrypoints, because nothing can report an outage
+    while the host is down. The list covers the last 30 days, newest first. Each event
+    carries both the legacy UTC display strings and canonical ISO instants plus
+    `durationSeconds`, so the admin and public views can group the exact same records into
+    local days. An empty list is meaningful: it renders the "No downtime" message, which is
+    also what a fresh install shows.
 
     The delegate counts are counts of *people*: a committee with the `double_delegation`
     setting stores one row per pair sharing a sign-in, so each of its rows counts as two.
@@ -124,6 +124,8 @@ def get_dashboard_stats(
     else:
         storage = StorageUsage(usedGb=_gib(usage.used), totalGb=_gib(usage.total))
 
+    downtime_report = downtime_domain.get_report(time_zone="UTC")
+
     return AdminDashboardStatsResponse(
         totalDelegates=total_delegates,
         committeeCounts=committee_counts,
@@ -135,8 +137,11 @@ def get_dashboard_stats(
                 endTime=_display_time(outage.end),
                 duration=_display_duration(outage.duration),
                 reason=outage.reason,
+                startIso=downtime_domain.iso_instant(outage.start),
+                endIso=downtime_domain.iso_instant(outage.end),
+                durationSeconds=int(outage.duration.total_seconds()),
             )
-            for outage in core.monitor.recent_outages(DOWNTIME_WINDOW_DAYS)
+            for outage in downtime_report.outages
         ],
         traffic=TrafficStats(
             **core.telemetry.summary(db, time_zone=time_zone)

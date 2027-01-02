@@ -68,16 +68,17 @@ def get_dashboard_stats(
     tz: Annotated[str, Query(max_length=64)] = "UTC",
 ) -> AdminDashboardStatsResponse:
     """
-        Return delegate distribution, server storage usage, and the past week's downtime.
+        Return delegate distribution, server storage usage, and the past 30 days' downtime.
 
         Storage is the filesystem the app runs on (`STORAGE_PATH`), as used/total GiB.
 
-        `downtimeEvents` comes from the availability monitor (core.monitor): outages are
-        inferred from gaps between successful reachability probes, because nothing can report
-        an outage while the host is down. The times and durations are pre-formatted display
-        strings in UTC - the frontend renders them verbatim - and an empty list is meaningful:
-        it renders the "No downtime" message, which is also what a fresh install with no probe
-        data shows.
+        `downtimeEvents` comes from the availability monitor (core.monitor) through the
+        shared downtime report: outages are inferred from gaps between successful
+        reachability probes, because nothing can report an outage while the host is down.
+        Each event includes the legacy pre-formatted UTC display strings and canonical ISO
+        instants plus `durationSeconds`; the frontend uses the raw values for local-day
+        grouping. An empty list is meaningful: it renders the "No downtime" message, which
+        is also what a fresh install with no probe data shows.
 
         `traffic` reports page views and successful logins starting from the release that
         added the tracker. `tz` is the IANA time zone used for the daily rows and for

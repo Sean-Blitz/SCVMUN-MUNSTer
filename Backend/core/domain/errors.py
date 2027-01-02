@@ -650,3 +650,14 @@ class AnnouncementImageTooLarge(DomainError):
 
 class AnnouncementImageStorageFailed(DomainError):
     """The file could not be written to the image directory."""
+
+
+# --- Availability status ---------------------------------------------------------------
+
+
+class UnknownTimeZone(DomainError):
+    """The requested IANA time zone is not one the server can resolve."""
+
+    def __init__(self, time_zone: str) -> None:
+        super().__init__(f"unknown time zone: {time_zone}")
+        self.time_zone = time_zone

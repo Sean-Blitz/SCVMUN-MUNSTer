@@ -241,10 +241,44 @@ class StorageUsage(BaseModel):
 
 class DowntimeEvent(BaseModel):
     id: int
+    # Legacy, pre-formatted fields. The admin view rendered these verbatim before the
+    # dashboard needed local-day grouping; they stay so an older frontend keeps working.
     startTime: str
     endTime: str
     duration: str
     reason: str
+    # Canonical machine-readable values, shared by admin and public views. A browser can
+    # bucket these into its own local days without guessing the year or timezone.
+    startIso: str
+    endIso: str
+    durationSeconds: int
+
+
+class PublicDowntimeEvent(BaseModel):
+    """One recorded outage in the public Site Status response."""
+
+    id: int
+    startIso: str
+    endIso: str
+    durationSeconds: int
+    reason: str
+
+
+class PublicDowntimeResponse(BaseModel):
+    """The public availability report for the last `windowDays` local calendar days.
+
+    Events are full recorded incidents, not clipped to the window: an incident that began
+    before the first local day and continued into it is still returned, and the client
+    clips it when drawing each day. `windowStart` and `windowEnd` are UTC instants; the
+    days themselves are interpreted in `timeZone`.
+    """
+
+    windowDays: int
+    timeZone: str
+    windowStart: str
+    windowEnd: str
+    generatedAt: str
+    events: list[PublicDowntimeEvent] = []
 
 
 class TrafficDay(BaseModel):

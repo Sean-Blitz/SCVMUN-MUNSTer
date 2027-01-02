@@ -605,7 +605,10 @@ Response: body is not read.
       "startTime": "string",
       "endTime": "string",
       "duration": "string",
-      "reason": "string"
+      "reason": "string",
+      "startIso": "2027-01-01T21:25:00+00:00",
+      "endIso": "2027-01-01T21:30:00+00:00",
+      "durationSeconds": 300
     }
   ],
   "traffic": {
@@ -634,6 +637,11 @@ Field notes:
 - `startTime`, `endTime`, and `duration` are pre-formatted display strings: `"Oct 13, 05:59 UTC"`
   and `"12m 30s"` / `"1h 1m"` / `"2d 7h"`. UTC is stated explicitly because the server does not
   know the browser's timezone and these are read by whoever is on call.
+- `startIso`, `endIso`, and `durationSeconds` are the canonical machine-readable values for the
+  same incident. They are also what the public Site Status feed returns, and they let the view
+  group incidents into complete local calendar days without parsing the display strings.
+- `downtimeEvents` covers the last **30 days**, newest first. The admin request leaves the
+  window in UTC; the public endpoint accepts the viewer's timezone.
 - An empty `downtimeEvents` array renders the "No downtime incidents" message. That is also what
   a fresh install shows before the monitor has any data.
 - `tz` is the IANA time zone used for the `traffic` daily rows and "today"; it defaults to
@@ -663,7 +671,7 @@ Files under `LOG_DIR`:
 | file | written | read by |
 | --- | --- | --- |
 | `heartbeat.log` | a timestamp on every successful cycle, trimmed to the last 5 lines | gap detection only |
-| `downtime.log` | one line per detected outage, appended, never trimmed | this endpoint's 7-day report |
+| `downtime.log` | one line per detected outage, appended, never trimmed | this endpoint's 30-day report |
 | `monitor.liveness` | the end of every probe cycle, successful or not | the monitor container healthcheck only |
 
 Design points worth knowing when reading the dashboard:
@@ -1488,6 +1496,42 @@ the top of the login screen, in `position` order.
   is `POST /api/admin/login-links` with `{ "label": "Program", "url": "/program" }`; it
   returns `201` with the new entry appended after the existing buttons.
 
+#### 9.3 `GET /api/status/downtime?tz=UTC`
+
+**Unauthenticated** public availability feed for the Site Status view. It exposes only the
+same outage records the admin dashboard receives, plus the window they cover - never the
+delegate, storage, traffic or login data that lives beside them on the admin route.
+
+```json
+{
+  "windowDays": 30,
+  "timeZone": "America/Los_Angeles",
+  "windowStart": "2026-12-03T08:00:00+00:00",
+  "windowEnd": "2027-01-01T21:35:00+00:00",
+  "generatedAt": "2027-01-01T21:35:00+00:00",
+  "events": [
+    {
+      "id": 1,
+      "startIso": "2027-01-01T21:25:00+00:00",
+      "endIso": "2027-01-01T21:30:00+00:00",
+      "durationSeconds": 300,
+      "reason": "site unreachable"
+    }
+  ]
+}
+```
+
+Field notes:
+- `tz` is the IANA zone whose local days the caller is displaying; it defaults to `UTC` and an
+  unknown zone is a `400` with `{"message": "Unknown time zone."}`.
+- The window is **today plus the previous 29 local days**, starting at local midnight
+  (`windowStart`) and ending at the server's current instant (`windowEnd`/`generatedAt`).
+- Events are full recorded incidents and may start before `windowStart`; a client drawing day
+  blocks clips them at local-day boundaries. They are newest first and use the same `id`s and
+  raw values as `downtimeEvents` on the admin route.
+- The endpoint has no token or role requirement, and no database dependency. A fresh install
+  with no `downtime.log` returns `events: []`, not an error.
+
 ---
 
 ## 9. Waivers — `WaiversView.vue` and the admin Waivers tab
@@ -1899,6 +1943,7 @@ treated as released, preserving the pre-toggle behaviour.
 | 76 | Admin | DELETE | `/admin/program/images/{id}` | `{deleted}` |
 | 77 | Admin | PATCH | `/admin/program/release` | `{released}` |
 | 78 | Public | POST | `/telemetry/visit` | (204, no body) |
+| 79 | Public | GET | `/status/downtime` | 30-day availability report |
 
 **Roles** (from the router): `delegate`, `advisor`, `chair`, `admin`. Chair views also accept
 `admin`.
