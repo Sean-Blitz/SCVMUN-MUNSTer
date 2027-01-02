@@ -156,10 +156,10 @@
 </div>
 </div>
 
-<!-- DOWNTIME INCIDENT TIMELINE (PAST 7 DAYS) -->
+<!-- DOWNTIME INCIDENT TIMELINE (PAST 30 DAYS) -->
 <div class="section-card">
   <div class="card-header-action downtime-head">
-    <h2>Site Downtime Log (Past 7 Days)</h2>
+    <h2>Site Downtime Log (Past 30 Days)</h2>
     <select
       v-if="downtimeEvents.length"
       v-model="selectedTimeZone"
@@ -179,17 +179,10 @@
 
   <div v-if="downtimeEvents.length === 0" class="no-downtime">
     <AppIcon name="check" />
-    <span>No downtime incidents were recorded in the past 7 days.</span>
+    <span>No downtime incidents were recorded in the past 30 days.</span>
   </div>
 
   <template v-else>
-    <!-- Only the most recent incidents are rendered: this is a read of the log, not the
-         log itself, which stays complete on disk. -->
-    <p v-if="hiddenDowntimeCount > 0" class="downtime-note">
-      Only the {{ DOWNTIME_DISPLAY_LIMIT }} most recent incidents are shown, out of
-      {{ downtimeEvents.length }} recorded in the past 7 days.
-    </p>
-
     <div class="timeline-list">
       <div
         v-for="event in localizedDowntimeEvents"
@@ -289,27 +282,14 @@ const exportPassword = ref('')
 const exportError = ref('')
 const exporting = ref(false)
 
-// How many incidents the timeline renders. The API returns the whole 7-day window newest
-// first (core.monitor.recent_outages reverses the log), so the first N are the last N.
-// This is a display limit only: downtime.log keeps every incident on disk.
-const DOWNTIME_DISPLAY_LIMIT = 10
-
-const visibleDowntimeEvents = computed(() =>
-  downtimeEvents.value.slice(0, DOWNTIME_DISPLAY_LIMIT)
-)
-
 // The API already reports counts of people, doubling double-delegation committees. This
 // only decides whether the explanatory note is shown.
 const hasDoubleDelegation = computed(() =>
   committeeCounts.value.some((entry) => entry.doubleDelegation)
 )
 
-const hiddenDowntimeCount = computed(() =>
-  Math.max(0, downtimeEvents.value.length - DOWNTIME_DISPLAY_LIMIT)
-)
-
-// The API sends the log times already formatted in UTC ("Nov 24, 02:10 UTC"). The picker
-// re-formats those instants for the viewer; UTC stays available as a reference.
+// The API sends canonical UTC instants plus pre-formatted display strings. The picker
+// re-formats the instants for the viewer; UTC stays available as a reference.
 const TIME_ZONES = [
   { value: 'America/New_York', label: 'Eastern (ET)' },
   { value: 'America/Chicago', label: 'Central (CT)' },
@@ -347,29 +327,9 @@ const formatTrafficDay = (value) =>
     day: 'numeric'
   })
 
-const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }
-
-// The display string has no year, so take the current UTC year and roll it back when the
-// month/day would put a past incident slightly in the future (the New Year case).
-const parseUtcDisplay = (value) => {
-  const match = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{2}):(\d{2}) UTC$/.exec(value || '')
-  if (!match || MONTHS[match[1]] === undefined) return null
-  const [, month, day, hour, minute] = match
-  const now = Date.now()
-  let stamp = Date.UTC(
-    new Date().getUTCFullYear(), MONTHS[month], Number(day), Number(hour), Number(minute)
-  )
-  if (stamp > now + 36 * 60 * 60 * 1000) {
-    stamp = Date.UTC(
-      new Date().getUTCFullYear() - 1, MONTHS[month], Number(day), Number(hour), Number(minute)
-    )
-  }
-  return new Date(stamp)
-}
-
 const inTimeZone = (value, zone) => {
-  const date = parseUtcDisplay(value)
-  if (!date) return value
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat('en-US', {
     timeZone: zone,
     month: 'short',
@@ -381,10 +341,14 @@ const inTimeZone = (value, zone) => {
 }
 
 const localizedDowntimeEvents = computed(() =>
-  visibleDowntimeEvents.value.map((event) => ({
+  downtimeEvents.value.map((event) => ({
     ...event,
-    startTime: inTimeZone(event.startTime, selectedTimeZone.value),
-    endTime: inTimeZone(event.endTime, selectedTimeZone.value)
+    startTime: event.startIso
+      ? inTimeZone(event.startIso, selectedTimeZone.value)
+      : event.startTime,
+    endTime: event.endIso
+      ? inTimeZone(event.endIso, selectedTimeZone.value)
+      : event.endTime
   }))
 )
 

@@ -7,6 +7,9 @@ import path from 'path'
 // The views the service worker keeps usable offline. Their chunks, styles and imported
 // assets are precached; the role dashboards are not part of the offline shell.
 const OFFLINE_VIEWS = [
+  // Sign-in now renders inside this parent-route frame, so the offline chunk graph has to
+  // contain it as well as the view itself.
+  'src/layouts/PublicAuthLayout.vue',
   'src/views/auth/LoginRegisterView.vue',
   'src/views/program/EventProgramView.vue'
 ]

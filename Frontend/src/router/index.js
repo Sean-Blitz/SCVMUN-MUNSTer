@@ -8,9 +8,23 @@ const routes = [
   // PUBLIC ROUTES (No AppLayout wrapper)
   {
     path: '/',
-    name: 'login-register',
-    component: () => import('../views/auth/LoginRegisterView.vue'),
-    meta: { requiresAuth: false }
+    // The blue strip, globe and cream sheet are a shared frame. Sign-in and Site Status
+    // are children, so opening Site Status replaces only what sits inside the cream sheet.
+    component: () => import('../layouts/PublicAuthLayout.vue'),
+    children: [
+      {
+        path: '',
+        name: 'login-register',
+        component: () => import('../views/auth/LoginRegisterView.vue'),
+        meta: { requiresAuth: false }
+      },
+      {
+        path: 'status',
+        name: 'site-status',
+        component: () => import('../views/status/SiteStatusView.vue'),
+        meta: { requiresAuth: false }
+      }
+    ]
   },
   {
     // The Event Program is linked from the login screen's top strip, so it has to be
