@@ -223,7 +223,7 @@ def test_storage_is_reported_in_gib(db):
 
 
 def test_a_recorded_outage_reaches_the_stats(db):
-    """Outages are inferred from probe gaps; the dashboard shows the last seven days.
+    """Outages are inferred from probe gaps; the dashboard shows the last 30 days.
 
     The reason is unique to this test: ``downtime.log`` accumulates for the whole session
     (nothing truncates it between tests), so the assertions are scoped to this line.
@@ -241,10 +241,22 @@ def test_a_recorded_outage_reaches_the_stats(db):
     assert events[0].duration == "5m 0s"
     assert events[0].startTime.endswith("UTC")
     assert events[0].endTime.endswith("UTC")
+    assert events[0].durationSeconds == 300
+    assert events[0].startIso.endswith("+00:00")
+
+
+def test_the_stats_include_an_outage_older_than_a_week(db):
+    """Extending the report window reveals history already retained in downtime.log."""
+    end = datetime.now(timezone.utc) - timedelta(days=20)
+    core.monitor.record_outage(end - timedelta(minutes=5), end, "unique-20-day-outage")
+
+    reasons = [event.reason for event in interface.get_dashboard_stats(db).downtimeEvents]
+
+    assert "unique-20-day-outage" in reasons
 
 
 def test_an_old_outage_falls_outside_the_window(db):
-    end = datetime.now(timezone.utc) - timedelta(days=30)
+    end = datetime.now(timezone.utc) - timedelta(days=31)
     core.monitor.record_outage(end - timedelta(minutes=5), end, "unique-ancient-outage")
 
     reasons = [event.reason for event in interface.get_dashboard_stats(db).downtimeEvents]

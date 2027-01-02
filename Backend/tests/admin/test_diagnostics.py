@@ -115,7 +115,7 @@ def test_no_recorded_outage_reads_as_full_uptime(
 
 
 def test_a_recorded_outage_reaches_the_dashboard(client, admin_headers):
-    """The monitor infers outages from probe gaps; the dashboard reports the last week.
+    """The monitor infers outages from probe gaps; the dashboard reports the last 30 days.
 
     The reason is unique to this test because ``downtime.log`` accumulates for the session.
     """
@@ -131,8 +131,67 @@ def test_a_recorded_outage_reaches_the_dashboard(client, admin_headers):
     ]
 
     assert len(events) == 1
-    # Pre-formatted display strings: the view renders them verbatim.
-    assert {"id", "startTime", "endTime", "duration", "reason"} == set(events[0])
+    # Legacy display strings remain for the existing admin timeline, while the raw values
+    # let both it and the public page bucket the incident into local days.
+    assert {
+        "id",
+        "startTime",
+        "endTime",
+        "duration",
+        "reason",
+        "startIso",
+        "endIso",
+        "durationSeconds",
+    } == set(events[0])
+    assert events[0]["durationSeconds"] == 300
+    assert events[0]["startIso"].endswith("+00:00")
+
+
+def test_the_dashboard_reports_outages_older_than_a_week(client, admin_headers):
+    """The old seven-day horizon would have hidden a three-week-old incident."""
+    now = datetime.now(timezone.utc)
+    recent_end = now - timedelta(days=20)
+    ancient_end = now - timedelta(days=31)
+    core.monitor.record_outage(
+        recent_end - timedelta(minutes=5), recent_end, "admin-window-twenty-days"
+    )
+    core.monitor.record_outage(
+        ancient_end - timedelta(minutes=5), ancient_end, "admin-window-thirty-one-days"
+    )
+
+    reasons = [
+        event["reason"]
+        for event in client.get(
+            "/api/admin/dashboard-stats", headers=admin_headers
+        ).json()["downtimeEvents"]
+    ]
+
+    assert "admin-window-twenty-days" in reasons
+    assert "admin-window-thirty-one-days" not in reasons
+
+
+def test_admin_and_public_publish_the_same_incident(client, admin_headers):
+    """One is authenticated and one is not, but the underlying records must not diverge."""
+    end = datetime.now(timezone.utc)
+    core.monitor.record_outage(
+        end - timedelta(minutes=5), end, "admin-public-parity-outage"
+    )
+
+    admin_event = next(
+        event
+        for event in client.get(
+            "/api/admin/dashboard-stats", headers=admin_headers
+        ).json()["downtimeEvents"]
+        if event["reason"] == "admin-public-parity-outage"
+    )
+    public_event = next(
+        event
+        for event in client.get("/api/status/downtime").json()["events"]
+        if event["reason"] == "admin-public-parity-outage"
+    )
+
+    for key in ("id", "startIso", "endIso", "durationSeconds", "reason"):
+        assert admin_event[key] == public_event[key]
 
 
 # ---------------------------------------------------------------------------

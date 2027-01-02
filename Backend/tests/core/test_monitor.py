@@ -146,3 +146,37 @@ def test_a_gap_shorter_than_the_threshold_is_not_an_outage(monkeypatch, tmp_path
     core.monitor.beat(now=start + timedelta(seconds=45))
 
     assert core.monitor.recent_outages() == []
+
+
+def test_an_outage_that_started_before_the_window_is_still_included(monkeypatch, tmp_path):
+    """The report is an overlap query, not "incidents that started in the window".
+
+    A seven-day report must still show the tail of an outage that began eight days ago and
+    ended six days ago; cutting it off at the start would turn real downtime into green.
+    """
+    monkeypatch.setenv("LOG_DIR", str(tmp_path))
+    now = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
+    core.monitor.record_outage(
+        now - timedelta(days=8),
+        now - timedelta(days=6),
+        "straddles-the-window",
+    )
+
+    [outage] = core.monitor.recent_outages(days=7, now=now)
+
+    assert outage.reason == "straddles-the-window"
+    assert outage.end > now - timedelta(days=7)
+
+
+def test_an_outage_ending_at_the_window_start_is_not_in_the_window(monkeypatch, tmp_path):
+    """Intervals are half-open: a one-minute outage at the boundary has no overlap."""
+    monkeypatch.setenv("LOG_DIR", str(tmp_path))
+    now = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
+    window_start = now - timedelta(days=7)
+    core.monitor.record_outage(
+        window_start - timedelta(minutes=1),
+        window_start,
+        "ends-on-the-boundary",
+    )
+
+    assert core.monitor.recent_outages(days=7, now=now) == []
