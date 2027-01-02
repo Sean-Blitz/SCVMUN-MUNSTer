@@ -891,18 +891,17 @@ const handleRegister = async () => {
 /* Placard buttons: a delegate nameplate resting on the paper sheet. The warm,
    slightly transparent fill lets the print and globe lines show through, and the
    hairline navy edge keeps the card part of the page instead of floating on it.
-   A flag occupies the left of the card and the label is centred in what remains. */
+   The label sits at the card's centre while the flag rides at the left edge. */
 .placard-btn {
   --placard-flag-width: 36px;
   --placard-flag-height: 27px;
   position: relative;
   flex: 1;
   min-height: 58px;
-  padding: 10px 40px 10px 20px;
+  padding: 10px 18px;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
+  justify-content: center;
   border: 1px solid rgba(3, 4, 94, 0.26);
   border-radius: 3px;
   background: linear-gradient(
@@ -933,7 +932,10 @@ const handleRegister = async () => {
 
 /* Fixed 4:3 flag box: the exact size comes from the two custom properties above. */
 .placard-flag {
-  position: relative;
+  position: absolute;
+  top: 50%;
+  left: 28px;
+  transform: translateY(-50%);
   flex: none;
   width: var(--placard-flag-width);
   height: var(--placard-flag-height);
@@ -943,6 +945,14 @@ const handleRegister = async () => {
   box-shadow:
     0 0 0 1px rgba(3, 4, 94, 0.18),
     0 1px 1px rgba(3, 4, 94, 0.08);
+}
+
+/* The side-by-side buttons near the narrow end of the two-column stage cannot
+   afford the full flag inset without crowding "Register"; ease it left there. */
+@media (min-width: 901px) and (max-width: 980px) {
+  .placard-flag {
+    left: 14px;
+  }
 }
 
 .placard-flag.is-empty {
